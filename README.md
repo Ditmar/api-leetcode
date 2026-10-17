@@ -537,6 +537,14 @@ If the standard lint command fails because of existing CRLF line-ending inconsis
 
 Refer to the existing modules, especially `src/problems/`, for practical examples of the project's architecture and conventions.
 
+### ⚙️ Piston Code Executor & `wallTimeMs`
+
+The API integrates with a self-hosted **Piston** instance via the `CodeRunner` port (`src/domain/code-runner/code-runner.interface.ts`) and `PistonCodeRunner` adapter (`src/infrastructure/code-runner/piston-code-runner.ts`).
+
+- **Configuration Variables**: `PISTON_URL`, `PISTON_TOKEN`, `PISTON_COMPILE_TIMEOUT_MS`, `PISTON_RUN_TIMEOUT_MS`, `PISTON_MEMORY_LIMIT_BYTES`, `PISTON_MAX_OUTPUT_SIZE_BYTES`, `PISTON_MAX_CODE_SIZE_BYTES`, and `PISTON_LANGUAGE_MAP`.
+- **Wall Time (`wallTimeMs`)**: Every `RunCodeResult` reports `wallTimeMs`, measured in the runner using `performance.now()`. This captures the monotonic end-to-end wall-clock execution duration (including I/O waits and sleep calls not reflected in raw CPU time). See [`docs/code-runner.md`](./docs/code-runner.md) for architecture details and the `CD-018` security abuse test matrix.
+
+
 ## Contribution and Release Workflow
 
 The repository uses the following shared branches:
