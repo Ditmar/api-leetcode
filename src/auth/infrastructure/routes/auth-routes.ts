@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { ExpressAuthController } from '../controller/express-auth-controller';
 import { AuthMiddleware } from '../middleware/auth-middleware';
@@ -122,7 +123,29 @@ export const createAuthRoutes = (
    *       401:
    *         description: No autorizado
    */
-  authRoutes.post('/logout', (req, res) => authController.logout(req, res));
+  authRoutes.post('/logout', (req, res) =>
+    authController.logout(req, res)
+  );
+
+  /**
+   * @swagger
+   * /api/auth/logout-all:
+   *   post:
+   *     summary: Cerrar todas las sesiones
+   *     description: Invalida todos los refresh tokens del usuario autenticado.
+   *     tags:
+   *       - Auth
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       204:
+   *         description: Todas las sesiones cerradas correctamente
+   *       401:
+   *         description: No autorizado
+   */
+  authRoutes.post('/logout-all', AuthMiddleware.validateToken, (req, res) =>
+    authController.logoutAll(req, res)
+  );
 
   /**
    * @swagger

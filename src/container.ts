@@ -71,7 +71,9 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: QueuedSubmissionsController;
+
   explore: ExploreController;
+  refreshTokenRepository: RefreshTokenPrismaRepository;
 }
 
 /**
@@ -94,6 +96,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const topicRepository = new PrismaTopicRepository(prisma);
 
   return {
+    refreshTokenRepository,
     auth: new ExpressAuthController(
       new AuthSignup(authRepository),
       new AuthLogin(authRepository, refreshTokenRepository),

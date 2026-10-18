@@ -1,8 +1,11 @@
+
 import { config } from '@config';
 import jwt, { SignOptions } from 'jsonwebtoken';
+import { v4 as uuidv4 } from 'uuid';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshTokenToken } from '../../domain/refresh-token-token';
+import { RefreshToken } from '../../domain/refresh-token';
 import {
   RefreshTokenNotFoundError,
   RefreshTokenExpiredError,
@@ -20,6 +23,7 @@ export interface RefreshTokenResponse {
     role: string;
     createdAt: string;
   };
+  refreshToken: string;
 }
 
 export class AuthRefreshToken {
@@ -38,6 +42,7 @@ export class AuthRefreshToken {
     }
 
     if (refreshToken.isRevoked.getValue()) {
+      await this.refreshTokenRepository.revokeAllByUserId(refreshToken.userId);
       throw new RefreshTokenRevokedError();
     }
 
@@ -51,6 +56,27 @@ export class AuthRefreshToken {
     if (!user) {
       throw new RefreshTokenNotFoundError('User not found');
     }
+
+    // Revoke the current refresh token before rotating it.
+    await this.refreshTokenRepository.revoke(
+      new RefreshTokenToken(refreshTokenValue)
+    );
+
+    // Generate a new refresh token.
+    const newRefreshTokenValue = uuidv4();
+
+    const newRefreshTokenExpiresAt = new Date(
+      Date.now() + config.JWT.refreshTokenExpiresIn
+    );
+
+    const newRefreshToken = new RefreshToken(
+      uuidv4(),
+      newRefreshTokenValue,
+      user.id.getValue(),
+      newRefreshTokenExpiresAt
+    );
+
+    await this.refreshTokenRepository.create(newRefreshToken);
 
     // Generate new access token
     const accessTokenOptions: SignOptions = {
@@ -77,6 +103,7 @@ export class AuthRefreshToken {
         role: DEFAULT_USER_ROLE,
         createdAt: user.createdAt.getValue().toISOString(),
       },
+      refreshToken: newRefreshTokenValue,
     };
   }
 }
