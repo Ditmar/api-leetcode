@@ -114,7 +114,7 @@ authRoutes.post('/login', loginLimiter, (req, res) =>
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/LoginResponse'
+ *               $ref: '#/components/schemas/RefreshTokenResponse'
  *       401:
  *         description: Refresh Token inválido
  */
