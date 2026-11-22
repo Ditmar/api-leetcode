@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { ExpressAuthController } from '../controller/express-auth-controller';
 import { AuthMiddleware } from '../middleware/auth-middleware';

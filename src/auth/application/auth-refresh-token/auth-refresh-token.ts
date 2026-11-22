@@ -1,4 +1,3 @@
-
 import { config } from '@config';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
@@ -50,19 +49,12 @@ export class AuthRefreshToken {
       throw new RefreshTokenExpiredError();
     }
 
-    // Verify user still exists
     const user = await this.authRepository.findById(refreshToken.userId);
 
     if (!user) {
       throw new RefreshTokenNotFoundError('User not found');
     }
 
-    // Revoke the current refresh token before rotating it.
-    await this.refreshTokenRepository.revoke(
-      new RefreshTokenToken(refreshTokenValue)
-    );
-
-    // Generate a new refresh token.
     const newRefreshTokenValue = uuidv4();
 
     const newRefreshTokenExpiresAt = new Date(
@@ -76,9 +68,15 @@ export class AuthRefreshToken {
       newRefreshTokenExpiresAt
     );
 
-    await this.refreshTokenRepository.create(newRefreshToken);
+    const rotated = await this.refreshTokenRepository.rotate(
+      new RefreshTokenToken(refreshTokenValue),
+      newRefreshToken
+    );
 
-    // Generate new access token
+    if (!rotated) {
+      throw new RefreshTokenRevokedError();
+    }
+
     const accessTokenOptions: SignOptions = {
       expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
