@@ -28,5 +28,6 @@
       "language": "python",
       "version": "3.10.0"
     }
-  }
+  },
+  "PISTON_REQUEST_TIMEOUT_MS": 20000
 }
