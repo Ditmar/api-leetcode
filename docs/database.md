@@ -13,10 +13,13 @@
 
 1. Edita `prisma/schema.prisma`.
 2. Genera la migración en local, con un nombre descriptivo:
+
    ```bash
    npm run prisma:migrate -- --name <nombre_descriptivo>
    ```
-   (equivale a `npx prisma migrate dev --name <nombre_descriptivo>`)
+
+   (equivale a `npx prisma migrate dev --name <nombre_descriptivo>`).
+
 3. Revisa el archivo `migration.sql` creado en `prisma/migrations/`.
 4. Haz commit del cambio de `schema.prisma` y de la carpeta de la migración juntos.
 5. En ppd y prod la migración se aplica con `npx prisma migrate deploy`. El `Dockerfile` lo ejecuta cada vez que arranca el contenedor.
@@ -64,27 +67,45 @@ Debe decir `Database schema is up to date!`.
 
 ## Bases que ya existen (ppd y prod)
 
-Estas bases ya tienen las tablas. **No ejecutes el baseline sobre ellas.** Márcalo como aplicado:
+Estas bases ya tienen las tablas. **No ejecutes el baseline sobre ellas.** Primero se debe verificar que su estructura coincida con `schema.prisma` y luego marcar el baseline como aplicado.
+
+Orden obligatorio:
+
+1. Realizar un backup de la base.
+2. Guardar el conteo de filas de las tablas principales.
+3. Listar el historial actual:
+
+   ```sql
+   SELECT migration_name FROM _prisma_migrations;
+   ```
+
+4. Verificar que la estructura existente coincida con el esquema actual.
+5. Ejecutar:
+
+   ```bash
+   npx prisma migrate resolve --applied 20261105000000_baseline
+   ```
+
+6. Ejecutar `npx prisma migrate status` y confirmar que no hay migraciones pendientes.
+7. Volver a contar las filas y comparar con el paso 2.
+
+**Importante:** el `Dockerfile` ejecuta `prisma migrate deploy` al iniciar el contenedor. Si se despliega este cambio en ppd o prod antes de marcar el baseline como aplicado, el contenedor intentará crear tablas que ya existen y no arrancará.
+
+**Registros de migraciones anteriores:** si `_prisma_migrations` todavía contiene registros de las migraciones antiguas, Prisma puede indicar que están aplicadas pero que sus carpetas ya no existen localmente. Estos registros pueden permanecer después de marcar el baseline como aplicado. No los elimines manualmente; cualquier limpieza o regularización del historial debe coordinarse con el responsable del entorno.
+
+## Bases locales existentes
+
+Si ya tienes una base de datos local creada con las migraciones antiguas, debes tener en cuenta que el nuevo baseline intenta crear el esquema completo.
+
+Si quieres conservar tus datos, no ejecutes `migrate deploy` directamente. Primero marca el baseline como aplicado:
 
 ```bash
 npx prisma migrate resolve --applied 20261105000000_baseline
 ```
 
-Orden obligatorio:
+Si no necesitas conservar los datos locales, puedes eliminar el volumen de Docker y levantar nuevamente la base de datos para que se cree desde cero con el baseline.
 
-1. Backup de la base.
-2. Guardar el conteo de filas de las tablas principales.
-3. Listar el historial actual:
-   ```sql
-   SELECT migration_name FROM _prisma_migrations;
-   ```
-4. Ejecutar `npx prisma migrate resolve --applied 20261105000000_baseline`.
-5. Ejecutar `npx prisma migrate status` y confirmar que no hay migraciones pendientes.
-6. Volver a contar las filas y comparar con el paso 2.
-
-**Importante:** el `Dockerfile` ejecuta `prisma migrate deploy` al iniciar el contenedor. Si se despliega este cambio en ppd o prod **antes** del paso 4, el contenedor intentará crear tablas que ya existen y no arrancará.
-
-Si `_prisma_migrations` todavía contiene las filas de las migraciones antiguas, Prisma avisa de que no encuentra esas carpetas. Esto se resuelve con el responsable del entorno antes del deploy, sin borrar nunca datos de negocio.
+**Importante para el equipo:** antes de integrar este cambio, se debe comunicar que las bases locales existentes necesitan marcar el baseline como aplicado o recrearse si no se requieren sus datos. Esto evita que `prisma migrate deploy` intente crear tablas que ya existen.
 
 ## Migraciones de otras ramas
 
@@ -93,6 +114,7 @@ Antes de integrar una rama que agregue una migración:
 1. Actualiza tu rama con `next`.
 2. Lee el `migration.sql` nuevo. No debe crear tablas que ya existan en el baseline ni contener `DROP` sobre tablas con datos.
 3. Prueba en una base limpia:
+
    ```bash
    npx prisma migrate deploy
    npx prisma migrate status
