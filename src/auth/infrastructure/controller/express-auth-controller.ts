@@ -16,6 +16,7 @@ import { AuthLogin } from '../../application/auth-login/auth-login';
 import { AuthGetMe } from '../../application/auth-get-me/auth-get-me';
 import { AuthRefreshToken } from '../../application/auth-refresh-token/auth-refresh-token';
 import { AuthLogout } from '../../application/auth-logout/auth-logout';
+import { DEFAULT_USER_ROLE } from '../../application/auth-session';
 
 //  FIX: Use dependency injection instead of global singleton
 export class ExpressAuthController {
@@ -29,9 +30,10 @@ export class ExpressAuthController {
 
   async signup(req: Request, res: Response): Promise<void> {
     try {
-      const { name, email, password } = req.body;
+      const { username, name, email, password } = req.body;
+      const userName = username ?? name;
 
-      if (!name || !email || !password) {
+      if (!userName || !email || !password) {
         res.status(400).json({
           error: 'Missing required fields',
           message: 'Name, email and password are required',
@@ -39,13 +41,19 @@ export class ExpressAuthController {
         return;
       }
 
-      const user = await this.signupUseCase.execute(name, email, password);
+      const user = await this.signupUseCase.execute(userName, email, password);
 
       logger.info(`User registered successfully: ${user.email.getValue()}`);
 
       res.status(201).json({
         message: 'User registered successfully',
-        user: user.toJSON(),
+        user: {
+          id: user.id.getValue(),
+          username: user.name.getValue(),
+          email: user.email.getValue(),
+          role: DEFAULT_USER_ROLE,
+          createdAt: user.createdAt.getValue().toISOString(),
+        },
       });
     } catch (error) {
       if (error instanceof UserAlreadyExistsError) {
