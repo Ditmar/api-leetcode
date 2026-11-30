@@ -112,7 +112,7 @@ export class ExpressAuthController {
 
       logger.info(`User logged in successfully: ${email}`);
 
-      res.status(200).json(result);
+      res.status(200).json({ data: result });
     } catch (error) {
       if (error instanceof InvalidCredentialsError) {
         res.status(401).json({
@@ -158,7 +158,7 @@ export class ExpressAuthController {
 
       const user = await this.getMeUseCase.execute(userId);
 
-      res.status(200).json(user);
+      res.status(200).json({ data: { user } });
     } catch (error) {
       if (error instanceof UserNotFoundError) {
         res.status(404).json({
@@ -192,7 +192,7 @@ export class ExpressAuthController {
 
       logger.info('Access token refreshed successfully');
 
-      res.status(200).json(result);
+      res.status(200).json({ data: result });
     } catch (error) {
       if (error instanceof RefreshTokenNotFoundError) {
         res.status(404).json({
