@@ -5,8 +5,8 @@
     "logLevel": "info"
   },
   "JWT": {
-    "expiresIn": 30000,
+    "accessTtlSeconds": 900,
     "saltRounds": 10,
-    "refreshTokenExpiresIn": 604800000
+    "refreshTtlSeconds": 604800
   }
 }

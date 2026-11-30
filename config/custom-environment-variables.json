@@ -9,9 +9,9 @@
   },
   "JWT": {
     "secret": "JWT_SECRET",
-    "expiresIn": "JWT_EXPIRES_IN",
+    "accessTtlSeconds": "JWT_ACCESS_TTL_SECONDS",
     "saltRounds": "JWT_SALT_ROUNDS",
-    "refreshTokenExpiresIn": "JWT_REFRESH_TOKEN_EXPIRES_IN"
+    "refreshTtlSeconds": "JWT_REFRESH_TTL_SECONDS"
   },
   "security": {
     "corsOrigin": "CORS_ORIGIN",
