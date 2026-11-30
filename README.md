@@ -40,14 +40,14 @@ LOG_LEVEL=info
 DATABASE_URL="postgresql://your_username:your_password@localhost:5432/leetcode_db"
 
 JWT_SECRET="replace_with_a_long_random_access_token_secret"
-JWT_EXPIRES_IN=30000
-JWT_REFRESH_TOKEN_EXPIRES_IN=604800000
+JWT_ACCESS_TTL_SECONDS=900
+JWT_REFRESH_TTL_SECONDS=604800
 JWT_SALT_ROUNDS=10
 ```
 
 Replace all example credentials and secrets with appropriate values for your environment.
 
-The token expiration values shown above match the current repository defaults. Verify the units expected by the implementation before changing them.
+Both token lifetimes are configured in seconds and must be positive integers. The API converts the refresh token lifetime to milliseconds when calculating its expiration date.
 
 **Security:** Never commit `.env` files, passwords, or real authentication secrets to Git.
 
@@ -128,9 +128,9 @@ The application recognizes the following 14 environment variables, as defined in
 | `LOG_LEVEL` | Application logging level. | `info` |
 | `DATABASE_URL` | PostgreSQL connection string used by Prisma. | Not defined |
 | `JWT_SECRET` | Secret used to sign JWT access tokens. | Not defined |
-| `JWT_EXPIRES_IN` | Access token expiration configuration. | `30000` |
+| `JWT_ACCESS_TTL_SECONDS` | Access token lifetime in seconds (15 minutes). | `900` |
 | `JWT_SALT_ROUNDS` | Number of password hashing rounds. | `10` |
-| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. | `604800000` |
+| `JWT_REFRESH_TTL_SECONDS` | Refresh token lifetime in seconds (7 days). | `604800` |
 | `CORS_ORIGIN` | Allowed cross-origin request origin(s). | Not defined |
 | `TRUST_PROXY` | Express trust proxy setting. | Not defined |
 | `RATE_LIMIT_WINDOW_MS` | General rate-limit window in milliseconds. | Not defined |
@@ -141,6 +141,32 @@ The application recognizes the following 14 environment variables, as defined in
 **Important:** `NODE_ENV` is mapped to `app.nodeEnv` by `config/custom-environment-variables.json`. Setting `NODE_ENV=production` prevents Swagger UI from being registered at `/docs`. The separate `ENV` variable is not used by this configuration.
 
 "Not defined" means no value is provided in `config/default.json`; it does not imply that no other configuration source or runtime fallback exists. Check the validation and security configuration before deploying.
+
+### Application Environments
+
+- `development`: Human-readable logs and Swagger enabled.
+- `test`: Test configuration with fake credentials.
+- `production`: JSON logs, strict secret validation and Swagger disabled.
+
+Docker uses `NODE_ENV=production` for both pre-production and production deployments.
+
+### Production Security
+
+The credentials in `.env.example` are intended exclusively for local development.
+
+`JWT_SECRET` is required outside test mode. Production requires a unique secret of at least 32 characters and rejects known insecure values.
+
+`DATABASE_URL` is required in production.
+
+Never reuse the example signing key or local database credentials in production.
+
+Generate a unique signing secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit `.env` files or production secrets to the repository.
 
 ## API Documentation
 
@@ -731,7 +757,7 @@ For production, pay particular attention to:
 - `CORS_ORIGIN` configured to allow the intended SPA origin.
 - `TRUST_PROXY` appropriate to the hosting provider's reverse-proxy setup.
 - `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `REQUEST_TIMEOUT_MS` based on the deployed environment's security requirements.
-- `JWT_EXPIRES_IN`, `JWT_REFRESH_TOKEN_EXPIRES_IN`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
+- `JWT_ACCESS_TTL_SECONDS`, `JWT_REFRESH_TTL_SECONDS`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
 - `PORT` and `LOG_LEVEL` appropriate to the hosting environment.
 
 Do not assume that variables without a default in `config/default.json` are optional. Check the application's configuration validation and runtime requirements before deploying.
