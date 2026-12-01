@@ -31,11 +31,16 @@ server.on('error', (err: Error) => {
 });
 
 let isShuttingDown = false;
+let shutdownExitCode = 0;
 
-const shutdown = (signal: string): void => {
-  if (isShuttingDown) return;
+const shutdown = (signal: string, exitCode = 0): void => {
+  if (isShuttingDown) {
+    shutdownExitCode = Math.max(shutdownExitCode, exitCode);
+    return;
+  }
 
   isShuttingDown = true;
+  shutdownExitCode = exitCode;
   logger.info(`${signal} received. Starting graceful shutdown...`);
 
   // Maximum shutdown time: 8 seconds
@@ -57,7 +62,7 @@ const shutdown = (signal: string): void => {
       clearTimeout(timeout);
       logger.info('Server closed: HTTP server and Prisma disconnected');
 
-      process.exit(error ? 1 : 0);
+      process.exit(error ? 1 : shutdownExitCode);
     } catch (err) {
       clearTimeout(timeout);
       logger.error(`Prisma shutdown error: ${String(err)}`);
@@ -68,3 +73,12 @@ const shutdown = (signal: string): void => {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', reason => {
+  const err = reason instanceof Error ? reason : new Error(String(reason));
+  logger.error({ err }, 'Unhandled rejection');
+  shutdown('unhandledRejection', 1);
+});
+process.on('uncaughtException', error => {
+  logger.fatal({ err: error }, 'Uncaught exception');
+  shutdown('uncaughtException', 1);
+});
