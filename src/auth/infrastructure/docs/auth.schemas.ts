@@ -116,7 +116,7 @@ export const authSchemas = {
     },
   },
 
-  UserResponse: {
+  MeResponse: {
     type: 'object',
     properties: {
       data: {

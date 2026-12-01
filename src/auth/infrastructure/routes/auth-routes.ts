@@ -156,7 +156,7 @@ authRoutes.post('/logout', (req, res) => authController.logout(req, res));
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/UserResponse'
+ *               $ref: '#/components/schemas/MeResponse'
  *       401:
  *         description: Token inválido o expirado
  */
