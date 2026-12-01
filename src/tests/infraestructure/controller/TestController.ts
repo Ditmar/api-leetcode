@@ -22,15 +22,14 @@ export class TestController {
   }
 
   async getTests(req: Request, res: Response): Promise<void> {
-    try {
-      const {
-        page = 1,
-        limit = 10,
-        search,
-        companyId,
-        difficulty,
-        orderBy,
-      } = req.query;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      companyId,
+      difficulty,
+      orderBy,
+    } = req.query;
 
       if (companyId && !this.isValidUUID(companyId as string)) {
         res.status(400).json({
@@ -51,32 +50,23 @@ export class TestController {
         return;
       }
 
-      const result = await this.getTestsUseCase.execute({
-        page: Number(page),
-        limit: Number(limit),
-        search: search as string | undefined,
-        companyId: companyId as string | undefined,
-        difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
-        orderBy: orderBy as string | undefined,
-      });
+    const result = await this.getTestsUseCase.execute({
+      page: Number(page),
+      limit: Number(limit),
+      search: search as string | undefined,
+      companyId: companyId as string | undefined,
+      difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
+      orderBy: orderBy as string | undefined,
+    });
 
-      res.status(200).json({
-        success: true,
-        ...result,
-      });
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      res.status(500).json({
-        success: false,
-        error: errorMessage,
-      });
-    }
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
   }
 
   async getTestById(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
+    const { id } = req.params;
 
       if (!id) {
         res.status(400).json({
@@ -94,26 +84,16 @@ export class TestController {
         return;
       }
 
-      const result = await this.getTestByIdUseCase.execute(id.toString());
-      res.status(200).json({
-        success: true,
-        data: result,
-      });
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const status = errorMessage === 'Test not found' ? 404 : 500;
-      res.status(status).json({
-        success: false,
-        error: errorMessage,
-      });
-    }
+    const result = await this.getTestByIdUseCase.execute(id.toString());
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
   }
 
   async startTest(req: AuthRequest, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
-      const userId = String(req.user!.id);
+    const { id } = req.params;
+    const userId = String(req.user!.id);
 
       if (!id) {
         res.status(400).json({
@@ -131,31 +111,17 @@ export class TestController {
         return;
       }
 
-      const result = await this.startTestUseCase.execute(id.toString(), userId);
-      res.status(201).json({
-        success: true,
-        data: result,
-      });
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const status = errorMessage.includes('not found')
-        ? 404
-        : errorMessage.includes('not active')
-          ? 400
-          : 500;
-      res.status(status).json({
-        success: false,
-        error: errorMessage,
-      });
-    }
+    const result = await this.startTestUseCase.execute(id.toString(), userId);
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
   }
 
   async getQuestions(req: AuthRequest, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
-      const { sessionId } = req.query;
-      const userId = String(req.user!.id);
+    const { id } = req.params;
+    const { sessionId } = req.query;
+    const userId = String(req.user!.id);
 
       if (!id) {
         res.status(400).json({
@@ -189,37 +155,21 @@ export class TestController {
         return;
       }
 
-      const result = await this.getQuestionsUseCase.execute(
-        id.toString(),
-        sessionId,
-        userId as unknown as string
-      );
-      res.status(200).json({
-        success: true,
-        data: result,
-      });
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const status =
-        errorMessage.includes('Unauthorized') ||
-        errorMessage.includes('expired')
-          ? 403
-          : errorMessage.includes('session')
-            ? 400
-            : 500;
-      res.status(status).json({
-        success: false,
-        error: errorMessage,
-      });
-    }
+    const result = await this.getQuestionsUseCase.execute(
+      id.toString(),
+      sessionId,
+      userId
+    );
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
   }
 
   async submitTest(req: AuthRequest, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
-      const { sessionId, answers } = req.body;
-      const userId = String(req.user!.id);
+    const { id } = req.params;
+    const { sessionId, answers } = req.body;
+    const userId = String(req.user!.id);
 
       if (!id) {
         res.status(400).json({
@@ -321,37 +271,16 @@ export class TestController {
         }
       }
 
-      const result = await this.submitTestUseCase.execute(
-        id.toString(),
-        sessionId,
-        answers,
-        userId as unknown as string
-      );
+    const result = await this.submitTestUseCase.execute(
+      id.toString(),
+      sessionId,
+      answers,
+      userId
+    );
 
-      res.status(201).json({
-        success: true,
-        data: result,
-      });
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-
-      let status = 500;
-      if (errorMessage.includes('Submission already exists')) {
-        status = 409;
-      } else if (
-        errorMessage.includes('Unauthorized') ||
-        errorMessage.includes('expired')
-      ) {
-        status = 403;
-      } else if (errorMessage.includes('session')) {
-        status = 400;
-      }
-
-      res.status(status).json({
-        success: false,
-        error: errorMessage,
-      });
-    }
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
   }
 }
