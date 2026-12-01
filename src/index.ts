@@ -103,10 +103,6 @@ app.use('*', (req: Request, res: Response) => {
 
 app.use(errorHandler);
 
-process.on('unhandledRejection', reason => {
-  logger.error({ reason }, 'Unhandled rejection');
-});
-
 const server = app.listen(config.app.port, () => {
   logger.info(`Server is running on port ${config.app.port}`);
 
@@ -165,6 +161,10 @@ const shutdown = (signal: string, exitCode = 0): void => {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', reason => {
+  logger.error({ reason }, 'Unhandled rejection');
+  shutdown('unhandledRejection', 1);
+});
 process.on('uncaughtException', error => {
   logger.fatal({ error }, 'Uncaught exception');
   shutdown('uncaughtException', 1);

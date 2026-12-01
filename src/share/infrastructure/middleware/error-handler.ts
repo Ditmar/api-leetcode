@@ -18,16 +18,35 @@ const isBodyParseError = (error: unknown): boolean => {
   );
 };
 
-const getStatusCode = (error: unknown): number => {
-  if (typeof error === 'object' && error !== null && 'statusCode' in error) {
-    const statusCode = Number((error as { statusCode?: number }).statusCode);
-    if (
-      Number.isInteger(statusCode) &&
-      statusCode >= 400 &&
-      statusCode <= 599
-    ) {
-      return statusCode;
+const getHttpErrorStatus = (error: unknown): number | undefined => {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+
+  const errorWithStatus = error as {
+    statusCode?: unknown;
+    status?: unknown;
+  };
+  for (const key of ['statusCode', 'status'] as const) {
+    if (key in error) {
+      const statusCode = Number(errorWithStatus[key]);
+      if (
+        Number.isInteger(statusCode) &&
+        statusCode >= 400 &&
+        statusCode <= 599
+      ) {
+        return statusCode;
+      }
     }
+  }
+
+  return undefined;
+};
+
+const getStatusCode = (error: unknown): number => {
+  const httpErrorStatus = getHttpErrorStatus(error);
+  if (httpErrorStatus !== undefined) {
+    return httpErrorStatus;
   }
 
   if (isBodyParseError(error)) {
