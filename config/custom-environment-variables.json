@@ -33,5 +33,10 @@
   "PISTON_LANGUAGE_MAP": {
     "__name": "PISTON_LANGUAGE_MAP",
     "__format": "json"
+  },
+  "monitoring": {
+    "sentryDsn": "SENTRY_DSN",
+    "slowRequestMs": "SLOW_REQUEST_MS",
+    "slowQueryMs": "SLOW_QUERY_MS"
   }
 }
