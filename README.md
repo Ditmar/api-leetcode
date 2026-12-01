@@ -34,14 +34,12 @@ Example development configuration:
 
 ```dotenv
 PORT=3000
-ENV=development
+NODE_ENV=development
 LOG_LEVEL=info
 
 DATABASE_URL="postgresql://your_username:your_password@localhost:5432/leetcode_db"
 
 JWT_SECRET="replace_with_a_long_random_access_token_secret"
-JWT_REFRESH_TOKEN_SECRET="replace_with_a_different_long_random_refresh_token_secret"
-
 JWT_EXPIRES_IN=30000
 JWT_REFRESH_TOKEN_EXPIRES_IN=604800000
 JWT_SALT_ROUNDS=10
@@ -121,21 +119,28 @@ Relevant configuration files:
 
 ### Environment Variables
 
-| Variable | Description |
-| --- | --- |
-| `PORT` | HTTP server port. Default: `3000`. |
-| `ENV` | Application environment used by the configuration package. |
-| `LOG_LEVEL` | Application logging level. |
-| `DATABASE_URL` | PostgreSQL connection string used by Prisma. |
-| `JWT_SECRET` | Secret used to sign access tokens. |
-| `JWT_EXPIRES_IN` | Configured access token expiration. |
-| `JWT_SALT_ROUNDS` | Number of rounds used for password hashing. |
-| `JWT_REFRESH_TOKEN_SECRET` | Secret used to sign refresh tokens. |
-| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Configured refresh token expiration. |
+The application recognizes the following 14 environment variables, as defined in `config/custom-environment-variables.json`.
 
-**Important:** `ENV` is mapped to `app.nodeEnv` through `config/custom-environment-variables.json`.
+| Variable | Description | Default in `config/default.json` |
+| --- | --- | --- |
+| `PORT` | HTTP server port. | `3000` |
+| `NODE_ENV` | Application environment; controls whether Swagger UI is enabled. | `development` |
+| `LOG_LEVEL` | Application logging level. | `info` |
+| `DATABASE_URL` | PostgreSQL connection string used by Prisma. | Not defined |
+| `JWT_SECRET` | Secret used to sign JWT access tokens. | Not defined |
+| `JWT_EXPIRES_IN` | Access token expiration configuration. | `30000` |
+| `JWT_SALT_ROUNDS` | Number of password hashing rounds. | `10` |
+| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. | `604800000` |
+| `CORS_ORIGIN` | Allowed cross-origin request origin(s). | Not defined |
+| `TRUST_PROXY` | Express trust proxy setting. | Not defined |
+| `RATE_LIMIT_WINDOW_MS` | General rate-limit window in milliseconds. | Not defined |
+| `RATE_LIMIT_MAX` | General request limit per rate-limit window. | Not defined |
+| `AUTH_RATE_LIMIT_MAX` | Authentication request limit per rate-limit window. | Not defined |
+| `REQUEST_TIMEOUT_MS` | Request timeout in milliseconds. | Not defined |
 
-`NODE_ENV` is a separate environment variable that may also affect the behavior of Node.js tools and dependencies. Verify both settings when configuring a specific environment.
+**Important:** `NODE_ENV` is mapped to `app.nodeEnv` by `config/custom-environment-variables.json`. Setting `NODE_ENV=production` prevents Swagger UI from being registered at `/docs`. The separate `ENV` variable is not used by this configuration.
+
+"Not defined" means no value is provided in `config/default.json`; it does not imply that no other configuration source or runtime fallback exists. Check the validation and security configuration before deploying.
 
 ## API Documentation
 
@@ -151,7 +156,7 @@ http://localhost:3000/docs
 
 The documentation includes available endpoints, request parameters, request bodies, response schemas, status codes, and example payloads.
 
-Swagger UI is not registered when `config.app.nodeEnv` is set to `production`.
+Swagger UI is not registered when `config.app.nodeEnv` is set to `production`. The documentation URL is `/docs` (previously `/api-docs`).
 
 ### API Endpoint Groups
 
@@ -364,7 +369,7 @@ This command does not modify the repository configuration.
 Validate the OpenAPI specification locally:
 
 ```bash
-npx --yes @apidevtools/swagger-cli validate openapi.yaml
+npx --yes @apidevtools/swagger-cli@4.0.4 validate openapi.yaml
 ```
 
 This command checks the structure and references of `openapi.yaml`.
@@ -516,7 +521,7 @@ npm run build
 Also validate the API specification:
 
 ```bash
-npx --yes @apidevtools/swagger-cli validate openapi.yaml
+npx --yes @apidevtools/swagger-cli@4.0.4 validate openapi.yaml
 ```
 
 If the standard lint command fails because of existing CRLF line-ending inconsistencies, investigate the issue without automatically reformatting unrelated files.
@@ -613,19 +618,20 @@ The following instructions describe a general production deployment process. Pla
 
 ### 2. Configure Environment Variables
 
-Configure the following variables in the hosting provider's environment settings:
+Configure environment variables through the hosting provider's environment settings. The application recognizes the same 14 variables listed in the [Environment Variables](#environment-variables) table above; refer to that table for each variable's default in `config/default.json`.
 
-| Variable | Description |
-| --- | --- |
-| `PORT` | HTTP port used by the application. |
-| `ENV` | Set to `production` for the application configuration. |
-| `NODE_ENV` | Set to `production` for the Node.js runtime. |
-| `DATABASE_URL` | PostgreSQL connection string. |
-| `JWT_SECRET` | Secret for signing access tokens. |
-| `JWT_REFRESH_TOKEN_SECRET` | Secret for signing refresh tokens. |
-| `JWT_EXPIRES_IN` | Access token expiration configuration. |
-| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. |
-| `JWT_SALT_ROUNDS` | Password hashing configuration. |
+For production, pay particular attention to:
+
+- `NODE_ENV=production` to select the production application configuration and disable Swagger UI.
+- `DATABASE_URL` with the production PostgreSQL connection string.
+- `JWT_SECRET` with a securely generated value kept out of version control.
+- `CORS_ORIGIN` configured to allow the intended SPA origin.
+- `TRUST_PROXY` appropriate to the hosting provider's reverse-proxy setup.
+- `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `REQUEST_TIMEOUT_MS` based on the deployed environment's security requirements.
+- `JWT_EXPIRES_IN`, `JWT_REFRESH_TOKEN_EXPIRES_IN`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
+- `PORT` and `LOG_LEVEL` appropriate to the hosting environment.
+
+Do not assume that variables without a default in `config/default.json` are optional. Check the application's configuration validation and runtime requirements before deploying.
 
 Never commit production credentials or secrets to the repository.
 

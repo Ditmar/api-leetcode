@@ -26,4 +26,4 @@ jobs:
           node-version: '22'
 
       - name: Validate OpenAPI document
-        run: npx --yes @apidevtools/swagger-cli validate openapi.yaml
+        run: npx --yes @apidevtools/swagger-cli@4.0.4 validate openapi.yaml
