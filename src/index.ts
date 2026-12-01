@@ -14,7 +14,6 @@ const app = createApp({
     await prisma.$queryRaw`SELECT 1`;
   },
 });
-
 const server = app.listen(config.app.port, () => {
   logger.info(`Server is running on port ${config.app.port}`);
 
