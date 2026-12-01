@@ -14,6 +14,7 @@ import {
   refreshLimiter,
   signupLimiter,
 } from '../../../share/infrastructure/middleware/rate-limit.middleware';
+import { asyncHandler } from '../../../share/infrastructure/middleware/async-handler';
 
 //  FIX: Create dependencies and inject them
 const authRepository = new AuthPrismaRepository(prisma);
@@ -62,8 +63,10 @@ const authRoutes = Router();
  *       409:
  *         description: El usuario ya existe
  */
-authRoutes.post('/signup', signupLimiter, (req, res) =>
-  authController.signup(req, res)
+authRoutes.post(
+  '/signup',
+  signupLimiter,
+  asyncHandler((req, res) => authController.signup(req, res))
 );
 
 /**
@@ -90,8 +93,10 @@ authRoutes.post('/signup', signupLimiter, (req, res) =>
  *       401:
  *         description: Credenciales inválidas
  */
-authRoutes.post('/login', loginLimiter, (req, res) =>
-  authController.login(req, res)
+authRoutes.post(
+  '/login',
+  loginLimiter,
+  asyncHandler((req, res) => authController.login(req, res))
 );
 
 /**
@@ -118,8 +123,10 @@ authRoutes.post('/login', loginLimiter, (req, res) =>
  *       401:
  *         description: Refresh Token inválido
  */
-authRoutes.post('/refresh', refreshLimiter, (req, res) =>
-  authController.refreshToken(req, res)
+authRoutes.post(
+  '/refresh',
+  refreshLimiter,
+  asyncHandler((req, res) => authController.refreshToken(req, res))
 );
 
 /**
@@ -138,7 +145,10 @@ authRoutes.post('/refresh', refreshLimiter, (req, res) =>
  *       401:
  *         description: No autorizado
  */
-authRoutes.post('/logout', (req, res) => authController.logout(req, res));
+authRoutes.post(
+  '/logout',
+  asyncHandler((req, res) => authController.logout(req, res))
+);
 
 /**
  * @swagger
@@ -160,8 +170,10 @@ authRoutes.post('/logout', (req, res) => authController.logout(req, res));
  *       401:
  *         description: Token inválido o expirado
  */
-authRoutes.get('/me', AuthMiddleware.validateToken, (req, res) =>
-  authController.getMe(req, res)
+authRoutes.get(
+  '/me',
+  AuthMiddleware.validateToken,
+  asyncHandler((req, res) => authController.getMe(req, res))
 );
 
 export { authRoutes };

@@ -4,7 +4,7 @@ dotenv.config();
 
 import { config } from '@config';
 import logger from '@logger';
-import express, { Application, Request, Response } from 'express';
+import express, { Application, Request, Response, NextFunction } from 'express';
 import { AuthMiddleware } from './auth/infrastructure/middleware/auth-middleware';
 import { authRoutes } from './auth/infrastructure/routes/auth-routes';
 import { userRoutes } from './user/infrastructure/routes/user-routes';
@@ -19,6 +19,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { errorHandler } from './share/infrastructure/middleware/error-handler';
 
 const app: Application = express();
 
@@ -32,6 +33,18 @@ app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 // JSON body limit: 5 MB (larger payloads get HTTP 413).
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid JSON payload',
+    });
+    return;
+  }
+
+  next(err);
+});
 
 if (config.app.nodeEnv !== 'production') {
   configureSwagger(app);
@@ -94,9 +107,20 @@ app.use('/api', submissionsRouter);
 
 app.use('*', (req: Request, res: Response) => {
   res.status(404).json({
+    success: false,
     error: 'Route not found',
     path: req.originalUrl,
   });
+});
+
+app.use(errorHandler);
+
+process.on('unhandledRejection', reason => {
+  logger.error({ reason }, 'Unhandled rejection');
+});
+
+process.on('uncaughtException', error => {
+  logger.error({ error }, 'Uncaught exception');
 });
 
 const server = app.listen(config.app.port, () => {
