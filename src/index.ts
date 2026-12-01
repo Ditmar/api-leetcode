@@ -5,18 +5,21 @@ dotenv.config();
 import { config } from '@config';
 import logger from '@logger';
 import express, { Application, Request, Response } from 'express';
-import { authRoutes } from './auth/infrastructure/routes/auth-routes';
-import { testRoutes } from './tests/infraestructure/routes/test-routes';
-import { courseRoutes } from './course/infrastructure/routes/course-routes';
-import { contestRoutes } from './contests/infrastructure/contests.router';
-import { problemsRouter } from './problems/infrastructure/problems.router';
+import { createAuthRoutes } from './auth/infrastructure/routes/auth-routes';
+import { createTestRoutes } from './tests/infraestructure/routes/test-routes';
+import { createCourseRoutes } from './course/infrastructure/routes/course-routes';
+import { createContestRoutes } from './contests/infrastructure/contests.router';
+import { createProblemsRouter } from './problems/infrastructure/problems.router';
 import { configureSwagger } from './config/swagger.config';
-import { submissionsRouter } from './submissions/infrastructure/submissions.router';
+import { createSubmissionsRouter } from './submissions/infrastructure/submissions.router';
 import { prisma } from './share/infrastructure/prisma-client';
 import helmet from 'helmet';
 import cors from 'cors';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { createContainer } from './container';
+
+const controllers = createContainer(prisma);
 
 const app: Application = express();
 
@@ -83,12 +86,12 @@ app.get('/health/ready', async (req: Request, res: Response) => {
 
 // API-006 (#60): legacy /api/user routes are disabled; code remains in Git history.
 // Profile/statistics replacement: API-032 (https://github.com/Ditmar/api-leetcode/issues/86).
-app.use('/api/auth', authRoutes);
-app.use('/api/tests', testRoutes);
-app.use('/api/courses', courseRoutes);
-app.use('/api/contests', contestRoutes);
-app.use('/api/problems', problemsRouter);
-app.use('/api', submissionsRouter);
+app.use('/api/auth', createAuthRoutes(controllers.auth));
+app.use('/api/tests', createTestRoutes(controllers.tests));
+app.use('/api/courses', createCourseRoutes(controllers.course));
+app.use('/api/contests', createContestRoutes(controllers.contests));
+app.use('/api/problems', createProblemsRouter(controllers.problems));
+app.use('/api', createSubmissionsRouter(controllers.submissions));
 
 app.use('*', (req: Request, res: Response) => {
   res.status(404).json({
