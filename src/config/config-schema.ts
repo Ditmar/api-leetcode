@@ -86,6 +86,17 @@ export const configSchema = z
         requestTimeoutMs: z.coerce.number().int().positive().default(30000),
       })
       .prefault({}),
+    monitoring: z
+      .object({
+        sentryDsn: z
+          .string()
+          .trim()
+          .optional()
+          .transform(value => value || undefined),
+        slowRequestMs: z.coerce.number().int().positive().default(1000),
+        slowQueryMs: z.coerce.number().int().positive().default(1000),
+      })
+      .prefault({}),
   })
   .superRefine((config, ctx) => {
     const isProduction = config.app.nodeEnv === 'production';
