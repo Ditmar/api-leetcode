@@ -74,6 +74,10 @@ describe('API-041 scrubEvent', () => {
   const scrubbed = scrubEvent(structuredClone(event));
   const serialized = JSON.stringify(scrubbed);
 
+  it('removes the query string and fragment from the request URL', () => {
+    expect(scrubbed.request?.url).toBe('http://localhost/api/auth/login');
+  });
+
   it('removes the request body, cookies, headers and query string', () => {
     expect(scrubbed.request?.data).toBeUndefined();
     expect(scrubbed.request?.cookies).toBeUndefined();
