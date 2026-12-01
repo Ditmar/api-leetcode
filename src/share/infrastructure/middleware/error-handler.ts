@@ -21,7 +21,11 @@ const isBodyParseError = (error: unknown): boolean => {
 const getStatusCode = (error: unknown): number => {
   if (typeof error === 'object' && error !== null && 'statusCode' in error) {
     const statusCode = Number((error as { statusCode?: number }).statusCode);
-    if (Number.isInteger(statusCode) && statusCode >= 400) {
+    if (
+      Number.isInteger(statusCode) &&
+      statusCode >= 400 &&
+      statusCode <= 599
+    ) {
       return statusCode;
     }
   }
@@ -32,24 +36,63 @@ const getStatusCode = (error: unknown): number => {
 
   if (typeof error === 'object' && error !== null && 'name' in error) {
     const name = String((error as { name?: string }).name);
-    if (name === 'ValidationError') {
+    const statusByErrorName: Record<string, number> = {
+      AlreadyEnrolledError: 409,
+      ContestNotFoundError: 404,
+      ContestValidationError: 400,
+      CourseNotFoundError: 404,
+      InvalidCredentialsError: 401,
+      InvalidRefreshTokenError: 401,
+      InvalidTokenError: 401,
+      JsonWebTokenError: 401,
+      RefreshTokenExpiredError: 401,
+      RefreshTokenNotFoundError: 404,
+      RefreshTokenRevokedError: 401,
+      TokenExpiredError: 401,
+      UnauthorizedError: 401,
+      UserAlreadyExistsError: 409,
+      UserAlreadyEnrolledError: 409,
+      UserNotFoundError: 404,
+      ValidationError: 400,
+    };
+    if (statusByErrorName[name]) {
+      return statusByErrorName[name];
+    }
+  }
+
+  if (error instanceof Error) {
+    const message = error.message.toLowerCase();
+    if (message.includes('not found')) {
+      return 404;
+    }
+    if (
+      message.includes('cannot be empty') ||
+      message.includes('must be at least') ||
+      message.includes('invalid email format') ||
+      message.includes('invalid slug format') ||
+      message.includes('invalid difficulty')
+    ) {
       return 400;
     }
-    if (
-      ['UnauthorizedError', 'JsonWebTokenError', 'TokenExpiredError'].includes(
-        name
-      )
-    ) {
-      return 401;
+    if (message.includes('submission already exists')) {
+      return 409;
+    }
+    if (message.includes('unauthorized')) {
+      return 403;
     }
     if (
-      [
-        'UserNotFoundError',
-        'RefreshTokenNotFoundError',
-        'CourseNotFoundError',
-      ].includes(name)
+      message.includes('invalid session') ||
+      message.includes('session is not active') ||
+      message.includes('session does not match') ||
+      message.includes('session does not belong to') ||
+      message.includes('test is not active') ||
+      message.includes('test has no questions') ||
+      message.includes('userid is required')
     ) {
-      return 404;
+      return 400;
+    }
+    if (message.includes('session has expired')) {
+      return 403;
     }
   }
 
@@ -63,7 +106,7 @@ const getClientMessage = (error: unknown, statusCode: number): string => {
 
   if (typeof error === 'object' && error !== null && 'message' in error) {
     const message = String((error as { message?: string }).message ?? '');
-    if (message && statusCode !== 500) {
+    if (message && statusCode < 500) {
       return message;
     }
   }

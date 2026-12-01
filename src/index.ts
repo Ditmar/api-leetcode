@@ -4,7 +4,7 @@ dotenv.config();
 
 import { config } from '@config';
 import logger from '@logger';
-import express, { Application, Request, Response, NextFunction } from 'express';
+import express, { Application, Request, Response } from 'express';
 import { AuthMiddleware } from './auth/infrastructure/middleware/auth-middleware';
 import { authRoutes } from './auth/infrastructure/routes/auth-routes';
 import { userRoutes } from './user/infrastructure/routes/user-routes';
@@ -33,18 +33,6 @@ app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 // JSON body limit: 5 MB (larger payloads get HTTP 413).
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-
-app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
-  if (err instanceof SyntaxError && 'body' in err) {
-    res.status(400).json({
-      success: false,
-      error: 'Invalid JSON payload',
-    });
-    return;
-  }
-
-  next(err);
-});
 
 if (config.app.nodeEnv !== 'production') {
   configureSwagger(app);
@@ -119,10 +107,6 @@ process.on('unhandledRejection', reason => {
   logger.error({ reason }, 'Unhandled rejection');
 });
 
-process.on('uncaughtException', error => {
-  logger.error({ error }, 'Uncaught exception');
-});
-
 const server = app.listen(config.app.port, () => {
   logger.info(`Server is running on port ${config.app.port}`);
 
@@ -139,11 +123,16 @@ server.on('error', (err: Error) => {
 });
 
 let isShuttingDown = false;
+let shutdownExitCode = 0;
 
-const shutdown = (signal: string): void => {
-  if (isShuttingDown) return;
+const shutdown = (signal: string, exitCode = 0): void => {
+  if (isShuttingDown) {
+    shutdownExitCode = Math.max(shutdownExitCode, exitCode);
+    return;
+  }
 
   isShuttingDown = true;
+  shutdownExitCode = exitCode;
   logger.info(`${signal} received. Starting graceful shutdown...`);
 
   // Maximum shutdown time: 8 seconds
@@ -165,7 +154,7 @@ const shutdown = (signal: string): void => {
       clearTimeout(timeout);
       logger.info('Server closed: HTTP server and Prisma disconnected');
 
-      process.exit(error ? 1 : 0);
+      process.exit(error ? 1 : shutdownExitCode);
     } catch (err) {
       clearTimeout(timeout);
       logger.error(`Prisma shutdown error: ${String(err)}`);
@@ -176,5 +165,9 @@ const shutdown = (signal: string): void => {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('uncaughtException', error => {
+  logger.fatal({ error }, 'Uncaught exception');
+  shutdown('uncaughtException', 1);
+});
 
 export default app;
