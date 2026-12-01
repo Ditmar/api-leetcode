@@ -13,12 +13,29 @@ import { problemsRouter } from './problems/infrastructure/problems.router';
 import { configureSwagger } from './config/swagger.config';
 import { submissionsRouter } from './submissions/infrastructure/submissions.router';
 import { prisma } from './share/infrastructure/prisma-client';
+
 import helmet from 'helmet';
 import cors from 'cors';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
 
+import { RefreshTokenPrismaRepository } from './auth/infrastructure/repository/refresh-token-prisma-repository';
+
+
 const app: Application = express();
+const refreshTokenRepository = new RefreshTokenPrismaRepository(prisma);
+
+const cleanupExpiredRefreshTokens = async (): Promise<void> => {
+  try {
+    await refreshTokenRepository.deleteExpired();
+    logger.info('Expired refresh tokens cleaned up successfully');
+  } catch (error) {
+    logger.error({
+      message: 'Failed to clean up expired refresh tokens',
+      error,
+    });
+  }
+};
 
 // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
 app.set('trust proxy', config.security.trustProxy);
@@ -105,6 +122,19 @@ const server = app.listen(config.app.port, () => {
   }
 
   logger.info(`Environment: ${config.app.nodeEnv}`);
+
+  void cleanupExpiredRefreshTokens();
+
+  const refreshTokenCleanupInterval = setInterval(
+    () => {
+      void cleanupExpiredRefreshTokens();
+    },
+    60 * 60 * 1000
+  );
+
+  server.on('close', () => {
+    clearInterval(refreshTokenCleanupInterval);
+  });
 });
 
 server.on('error', (err: Error) => {
