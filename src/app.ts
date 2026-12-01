@@ -13,6 +13,8 @@ import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
 import { createRequestLogger } from './share/infrastructure/middleware/request-logger.middleware';
+import { createSlowRequestMiddleware } from './share/infrastructure/middleware/slow-request.middleware';
+import { sentryErrorReporter } from './share/infrastructure/monitoring/sentry';
 import type { Controllers } from './container';
 
 export interface AppDependencies {
@@ -28,6 +30,8 @@ export interface AppDependencies {
 export const createApp = (deps: AppDependencies): Application => {
   const app: Application = express();
   app.use(createRequestLogger(logger));
+
+  app.use(createSlowRequestMiddleware(config.monitoring.slowRequestMs, logger));
 
   // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
   app.set('trust proxy', config.security.trustProxy);
@@ -110,6 +114,8 @@ export const createApp = (deps: AppDependencies): Application => {
       path: req.originalUrl,
     });
   });
+
+  app.use(sentryErrorReporter);
 
   return app;
 };
