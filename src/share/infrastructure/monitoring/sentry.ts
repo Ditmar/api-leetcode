@@ -24,6 +24,9 @@ export const scrubEvent = <T extends Sentry.ErrorEvent>(event: T): T => {
     delete event.request.data;
     delete event.request.cookies;
     delete event.request.query_string;
+    if (event.request.url) {
+      event.request.url = event.request.url.split(/[?#]/)[0];
+    }
     event.request.headers = undefined;
   }
 
