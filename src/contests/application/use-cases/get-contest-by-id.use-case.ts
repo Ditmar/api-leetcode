@@ -1,14 +1,7 @@
-import { ValidationError } from '../../../share/domain/errors';
 import { Contest } from '../../domain/entities/contest.entity';
 import { ContestRepository } from '../../domain/repositories/contest.repository';
 import { validate as isValidUUID } from 'uuid';
-
-class ContestValidationError extends ValidationError {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ContestValidationError';
-  }
-}
+import { ContestValidationError } from '../../domain/errors/contest-validation.error';
 
 export class GetContestByIdUseCase {
   constructor(private contestRepository: ContestRepository) {}
