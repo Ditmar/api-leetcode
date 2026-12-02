@@ -63,11 +63,7 @@ export class AuthMiddleware {
         return;
       }
 
-      logger.error(
-        'Unexpected error validating token',
-        undefined,
-        String(error)
-      );
+      logger.error({ err: error }, 'Unexpected error validating token');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error validating token',

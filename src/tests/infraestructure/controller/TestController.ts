@@ -1,3 +1,4 @@
+import logger from '@logger';
 import { Request, Response } from 'express';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
@@ -65,11 +66,10 @@ export class TestController {
         ...result,
       });
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      (req.log ?? logger).error({ err: error }, 'Error in getTests');
       res.status(500).json({
         success: false,
-        error: errorMessage,
+        error: 'Internal server error',
       });
     }
   }
@@ -103,9 +103,12 @@ export class TestController {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
       const status = errorMessage === 'Test not found' ? 404 : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in getTestById');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -144,9 +147,12 @@ export class TestController {
         : errorMessage.includes('not active')
           ? 400
           : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in startTest');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -208,9 +214,12 @@ export class TestController {
           : errorMessage.includes('session')
             ? 400
             : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in getQuestions');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -348,9 +357,12 @@ export class TestController {
         status = 400;
       }
 
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in submitTest');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
