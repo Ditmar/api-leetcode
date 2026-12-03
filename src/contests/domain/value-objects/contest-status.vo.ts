@@ -35,6 +35,23 @@ export class ContestStatus {
     return new ContestStatus('past');
   }
 
+  /**
+   * API-037: the status is always calculated from the dates on the server,
+   * never trusted from the database or the client.
+   * - upcoming: now < startTime
+   * - active:   startTime <= now < endTime
+   * - past:     now >= endTime
+   */
+  static fromDates(
+    startTime: Date,
+    endTime: Date,
+    now: Date = new Date()
+  ): ContestStatus {
+    if (now < startTime) return ContestStatus.upcoming();
+    if (now < endTime) return ContestStatus.active();
+    return ContestStatus.past();
+  }
+
   static from(value: string): ContestStatus {
     return new ContestStatus(value as ContestStatusType);
   }

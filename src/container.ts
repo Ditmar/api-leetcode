@@ -14,6 +14,7 @@ import { GetContestByIdUseCase } from './contests/application/use-cases/get-cont
 import { GetContestStatsUseCase } from './contests/application/use-cases/get-contest-stats.use-case';
 import { GetContestsUseCase } from './contests/application/use-cases/get-contests.use-case';
 import { RegisterForContestUseCase } from './contests/application/use-cases/register-for-contest.use-case';
+import { UnregisterFromContestUseCase } from './contests/application/use-cases/unregister-from-contest.use-case';
 import { ContestsController } from './contests/infrastructure/controllers/contests.controller';
 import { PrismaContestRepository } from './contests/infrastructure/persistence/prisma-contest.repository';
 
@@ -98,8 +99,9 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetContestsUseCase(contestRepository),
       new GetContestByIdUseCase(contestRepository),
       new CreateContestUseCase(contestRepository),
-      new RegisterForContestUseCase(contestRepository, prisma),
-      new GetContestStatsUseCase(contestRepository)
+      new RegisterForContestUseCase(contestRepository),
+      new GetContestStatsUseCase(contestRepository),
+      new UnregisterFromContestUseCase(contestRepository)
     ),
     problems: new ProblemsController(
       new GetProblemsUseCase(problemRepository),
