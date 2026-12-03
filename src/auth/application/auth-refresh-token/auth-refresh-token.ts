@@ -53,6 +53,7 @@ export class AuthRefreshToken {
       {
         id: user.id.getValue(),
         email: user.email.getValue(),
+        role: user.role,
       },
       config.JWT.secret,
       accessTokenOptions
