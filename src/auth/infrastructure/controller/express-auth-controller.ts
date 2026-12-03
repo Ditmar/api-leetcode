@@ -46,13 +46,14 @@ export class ExpressAuthController {
       logger.info(`User registered successfully: ${user.email.getValue()}`);
 
       res.status(201).json({
-        message: 'User registered successfully',
-        user: {
-          id: user.id.getValue(),
-          username: user.name.getValue(),
-          email: user.email.getValue(),
-          role: DEFAULT_USER_ROLE,
-          createdAt: user.createdAt.getValue().toISOString(),
+        data: {
+          user: {
+            id: user.id.getValue(),
+            username: user.name.getValue(),
+            email: user.email.getValue(),
+            role: DEFAULT_USER_ROLE,
+            createdAt: user.createdAt.getValue().toISOString(),
+          },
         },
       });
     } catch (error) {
@@ -242,9 +243,7 @@ export class ExpressAuthController {
 
       logger.info('User logged out successfully');
 
-      res.status(200).json({
-        message: 'Logged out successfully',
-      });
+      res.status(204).send();
     } catch (error) {
       if (error instanceof RefreshTokenNotFoundError) {
         res.status(404).json({
