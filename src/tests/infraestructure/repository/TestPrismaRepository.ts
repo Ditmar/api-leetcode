@@ -185,6 +185,7 @@ export class TestPrismaRepository implements TestRepository {
         points: q.points,
         timeLimit: q.timeLimit,
         options: q.options as Record<string, unknown> | null,
+        selectionMode: q.selectionMode,
         correctAnswer: q.correctAnswer as string[] | null,
         programmingPublic: programming?.publicData ?? null,
         programmingPrivate: programming?.privateData ?? null,
@@ -264,7 +265,7 @@ export class TestPrismaRepository implements TestRepository {
   async saveAnswer(data: {
     sessionId: string;
     questionId: string;
-    selectedOption?: string;
+    selectedOptions: string[];
     code?: string;
     language?: string;
   }): Promise<Answer> {
@@ -272,7 +273,7 @@ export class TestPrismaRepository implements TestRepository {
       data: {
         sessionId: data.sessionId,
         questionId: data.questionId,
-        selectedOption: data.selectedOption,
+        selectedOptions: data.selectedOptions,
         code: data.code,
         language: data.language,
       },
@@ -285,7 +286,7 @@ export class TestPrismaRepository implements TestRepository {
       id: answer.id,
       sessionId: answer.sessionId,
       questionId: answer.questionId,
-      selectedOption: answer.selectedOption || undefined,
+      selectedOptions: answer.selectedOptions,
       code: answer.code || undefined,
       language: answer.language || undefined,
       isCorrect: answer.isCorrect || undefined,
@@ -306,7 +307,7 @@ export class TestPrismaRepository implements TestRepository {
       id: a.id,
       sessionId: a.sessionId,
       questionId: a.questionId,
-      selectedOption: a.selectedOption || undefined,
+      selectedOptions: a.selectedOptions,
       code: a.code || undefined,
       language: a.language || undefined,
       isCorrect: a.isCorrect || undefined,

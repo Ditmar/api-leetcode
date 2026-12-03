@@ -3,7 +3,11 @@ import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
 import { StartTestUseCase } from '../../application/start-test/StartTestUseCase';
 import { GetQuestionsUseCase } from '../../application/get-questions/GetQuestionsUseCase';
-import { SubmitTestUseCase } from '../../application/submit-test/SubmitTestUseCase';
+import type {
+  AnswerInput,
+  SubmitTestUseCase,
+} from '../../application/submit-test/SubmitTestUseCase';
+import { InvalidSelectionError } from '../../domain/grade-selection';
 import { AuthRequest } from '../../../share/infrastructure/middleware/auth.middleware';
 
 export class TestController {
@@ -277,10 +281,15 @@ export class TestController {
         return;
       }
 
+      const parsedAnswers: AnswerInput[] = [];
       for (let i = 0; i < answers.length; i++) {
         const answer = answers[i];
 
-        if (!answer.questionId) {
+        if (
+          !answer ||
+          typeof answer.questionId !== 'string' ||
+          !answer.questionId
+        ) {
           res.status(400).json({
             success: false,
             error: `Answer at index ${i}: questionId is required`,
@@ -296,12 +305,31 @@ export class TestController {
           return;
         }
 
-        if (answer.selectedOption && answer.selectedOption.length > 500) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: selectedOption too long (max 500 chars)`,
-          });
-          return;
+        const { selectedOption, selectedOptions } = answer;
+        if (selectedOption !== undefined && selectedOptions !== undefined) {
+          throw new InvalidSelectionError(
+            `Answer at index ${i}: send only selectedOptions or selectedOption`
+          );
+        }
+
+        const selection =
+          selectedOptions !== undefined
+            ? selectedOptions
+            : selectedOption === undefined
+              ? []
+              : [selectedOption];
+        if (
+          !Array.isArray(selection) ||
+          selection.some(
+            option =>
+              typeof option !== 'string' ||
+              option.length > 500 ||
+              !option.trim()
+          )
+        ) {
+          throw new InvalidSelectionError(
+            `Answer at index ${i}: options must be non-blank strings up to 500 characters`
+          );
         }
 
         if (answer.code && answer.code.length > 50000) {
@@ -319,12 +347,18 @@ export class TestController {
           });
           return;
         }
+        parsedAnswers.push({
+          questionId: answer.questionId,
+          selectedOptions: selection,
+          code: answer.code,
+          language: answer.language,
+        });
       }
 
       const result = await this.submitTestUseCase.execute(
         id.toString(),
         sessionId,
-        answers,
+        parsedAnswers,
         userId as unknown as string
       );
 
@@ -337,7 +371,9 @@ export class TestController {
         error instanceof Error ? error.message : 'Unknown error';
 
       let status = 500;
-      if (errorMessage.includes('Submission already exists')) {
+      if (error instanceof InvalidSelectionError) {
+        status = 400;
+      } else if (errorMessage.includes('Submission already exists')) {
         status = 409;
       } else if (
         errorMessage.includes('Unauthorized') ||
