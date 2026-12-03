@@ -8,7 +8,12 @@ export function compareOutput(
   const tolerance = rules.numberTolerance ?? 0;
   if (!Number.isFinite(tolerance) || tolerance < 0)
     throw new Error('Invalid number tolerance');
+  let work = 0;
+  const tick = (): void => {
+    if (++work > 2000000) throw new Error('Comparison work limit exceeded');
+  };
   const equal = (a: Json, b: Json, depth: number): boolean => {
+    tick();
     if (depth > 64) return false;
     if (typeof a === 'number' && typeof b === 'number')
       return (
@@ -47,6 +52,7 @@ export function compareOutput(
     const matched = new Array<number>(expected.length).fill(-1);
     const match = (index: number, seen: Set<number>): boolean => {
       for (let j = 0; j < expected.length; j++) {
+        tick();
         if (seen.has(j) || !equal(actual[index]!, expected[j]!, 0)) continue;
         seen.add(j);
         if (matched[j] === -1 || match(matched[j]!, seen)) {

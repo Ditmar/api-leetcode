@@ -22,7 +22,10 @@ default. `unordered` treats only the outer result as a multiset, preserving
 duplicates and nested array order. Absolute `numberTolerance` defaults to zero
 and must be finite and nonnegative. Matching uses bipartite matching so tolerance
 ranges do not make a greedy algorithm reject a valid pairing. Maximum nesting is
-64; unordered results are limited to 1000 items.
+64; unordered results are limited to 1000 items. A shared 2,000,000-step work
+budget bounds pathological matching on the worker itself. Exceeding that budget
+rejects the case as `runtime_error`; problem authors must keep expected result
+shapes within these documented limits.
 
 Source is bounded to 20000 UTF-8 bytes, argument input to 64 KiB, runner output to
 64 KiB (stdout plus stderr), visible diagnostic stdout to 4 KiB and a request to

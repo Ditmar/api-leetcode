@@ -32,6 +32,13 @@ const localFixtures: HarnessRunner = {
 };
 
 describe('comparison', () => {
+  it('bounds pathological unordered matching work outside the sandbox', () => {
+    expect(() =>
+      compareOutput(new Array(300).fill(0), new Array(300).fill(0), {
+        unordered: true,
+      })
+    ).toThrow('Comparison work limit exceeded');
+  });
   it('compares objects independently of key order and preserves JSON types', () => {
     expect(
       compareOutput({ b: [1, null], a: true }, { a: true, b: [1, null] })
