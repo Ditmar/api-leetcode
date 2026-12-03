@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ContestsController } from './controllers/contests.controller';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
+import { requireRole } from '../../auth/infrastructure/middleware/require-role';
 
 export const createContestRoutes = (controller: ContestsController): Router => {
   const router = Router();
@@ -122,9 +123,14 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *         description: Datos inválidos
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Permisos insuficientes
    */
-  router.post('/', AuthMiddleware.validateToken, (req, res) =>
-    controller.createContest(req, res)
+  router.post(
+    '/',
+    AuthMiddleware.validateToken,
+    requireRole('ADMIN'),
+    (req, res) => controller.createContest(req, res)
   );
 
   return router;

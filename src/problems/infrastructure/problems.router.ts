@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
 import { ProblemsController } from './controllers/problems.controller';
+import { requireRole } from '../../auth/infrastructure/middleware/require-role';
 
 export const createProblemsRouter = (
   controller: ProblemsController
@@ -155,9 +156,14 @@ export const createProblemsRouter = (
    *         description: Datos inválidos
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Permisos insuficientes
    */
-  problemsRouter.post('/', AuthMiddleware.validateToken, (req, res) =>
-    controller.create(req, res)
+  problemsRouter.post(
+    '/',
+    AuthMiddleware.validateToken,
+    requireRole('ADMIN'),
+    (req, res) => controller.create(req, res)
   );
 
   /**
@@ -188,11 +194,16 @@ export const createProblemsRouter = (
    *         description: Datos inválidos
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Permisos insuficientes
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.patch('/:id', AuthMiddleware.validateToken, (req, res) =>
-    controller.update(req, res)
+  problemsRouter.patch(
+    '/:id',
+    AuthMiddleware.validateToken,
+    requireRole('ADMIN'),
+    (req, res) => controller.update(req, res)
   );
 
   /**
@@ -213,11 +224,16 @@ export const createProblemsRouter = (
    *         description: Problema eliminado
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Permisos insuficientes
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.delete('/:id', AuthMiddleware.validateToken, (req, res) =>
-    controller.remove(req, res)
+  problemsRouter.delete(
+    '/:id',
+    AuthMiddleware.validateToken,
+    requireRole('ADMIN'),
+    (req, res) => controller.remove(req, res)
   );
 
   return problemsRouter;
