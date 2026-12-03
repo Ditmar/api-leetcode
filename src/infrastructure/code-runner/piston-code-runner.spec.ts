@@ -1,4 +1,4 @@
-import { configSchema } from '../../config/config-schema';
+﻿import { configSchema } from '../../config/config-schema';
 import type { RunCodeResult } from '../../domain/code-runner/code-runner.interface';
 import { FakeCodeRunner } from './fake-code-runner';
 import {
@@ -26,8 +26,8 @@ const createJsonResponse = (body: unknown, status = 200): Response =>
 
 describe('PistonCodeRunner', () => {
   const defaultLanguageMap = {
-    javascript: { language: 'javascript', version: '18.15.0' },
-    python: { language: 'python', version: '3.10.0' },
+    javascript: { language: 'javascript', version: '20.11.1' },
+    python: { language: 'python', version: '3.12.0' },
   };
 
   let mockFetch: MockedFunction<typeof fetch>;
@@ -62,7 +62,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'javascript',
-          version: '18.15.0',
+          version: '20.11.1',
           run: {
             stdout: '42\n',
             stderr: '',
@@ -103,7 +103,7 @@ describe('PistonCodeRunner', () => {
       const parsedBody = JSON.parse(calledInit?.body as string);
       expect(parsedBody).toEqual({
         language: 'javascript',
-        version: '18.15.0',
+        version: '20.11.1',
         files: [{ name: 'solution.js', content: 'console.log(40 + 2);' }],
         stdin: '',
         args: ['--fast'],
@@ -118,7 +118,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: 'Hello Piston\n',
             stderr: '',
@@ -147,7 +147,7 @@ describe('PistonCodeRunner', () => {
       const [, calledInit] = mockFetch.mock.calls[0]!;
       const parsedBody = JSON.parse(calledInit?.body as string);
       expect(parsedBody.language).toBe('python');
-      expect(parsedBody.version).toBe('3.10.0');
+      expect(parsedBody.version).toBe('3.12.0');
       expect(parsedBody.stdin).toBe('Hello Piston');
       expect(parsedBody.run_timeout).toBe(3000);
       expect(parsedBody.run_memory_limit).toBe(64 * 1024 * 1024);
@@ -159,7 +159,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: '',
@@ -185,7 +185,7 @@ describe('PistonCodeRunner', () => {
         .mockResolvedValueOnce(
           createJsonResponse({
             language: 'javascript',
-            version: '18.15.0',
+            version: '20.11.1',
             run: {
               stdout: '',
               stderr: '',
@@ -197,7 +197,7 @@ describe('PistonCodeRunner', () => {
         .mockResolvedValueOnce(
           createJsonResponse({
             language: 'javascript',
-            version: '18.15.0',
+            version: '20.11.1',
             run: {
               stdout: '',
               stderr: 'Execution timed out after 5000ms',
@@ -226,7 +226,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: 'warning: request timed out',
@@ -254,7 +254,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: 'warning: MemoryError is only text',
@@ -277,7 +277,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: 'Killed',
@@ -301,7 +301,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'javascript',
-          version: '18.15.0',
+          version: '20.11.1',
           compile: {
             stdout: '',
             stderr: 'SyntaxError: Unexpected token',
@@ -332,7 +332,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: 'ZeroDivisionError: division by zero',
@@ -359,7 +359,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: hugeStdout,
             stderr: '',
@@ -386,7 +386,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: hugeStderr,
@@ -503,7 +503,7 @@ describe('PistonCodeRunner', () => {
         .mockResolvedValueOnce(
           createJsonResponse({
             language: 'javascript',
-            version: '18.15.0',
+            version: '20.11.1',
             run: {
               stdout: 'recovered\n',
               stderr: '',
@@ -521,6 +521,37 @@ describe('PistonCodeRunner', () => {
 
       expect(result.status).toBe('success');
       expect(result.run.stdout).toBe('recovered\n');
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('measures wallTimeMs only for the successful attempt, excluding failure and backoff', async () => {
+      mockFetch
+        .mockResolvedValueOnce(createJsonResponse('temporary failure', 503))
+        .mockResolvedValueOnce(
+          createJsonResponse({
+            language: 'javascript',
+            version: '20.11.1',
+            run: {
+              stdout: 'ok\n',
+              stderr: '',
+              code: 0,
+              signal: null,
+            },
+          })
+        );
+      const nowValues = [1_000, 5_000, 5_037];
+
+      const runner = createRunner({
+        retryDelayMs: 50,
+        nowFn: () => nowValues.shift() ?? 1_037,
+      });
+      const result = await runner.run({
+        language: 'javascript',
+        files: [{ content: 'console.log("ok");' }],
+      });
+
+      expect(result.status).toBe('success');
+      expect(result.wallTimeMs).toBe(37);
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
 
@@ -543,7 +574,7 @@ describe('PistonCodeRunner', () => {
       mockFetch.mockResolvedValueOnce(
         createJsonResponse({
           language: 'python',
-          version: '3.10.0',
+          version: '3.12.0',
           run: {
             stdout: '',
             stderr: 'RuntimeError: boom',
@@ -570,12 +601,12 @@ describe('PistonCodeRunner', () => {
         createJsonResponse([
           {
             language: 'javascript',
-            version: '18.15.0',
+            version: '20.11.1',
             aliases: ['js', 'node-javascript'],
           },
           {
             language: 'python',
-            version: '3.10.0',
+            version: '3.12.0',
             aliases: ['py', 'python3'],
           },
         ])
@@ -594,7 +625,7 @@ describe('PistonCodeRunner', () => {
         createJsonResponse([
           {
             language: 'javascript',
-            version: '18.15.0',
+            version: '20.11.1',
             aliases: ['js'],
           },
         ])
@@ -650,12 +681,12 @@ describe('FakeCodeRunner', () => {
     const fakeRunner = new FakeCodeRunner();
     await expect(fakeRunner.validateRuntimes()).resolves.toBeUndefined();
 
-    fakeRunner.setShouldFailValidation(true, 'Missing python@3.10.0 runtime');
+    fakeRunner.setShouldFailValidation(true, 'Missing python@3.12.0 runtime');
     await expect(fakeRunner.validateRuntimes()).rejects.toThrow(
       PistonInfrastructureError
     );
     await expect(fakeRunner.validateRuntimes()).rejects.toThrow(
-      'Missing python@3.10.0 runtime'
+      'Missing python@3.12.0 runtime'
     );
   });
 });
@@ -675,6 +706,7 @@ describe('Config Schema (Piston settings)', () => {
     });
 
     expect(parsed.PISTON_URL).toBe('http://localhost:2000');
+    expect(parsed.PISTON_REQUIRED).toBe(false);
     expect(parsed.PISTON_TOKEN).toBeUndefined();
     expect(parsed.PISTON_COMPILE_TIMEOUT_MS).toBe(10000);
     expect(parsed.PISTON_RUN_TIMEOUT_MS).toBe(5000);
@@ -682,8 +714,43 @@ describe('Config Schema (Piston settings)', () => {
     expect(parsed.PISTON_MAX_OUTPUT_SIZE_BYTES).toBe(64 * 1024);
     expect(parsed.PISTON_MAX_CODE_SIZE_BYTES).toBe(64 * 1024);
     expect(parsed.PISTON_LANGUAGE_MAP).toEqual({
-      javascript: { language: 'javascript', version: '18.15.0' },
-      python: { language: 'python', version: '3.10.0' },
+      javascript: { language: 'javascript', version: '20.11.1' },
+      python: { language: 'python', version: '3.12.0' },
     });
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+    [true, true],
+    [false, false],
+  ])('converts PISTON_REQUIRED=%s to boolean %s', (value, expected) => {
+    const parsed = configSchema.parse({
+      app: { port: 3000, nodeEnv: 'test' },
+      JWT: {
+        secret: 'test-secret',
+        expiresIn: 30000,
+        saltRounds: 10,
+        refreshTokenExpiresIn: 60000,
+      },
+      PISTON_REQUIRED: value,
+    });
+
+    expect(parsed.PISTON_REQUIRED).toBe(expected);
+  });
+
+  it('rejects invalid PISTON_REQUIRED strings instead of treating them as true', () => {
+    expect(() =>
+      configSchema.parse({
+        app: { port: 3000, nodeEnv: 'test' },
+        JWT: {
+          secret: 'test-secret',
+          expiresIn: 30000,
+          saltRounds: 10,
+          refreshTokenExpiresIn: 60000,
+        },
+        PISTON_REQUIRED: 'yes',
+      })
+    ).toThrow();
   });
 });

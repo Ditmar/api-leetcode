@@ -8,6 +8,7 @@ import { prisma } from './share/infrastructure/prisma-client';
 import { createContainer } from './container';
 import { createApp } from './app';
 import { PistonCodeRunner } from './infrastructure/code-runner/piston-code-runner';
+import { validatePistonAtStartup } from './startup/piston-startup';
 
 const app = createApp({
   controllers: createContainer(prisma),
@@ -22,13 +23,13 @@ let isShuttingDown = false;
 const startServer = async (): Promise<void> => {
   const codeRunner = new PistonCodeRunner();
 
-  try {
-    await codeRunner.validateRuntimes();
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    logger.error(`Piston runtime validation failed: ${detail}`);
-    process.exit(1);
-  }
+  const pistonReady = await validatePistonAtStartup({
+    codeRunner,
+    required: config.PISTON_REQUIRED,
+    logger,
+  });
+
+  if (!pistonReady) return;
 
   if (isShuttingDown) return;
 
