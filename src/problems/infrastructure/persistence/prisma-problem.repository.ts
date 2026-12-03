@@ -187,9 +187,13 @@ export class PrismaProblemRepository extends ProblemRepository {
       return this.mapToDomain(record);
     } catch (error) {
       if (error instanceof Error) {
-        throw new Error(`Failed to save problem: ${error.message}`);
+        throw new Error(`Failed to save problem: ${error.message}`, {
+          cause: error,
+        });
       }
-      throw new Error('Failed to save problem: unknown error');
+      throw new Error('Failed to save problem: unknown error', {
+        cause: error,
+      });
     }
   }
 

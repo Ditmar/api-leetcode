@@ -1,4 +1,3 @@
-/* eslint-env jest */
 /// <reference types="jest" />
 
 import { promises as fs } from 'fs';
