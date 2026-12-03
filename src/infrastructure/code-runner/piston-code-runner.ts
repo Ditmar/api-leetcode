@@ -46,6 +46,7 @@ export interface PistonCodeRunnerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   fetchFn?: typeof fetch;
+  nowFn?: () => number;
 }
 
 interface PistonExecuteFilePayload {
@@ -83,6 +84,11 @@ interface PistonExecuteResponsePayload {
   run: PistonStagePayload;
 }
 
+interface PistonExecuteAttemptResult {
+  responsePayload: PistonExecuteResponsePayload;
+  wallTimeMs: number;
+}
+
 interface PistonRuntimeItem {
   language: string;
   version: string;
@@ -109,6 +115,7 @@ export class PistonCodeRunner implements CodeRunner {
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
   private readonly fetchFn: typeof fetch;
+  private readonly nowFn: () => number;
 
   constructor(options: PistonCodeRunnerOptions = {}) {
     const rawUrl = options.pistonUrl ?? config.PISTON_URL;
@@ -130,6 +137,7 @@ export class PistonCodeRunner implements CodeRunner {
     this.retryDelayMs = options.retryDelayMs ?? 100;
     this.fetchFn =
       options.fetchFn ?? ((input, init) => global.fetch(input, init));
+    this.nowFn = options.nowFn ?? (() => performance.now());
   }
 
   public async run(input: RunCodeInput): Promise<RunCodeResult> {
@@ -161,8 +169,7 @@ export class PistonCodeRunner implements CodeRunner {
       run_memory_limit: memoryLimit,
     };
 
-    const startWallTime = performance.now();
-    const responsePayload = await this.executeWithRetry(
+    const { responsePayload, wallTimeMs } = await this.executeWithRetry(
       `${this.pistonUrl}/api/v2/execute`,
       {
         method: 'POST',
@@ -171,7 +178,6 @@ export class PistonCodeRunner implements CodeRunner {
       },
       Math.max(this.requestTimeoutMs, compileTimeout + runTimeout + 5000)
     );
-    const wallTimeMs = Math.max(0, performance.now() - startWallTime);
 
     const compileNormalized = responsePayload.compile
       ? this.normalizeStage(responsePayload.compile, maxOutputSize)
@@ -324,8 +330,9 @@ export class PistonCodeRunner implements CodeRunner {
     url: string,
     init: NonNullable<Parameters<typeof fetch>[1]>,
     requestTimeoutMs = this.requestTimeoutMs
-  ): Promise<PistonExecuteResponsePayload> {
+  ): Promise<PistonExecuteAttemptResult> {
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      const startWallTime = this.nowFn();
       let response: Response;
 
       try {
@@ -393,7 +400,12 @@ export class PistonCodeRunner implements CodeRunner {
         );
       }
 
-      return data as PistonExecuteResponsePayload;
+      return {
+        responsePayload: data as PistonExecuteResponsePayload,
+        // Measure only the successful attempt, including response.json().
+        // Failed attempts and retry backoff are intentionally excluded.
+        wallTimeMs: Math.max(0, this.nowFn() - startWallTime),
+      };
     }
 
     throw new PistonInfrastructureError(

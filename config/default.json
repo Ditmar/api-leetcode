@@ -10,6 +10,7 @@
     "refreshTokenExpiresIn": 604800000
   },
   "PISTON_URL": "http://localhost:2000",
+  "PISTON_REQUIRED": false,
   "PISTON_COMPILE_TIMEOUT_MS": 10000,
   "PISTON_RUN_TIMEOUT_MS": 5000,
   "PISTON_MEMORY_LIMIT_BYTES": 134217728,
@@ -19,11 +20,11 @@
   "PISTON_LANGUAGE_MAP": {
     "javascript": {
       "language": "javascript",
-      "version": "18.15.0"
+      "version": "20.11.1"
     },
     "python": {
       "language": "python",
-      "version": "3.10.0"
+      "version": "3.12.0"
     }
   }
 }

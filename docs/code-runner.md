@@ -14,7 +14,7 @@ El módulo de ejecución de código sigue los principios de **Clean Architecture
 3. **Capa de Infraestructura (`src/infrastructure/code-runner/`)**:
    - `PistonCodeRunner` (`piston-code-runner.ts`): Adaptador HTTP que se comunica con `${PISTON_URL}/api/v2/execute` y `${PISTON_URL}/api/v2/runtimes` utilizando `fetch` nativo de Node.js.
    - `FakeCodeRunner` (`fake-code-runner.ts`): Doble de pruebas determinista en memoria para tests unitarios que permite configurar `mockResult`, inspeccionar `lastInput` y simular fallos en `validateRuntimes()`.
-   - Antes de escuchar peticiones, `src/index.ts` ejecuta `validateRuntimes()`; si Piston no está disponible o faltan runtimes configurados, registra un error claro y el proceso no inicia el servidor.
+   - `PISTON_REQUIRED=false` (predeterminado) permite iniciar la API sin Piston y registra una advertencia. Con `PISTON_REQUIRED=true`, `src/index.ts` ejecuta `validateRuntimes()` antes de escuchar peticiones; si Piston no está disponible o falta un runtime, registra un error claro y termina con código distinto de cero.
 
 ### Flujo de Ejecución (`run`)
 
@@ -39,19 +39,18 @@ El módulo de ejecución de código sigue los principios de **Clean Architecture
 
 ## 2. Justificación y Funcionamiento de la Medición de `wallTimeMs`
 
-El adaptador mide el tiempo total transcurrido (**wall-clock time**) alrededor de la petición de ejecución hacia Piston utilizando el reloj monotónico de alta resolución `performance.now()` de Node.js (`perf_hooks`):
+El adaptador mide la duración de **cada intento** con el reloj monotónico de alta resolución `performance.now()` de Node.js (`perf_hooks`). Solo devuelve la duración del intento exitoso, incluyendo `fetch`, recepción y lectura de `response.json()`:
 
 ```ts
-const startWallTime = performance.now();
-const responsePayload = await this.executeWithRetry(...);
-const wallTimeMs = Math.max(0, performance.now() - startWallTime);
+const { responsePayload, wallTimeMs } = await this.executeWithRetry(...);
+// executeWithRetry mide el intento exitoso, no los fallidos ni el backoff.
 ```
 
 ### ¿Por qué medir `wallTimeMs` en el Runner?
 
 1. **Reloj Monotónico (`performance.now()`)**: A diferencia de `Date.now()`, `performance.now()` no sufre ajustes de reloj del sistema (NTP clock drift) y ofrece precisión sub-milisegundo.
 2. **Detección de Bloqueos de E/S y Sleep**: El tiempo de CPU (`cpu_time`) no contabiliza esperas pasivas (`sleep`, bloqueos de descriptores o contención). Medir `wallTimeMs` garantiza visibilidad real sobre cuánto tardó la ejecución de principio a fin.
-3. **Observabilidad de Latencia Real del Worker**: Dado que Piston se despliega en la red interna (self-hosted), `wallTimeMs` refleja el tiempo efectivo que el slot de ejecución estuvo ocupado procesando el envío, sirviendo como métrica operativa directa para monitoreo de SLA y colas de ejecución.
+3. **Observabilidad de Latencia Real del Worker**: `wallTimeMs` refleja la latencia del intento que produjo la respuesta utilizada. Los intentos fallidos y el backoff no se contabilizan; la métrica no es tiempo de CPU de Piston.
 
 ---
 
