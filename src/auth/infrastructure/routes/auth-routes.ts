@@ -31,6 +31,10 @@ export const createAuthRoutes = (
    *     responses:
    *       201:
    *         description: Usuario registrado correctamente
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/SignupResponse'
    *       400:
    *         description: Datos inválidos
    *       409:
@@ -88,7 +92,7 @@ export const createAuthRoutes = (
    *         content:
    *           application/json:
    *             schema:
-   *               $ref: '#/components/schemas/LoginResponse'
+   *               $ref: '#/components/schemas/RefreshResponse'
    *       401:
    *         description: Refresh Token inválido
    */
@@ -106,9 +110,15 @@ export const createAuthRoutes = (
    *       - Auth
    *     security:
    *       - bearerAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RefreshTokenRequest'
    *     responses:
-   *       200:
-   *         description: Sesión cerrada correctamente
+   *       204:
+   *         description: Sesión cerrada correctamente (sin contenido)
    *       401:
    *         description: No autorizado
    */
@@ -130,7 +140,7 @@ export const createAuthRoutes = (
    *         content:
    *           application/json:
    *             schema:
-   *               $ref: '#/components/schemas/UserResponse'
+   *               $ref: '#/components/schemas/MeResponse'
    *       401:
    *         description: Token inválido o expirado
    */
