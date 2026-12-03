@@ -337,7 +337,7 @@ Tests use Vitest and Supertest for automated unit and HTTP route testing.
 ### Requirements
 
 - Node.js `>=22.20.0`
-- `npm install` (no database or Docker is needed for the current tests)
+- `npm install` (no database or Docker is needed for `npm test`; the integration tests need PostgreSQL, see below)
 
 ### Scripts
 
@@ -518,6 +518,49 @@ test/
 Follow the testing conventions already used by the repository.
 
 Tests should cover the relevant business rules, expected results, and error conditions.
+### Integration tests (API-024)
+
+`test/integration/` calls the **real routes** (Supertest + `createApp` + `createContainer`) against a **real PostgreSQL**. They catch wrong status codes, wrong response shapes, missing migrations and access-control bugs.
+
+```bash
+# 1. A throwaway database (its name must contain "test": every file empties all tables)
+docker run -d --name leetcode-test-db -p 5433:5432 \
+  -e POSTGRES_USER=leetcode -e POSTGRES_PASSWORD=leetcode -e POSTGRES_DB=leetcode_test postgres:16
+
+# 2. Run them (the global setup runs `prisma migrate deploy` first)
+DATABASE_URL=postgresql://leetcode:leetcode@localhost:5433/leetcode_test npm run test:integration
+```
+
+- `npm test` does **not** run them (no database needed). CI runs them in the `integration` job with a Postgres service.
+- Data comes from factories (`test/integration/support/factories.ts`), not from the seed, so each test creates only what it needs. Tables are emptied before every test.
+- Rate limits are raised for this run (`RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`), because all requests come from one IP.
+- `SKIP_MIGRATE=true` skips the migration step when the schema is already applied.
+
+| File | Routes |
+| :-- | :-- |
+| `health.test.ts` | `/`, `/health`, `/health/live`, `/health/ready`, unknown routes |
+| `auth.test.ts` | `/api/auth/signup`, `login`, `me`, `refresh`, `logout` |
+| `courses.test.ts` | `/api/courses`, `/:id`, `/:id/enroll`, `/me/courses` |
+| `tests.test.ts` | `/api/tests`, `/:id`, `/:id/start`, `/:id/questions`, `/:id/submit` |
+| `problems.test.ts` | `/api/problems` (list, tags, stats, detail, slug, create, update, delete) |
+| `contests.test.ts` | `/api/contests` (list, stats, detail, register, create) |
+| `submissions.test.ts` | `/api/submissions`, `/:id`, `/api/users/:id/submissions` |
+
+Every route has at least one success test and one failure test, and access control is checked (another user's session, submission or list → `403`).
+
+**Known bugs** are written as `it.fails('KNOWN BUG <ticket>: …')`: the test describes the correct behavior and is expected to fail today. When the ticket is fixed, Vitest reports it as passing unexpectedly → remove `.fails`.
+
+| Test | Today | Ticket |
+| :-- | :-- | :-- |
+| A refresh token cannot be used twice | `200` | API-009 |
+| Enrolling in an unknown course → `404` | `500` | API-013 |
+| Submitting a test twice → `409` without DB details | `400` + Prisma text | API-014 |
+| `x-user-id` alone is not a login | `201` | API-001 |
+| A normal user cannot create problems | `201` | API-026 |
+| Empty contest body → `400` without DB details | `500` + Prisma text | API-008 |
+| Unknown problem in a submission → `404` | `400` + Prisma text | API-031 |
+| Submission JSON uses `id`, `status` (not `_id`) | `_id`, `_status`… | API-031 |
+
 
 ### 7. Run project checks
 
