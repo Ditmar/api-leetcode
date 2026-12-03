@@ -13,6 +13,7 @@ import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
 import { createRequestLogger } from './share/infrastructure/middleware/request-logger.middleware';
+import { requestIdMiddleware } from './share/infrastructure/middleware/request-id.middleware';
 import { createSlowRequestMiddleware } from './share/infrastructure/middleware/slow-request.middleware';
 import {
   sentryErrorReporter,
@@ -34,6 +35,7 @@ export const createApp = (deps: AppDependencies): Application => {
   const app: Application = express();
   app.use(createRequestLogger(logger));
 
+  app.use(requestIdMiddleware);
   app.use(createSlowRequestMiddleware(config.monitoring.slowRequestMs, logger));
   app.use(sentryResponseReporter);
 
