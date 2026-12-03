@@ -18,6 +18,10 @@ import { GetTestByIdUseCase } from '../../tests/application/get-test-by-id/GetTe
 import { StartTestUseCase } from '../../tests/application/start-test/StartTestUseCase';
 import { GetQuestionsUseCase } from '../../tests/application/get-questions/GetQuestionsUseCase';
 import { SubmitTestUseCase } from '../../tests/application/submit-test/SubmitTestUseCase';
+import { GetTestResultUseCase } from '../../tests/application/get-test-result/GetTestResultUseCase';
+import { GetTestHistoryUseCase } from '../../tests/application/get-test-history/GetTestHistoryUseCase';
+import { GetTestSessionUseCase } from '../../tests/application/get-test-session/GetTestSessionUseCase';
+import { SaveTestAnswersUseCase } from '../../tests/application/save-test-answers/SaveTestAnswersUseCase';
 
 import { CoursePrismaRepository } from '../../course/infrastructure/repository/course-prisma-repository';
 import { EnrollmentPrismaRepository } from '../../course/infrastructure/repository/enrollment-prisma-repository';
@@ -50,6 +54,10 @@ export const services = {
     start: new StartTestUseCase(testRepository),
     getQuestions: new GetQuestionsUseCase(testRepository),
     submit: new SubmitTestUseCase(testRepository),
+    getResult: new GetTestResultUseCase(testRepository),
+    getHistory: new GetTestHistoryUseCase(testRepository),
+    getSession: new GetTestSessionUseCase(testRepository),
+    saveAnswers: new SaveTestAnswersUseCase(testRepository),
   },
   course: {
     getAll: new CourseGetAll(courseRepository),
