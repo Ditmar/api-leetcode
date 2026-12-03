@@ -2,6 +2,7 @@
 /// <reference types="jest" />
 
 import { promises as fs } from 'fs';
+import path from 'path';
 import { PythonExecutor } from './python.executor';
 import { DockerRunner, DockerRunOutput } from '../docker.runner';
 import { ExecutorInput } from '../executor.interface';
@@ -9,6 +10,7 @@ import { ExecutorInput } from '../executor.interface';
 jest.mock('fs', () => ({
   promises: {
     mkdtemp: jest.fn().mockResolvedValue('/tmp/mock-dir'),
+    chmod: jest.fn().mockResolvedValue(undefined),
     writeFile: jest.fn().mockResolvedValue(undefined),
     rm: jest.fn().mockResolvedValue(undefined),
   },
@@ -58,6 +60,12 @@ describe('PythonExecutor', () => {
         dropPrivileges: true,
         cpus: 1,
       })
+    );
+    expect(fs.chmod).toHaveBeenCalledWith('/tmp/mock-dir', 0o755);
+    expect(fs.writeFile).toHaveBeenCalledWith(
+      path.join('/tmp/mock-dir', 'main.py'),
+      mockInput.code,
+      { mode: 0o644 }
     );
   });
 

@@ -22,7 +22,8 @@ export class PythonExecutor implements LanguageExecutor {
     );
 
     try {
-      await fs.writeFile(path.join(tmpDir, 'main.py'), code);
+      await fs.chmod(tmpDir, 0o755);
+      await fs.writeFile(path.join(tmpDir, 'main.py'), code, { mode: 0o644 });
 
       const testCaseResults: TestCaseResult[] = [];
       let totalRuntimeMs = 0;

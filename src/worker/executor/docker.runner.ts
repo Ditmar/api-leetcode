@@ -55,7 +55,12 @@ export class DockerRunner {
     if (memoryMb > 0) dockerArgs.push('--memory', `${memoryMb}m`);
     if (cpus > 0) dockerArgs.push('--cpus', cpus.toString());
 
-    dockerArgs.push('-v', `${tmpDir}:/workspace`, '-w', '/workspace');
+    dockerArgs.push(
+      '-v',
+      `${tmpDir}:/workspace${readOnly ? ':ro' : ''}`,
+      '-w',
+      '/workspace'
+    );
 
     dockerArgs.push(image, ...command);
 
