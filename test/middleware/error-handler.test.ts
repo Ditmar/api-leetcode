@@ -37,9 +37,12 @@ const createResponse = () => {
 
 describe('API error handling', () => {
   it('returns a generic 500 for an unexpected Prisma P2025 error', () => {
-    const error = Object.assign(new Error('Invalid prisma.user.update() invocation'), {
-      code: 'P2025',
-    });
+    const error = Object.assign(
+      new Error('Invalid prisma.user.update() invocation'),
+      {
+        code: 'P2025',
+      }
+    );
     const response = createResponse();
 
     errorHandler(error, {} as Request, response, vi.fn() as NextFunction);
@@ -73,7 +76,12 @@ describe('API error handling', () => {
     });
     const response = createResponse();
 
-    errorHandler(error, { method: 'POST', originalUrl: '/api/auth/login' } as Request, response, vi.fn() as NextFunction);
+    errorHandler(
+      error,
+      { method: 'POST', originalUrl: '/api/auth/login' } as Request,
+      response,
+      vi.fn() as NextFunction
+    );
 
     expect(response.statusCode).toBe(400);
     expect(response.body).toEqual({
@@ -102,9 +110,12 @@ describe('API error handling', () => {
   });
 
   it('maps a known validation domain error to 400', () => {
-    const error = Object.assign(new Error('Password must be at least 6 characters'), {
-      name: 'ValidationError',
-    });
+    const error = Object.assign(
+      new Error('Password must be at least 6 characters'),
+      {
+        name: 'ValidationError',
+      }
+    );
     const response = createResponse();
 
     errorHandler(error, {} as Request, response, vi.fn() as NextFunction);

@@ -21,11 +21,7 @@ export class ExpressCourseController {
   async getCourses(req: Request, res: Response): Promise<void> {
     const { page = 1, limit = 10, search, isActive, orderBy } = req.query;
 
-    if (
-      isActive !== undefined &&
-      isActive !== 'true' &&
-      isActive !== 'false'
-    ) {
+    if (isActive !== undefined && isActive !== 'true' && isActive !== 'false') {
       res.status(400).json({
         success: false,
         error: 'isActive must be "true" or "false"',
@@ -39,11 +35,7 @@ export class ExpressCourseController {
       search: search as string | undefined,
       isActive:
         isActive === 'true' ? true : isActive === 'false' ? false : undefined,
-      orderBy: orderBy as
-        | 'title'
-        | 'createdAt'
-        | 'numberOfLessons'
-        | undefined,
+      orderBy: orderBy as 'title' | 'createdAt' | 'numberOfLessons' | undefined,
     };
 
     const result = await this.getAllUseCase.execute(parsedParams);
