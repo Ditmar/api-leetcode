@@ -132,12 +132,13 @@ export class PrismaProblemRepository extends ProblemRepository {
     });
 
     const solved = await this.prisma.problemSubmission.count({
-      where: { userId, status: 'accepted' },
+      where: { userId, mode: 'submit', status: 'accepted' },
     });
 
     const attempted = await this.prisma.problemSubmission.count({
       where: {
         userId,
+        mode: 'submit',
         status: { not: 'accepted' },
         problem: { isActive: true },
       },

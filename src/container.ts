@@ -35,12 +35,12 @@ import { UpdateProblemUseCase } from './problems/application/use-cases/update-pr
 import { ProblemsController } from './problems/infrastructure/controllers/problems.controller';
 import { PrismaProblemRepository } from './problems/infrastructure/persistence/prisma-problem.repository';
 
-import { CreateSubmissionUseCase } from './submissions/application/use-cases/create-submission.use-case';
-import { GetSubmissionByIdUseCase } from './submissions/application/use-cases/get-submission-by-id.use-case';
 import { GetSubmissionsByUserUseCase } from './submissions/application/use-cases/get-submissions-by-user.use-case';
 import { SubmissionsController } from './submissions/infrastructure/controllers/submissions.controller';
 import { PrismaSubmissionRepository } from './submissions/infrastructure/persistence/prisma-submission.repository';
-import { DefaultExecutionWorker } from './submissions/infrastructure/services/default-execution-worker';
+import { LocalPythonExecutionService } from './submissions/infrastructure/services/local-python-execution.service';
+import { DockerRunner } from './worker/executor/docker.runner';
+import { PythonExecutor } from './worker/executor/python/python.executor';
 
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
@@ -112,11 +112,10 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       problemRepository
     ),
     submissions: new SubmissionsController(
-      new CreateSubmissionUseCase(
-        submissionRepository,
-        new DefaultExecutionWorker()
+      new LocalPythonExecutionService(
+        prisma,
+        new PythonExecutor(new DockerRunner())
       ),
-      new GetSubmissionByIdUseCase(submissionRepository),
       new GetSubmissionsByUserUseCase(submissionRepository)
     ),
   };

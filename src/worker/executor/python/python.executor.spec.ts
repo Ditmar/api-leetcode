@@ -2,6 +2,7 @@
 /// <reference types="jest" />
 
 import { promises as fs } from 'fs';
+import path from 'path';
 import { PythonExecutor } from './python.executor';
 import { DockerRunner, DockerRunOutput } from '../docker.runner';
 import { ExecutorInput } from '../executor.interface';
@@ -9,6 +10,7 @@ import { ExecutorInput } from '../executor.interface';
 jest.mock('fs', () => ({
   promises: {
     mkdtemp: jest.fn().mockResolvedValue('/tmp/mock-dir'),
+    chmod: jest.fn().mockResolvedValue(undefined),
     writeFile: jest.fn().mockResolvedValue(undefined),
     rm: jest.fn().mockResolvedValue(undefined),
   },
@@ -59,6 +61,12 @@ describe('PythonExecutor', () => {
         cpus: 1,
       })
     );
+    expect(fs.chmod).toHaveBeenCalledWith('/tmp/mock-dir', 0o755);
+    expect(fs.writeFile).toHaveBeenCalledWith(
+      path.join('/tmp/mock-dir', 'main.py'),
+      mockInput.code,
+      { mode: 0o644 }
+    );
   });
 
   it('should return success when actual output matches expected output', async () => {
@@ -102,6 +110,19 @@ describe('PythonExecutor', () => {
     const result = await executor.execute(mockInput);
 
     expect(result.testCaseResults[0]!.status!).toBe('time_limit_exceeded');
+  });
+
+  it('should stop execution when the output limit is exceeded', async () => {
+    dockerRunner.run.mockResolvedValueOnce({
+      stdout: '',
+      stderr: '',
+      exitCode: 137,
+      outputLimitTriggered: true,
+    } as DockerRunOutput);
+
+    const result = await executor.execute(mockInput);
+
+    expect(result.testCaseResults[0]!.status!).toBe('runtime_error');
   });
 
   it('should clean up temporary directory even if Docker runner throws an error', async () => {
