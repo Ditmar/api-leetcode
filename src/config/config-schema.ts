@@ -123,7 +123,11 @@ export const configSchema = z
       .prefault({}),
     PISTON_URL: z.string().url().default('http://localhost:2000'),
     PISTON_TOKEN: optionalTokenSchema,
-    PISTON_COMPILE_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    PISTON_COMPILE_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10000),
     PISTON_RUN_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     PISTON_MEMORY_LIMIT_BYTES: z.coerce
       .number()
@@ -140,7 +144,11 @@ export const configSchema = z
       .int()
       .positive()
       .default(64 * 1024),
-    PISTON_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+    PISTON_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(20000),
     PISTON_LANGUAGE_MAP: pistonLanguageMapSchema,
   })
   .superRefine((config, ctx) => {
