@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node';
-import { ErrorRequestHandler } from 'express';
+import { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import { config } from '@config';
 import { getRequestId } from './request-id';
 
@@ -77,20 +77,45 @@ const statusOf = (err: unknown): number => {
   return typeof status === 'number' ? status : 500;
 };
 
+const routeOf = (req: Request): string =>
+  `${req.baseUrl}${req.route?.path ?? ''}` || 'unmatched';
+
+const reportToSentry = (req: Request, report: () => void): void => {
+  Sentry.withScope(scope => {
+    const requestId = getRequestId(req);
+    if (requestId) scope.setTag('request_id', requestId);
+    scope.setTag('http.method', req.method);
+    scope.setTag('http.route', routeOf(req));
+    report();
+  });
+};
+
 export const sentryErrorReporter: ErrorRequestHandler = (
   err,
   req,
-  _res,
+  res,
   next
 ) => {
   if (enabled && statusOf(err) >= 500) {
-    Sentry.withScope(scope => {
-      const requestId = getRequestId(req);
-      if (requestId) scope.setTag('request_id', requestId);
-      scope.setTag('http.method', req.method);
-      scope.setTag('http.route', req.route?.path ?? 'unmatched');
-      Sentry.captureException(err);
-    });
+    res.locals.sentryReported = true;
+    reportToSentry(req, () => Sentry.captureException(err));
   }
   next(err);
+};
+
+export const sentryResponseReporter: RequestHandler = (req, res, next) => {
+  res.once('finish', () => {
+    if (!enabled || res.statusCode < 500 || res.locals.sentryReported) return;
+
+    res.locals.sentryReported = true;
+    const route = routeOf(req);
+    reportToSentry(req, () =>
+      Sentry.captureEvent({
+        message: `HTTP ${res.statusCode} ${req.method} ${route}`,
+        level: 'error',
+        fingerprint: ['http-5xx', String(res.statusCode), req.method, route],
+      })
+    );
+  });
+  next();
 };
