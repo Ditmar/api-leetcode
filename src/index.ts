@@ -5,9 +5,7 @@ dotenv.config();
 import { config } from '@config';
 import logger from '@logger';
 import express, { Application, Request, Response } from 'express';
-import { AuthMiddleware } from './auth/infrastructure/middleware/auth-middleware';
 import { authRoutes } from './auth/infrastructure/routes/auth-routes';
-import { userRoutes } from './user/infrastructure/routes/user-routes';
 import { testRoutes } from './tests/infraestructure/routes/test-routes';
 import { courseRoutes } from './course/infrastructure/routes/course-routes';
 import { contestRoutes } from './contests/infrastructure/contests.router';
@@ -47,7 +45,6 @@ app.get('/', (req: Request, res: Response) => {
       healthLive: '/health/live',
       healthReady: '/health/ready',
       auth: '/api/auth',
-      users: '/api/user',
       tests: '/api/tests',
       courses: '/api/courses',
     },
@@ -86,7 +83,6 @@ app.get('/health/ready', async (req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRoutes);
-app.use('/api/user', AuthMiddleware.validateToken, userRoutes);
 app.use('/api/tests', testRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/contests', contestRoutes);
@@ -162,11 +158,12 @@ const shutdown = (signal: string, exitCode = 0): void => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('unhandledRejection', reason => {
-  logger.error({ reason }, 'Unhandled rejection');
+  const err = reason instanceof Error ? reason : new Error(String(reason));
+  logger.error({ err }, 'Unhandled rejection');
   shutdown('unhandledRejection', 1);
 });
 process.on('uncaughtException', error => {
-  logger.fatal({ error }, 'Uncaught exception');
+  logger.fatal({ err: error }, 'Uncaught exception');
   shutdown('uncaughtException', 1);
 });
 

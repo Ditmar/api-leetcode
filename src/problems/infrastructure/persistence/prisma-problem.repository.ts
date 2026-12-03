@@ -186,10 +186,19 @@ export class PrismaProblemRepository extends ProblemRepository {
 
       return this.mapToDomain(record);
     } catch (error) {
-      if (error instanceof Error) {
-        throw new Error(`Failed to save problem: ${error.message}`);
+      if (typeof error === 'object' && error !== null && 'code' in error) {
+        const code = String((error as { code?: unknown }).code);
+        if (code === 'P2002') {
+          const conflict = new Error('Resource already exists');
+          Object.assign(conflict, {
+            code: 'P2002',
+            name: 'ProblemConflictError',
+          });
+          throw conflict;
+        }
       }
-      throw new Error('Failed to save problem: unknown error');
+
+      throw new Error('Failed to save problem');
     }
   }
 
