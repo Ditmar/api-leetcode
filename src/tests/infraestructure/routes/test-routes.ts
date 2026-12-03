@@ -1,4 +1,11 @@
 import { Router } from 'express';
+import { validate } from '../../../share/infrastructure/middleware/validate.middleware';
+import { idParamsSchema } from '../../../share/infrastructure/middleware/request.schemas';
+import {
+  testsQuerySchema,
+  questionsQuerySchema,
+  submitTestBodySchema,
+} from './test.schemas';
 import { TestController } from '../controller/TestController';
 import { authMiddleware } from '../../../share/infrastructure/middleware/auth.middleware';
 
@@ -35,7 +42,9 @@ export const createTestRoutes = (controller: TestController): Router => {
    *                 data: { type: array, items: { $ref: '#/components/schemas/TestResponse' } }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
-  router.get('/', (req, res) => controller.getTests(req, res));
+  router.get('/', validate({ query: testsQuerySchema }), (req, res) =>
+    controller.getTests(req, res)
+  );
 
   /**
    * @swagger
@@ -57,7 +66,9 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.get('/:id', (req, res) => controller.getTestById(req, res));
+  router.get('/:id', validate({ params: idParamsSchema }), (req, res) =>
+    controller.getTestById(req, res)
+  );
 
   /**
    * @swagger
@@ -83,8 +94,11 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.post('/:id/start', authMiddleware, (req, res) =>
-    controller.startTest(req, res)
+  router.post(
+    '/:id/start',
+    authMiddleware,
+    validate({ params: idParamsSchema }),
+    (req, res) => controller.startTest(req, res)
   );
 
   /**
@@ -114,8 +128,11 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.get('/:id/questions', authMiddleware, (req, res) =>
-    controller.getQuestions(req, res)
+  router.get(
+    '/:id/questions',
+    authMiddleware,
+    validate({ params: idParamsSchema, query: questionsQuerySchema }),
+    (req, res) => controller.getQuestions(req, res)
   );
 
   /**
@@ -147,8 +164,11 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.post('/:id/submit', authMiddleware, (req, res) =>
-    controller.submitTest(req, res)
+  router.post(
+    '/:id/submit',
+    authMiddleware,
+    validate({ params: idParamsSchema, body: submitTestBodySchema }),
+    (req, res) => controller.submitTest(req, res)
   );
 
   return router;

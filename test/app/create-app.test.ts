@@ -151,3 +151,108 @@ describe('createApp', () => {
     });
   });
 });
+
+describe('request validation', () => {
+  it('accepts a login email that matches the existing domain rule', async () => {
+    const { createApp } = await import('../../src/app');
+    const dependencies = buildDependencies(new InMemoryCourseRepository([]));
+    dependencies.controllers.auth.login = async (req, res) => {
+      res.status(200).json({ email: req.body.email });
+    };
+
+    const response = await request(createApp(dependencies))
+      .post('/api/auth/login')
+      .send({ email: 'ana@equipo.c', password: 'secret' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.email).toBe('ana@equipo.c');
+  });
+
+  it('lets the tests repository handle unrecognized sorting options', async () => {
+    const { createApp } = await import('../../src/app');
+    const dependencies = buildDependencies(new InMemoryCourseRepository([]));
+    dependencies.controllers.tests.getTests = async (req, res) => {
+      res.status(200).json(req.query);
+    };
+
+    const response = await request(createApp(dependencies)).get(
+      '/api/tests?orderBy=legacy'
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.orderBy).toBe('legacy');
+  });
+
+  const invalidRequests = [
+    ['/api/tests?page=abc', ['query.page']],
+    ['/api/courses?orderBy=foo', ['query.orderBy']],
+    [
+      '/api/tests?page=0&limit=101&difficulty=UNKNOWN',
+      ['query.page', 'query.limit', 'query.difficulty'],
+    ],
+  ] as const;
+
+  it.each(invalidRequests)(
+    'rejects %s before calling its controller',
+    async (url, fields) => {
+      const { createApp } = await import('../../src/app');
+      const dependencies = buildDependencies(new InMemoryCourseRepository([]));
+      const listCourses = vi.spyOn(
+        dependencies.controllers.course,
+        'getCourses'
+      );
+      const listTests = vi.fn();
+      dependencies.controllers.tests.getTests = listTests;
+
+      const response = await request(createApp(dependencies)).get(url);
+
+      expect(response.status).toBe(400);
+      expect(
+        response.body.errors.map((error: { field: string }) => error.field)
+      ).toEqual(fields);
+      expect(listCourses).not.toHaveBeenCalled();
+      expect(listTests).not.toHaveBeenCalled();
+    }
+  );
+
+  it('passes parsed filters and default pagination to the course repository', async () => {
+    const { createApp } = await import('../../src/app');
+    const repository = new InMemoryCourseRepository([]);
+    const getAll = vi.spyOn(repository, 'getAll');
+
+    const response = await request(
+      createApp(buildDependencies(repository))
+    ).get('/api/courses?isActive=false&orderBy=title');
+
+    expect(response.status).toBe(200);
+    expect(getAll).toHaveBeenCalledWith({
+      page: 1,
+      limit: 10,
+      isActive: false,
+      orderBy: 'title',
+    });
+  });
+
+  it('reports nested body errors along with path errors', async () => {
+    const { createApp } = await import('../../src/app');
+    const app = createApp(buildDependencies(new InMemoryCourseRepository([])));
+
+    const response = await request(app)
+      .post('/api/tests/invalid/submit')
+      .set('x-user-id', 'test-user')
+      .send({
+        sessionId: 'invalid',
+        answers: [{ questionId: 'invalid', code: 42 }],
+      });
+
+    expect(response.status).toBe(400);
+    expect(
+      response.body.errors.map((error: { field: string }) => error.field)
+    ).toEqual([
+      'params.id',
+      'body.sessionId',
+      'body.answers.0.questionId',
+      'body.answers.0.code',
+    ]);
+  });
+});
