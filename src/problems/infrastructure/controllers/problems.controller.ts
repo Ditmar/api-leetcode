@@ -1,5 +1,6 @@
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { NotFoundError } from '../../../share/domain/errors';
 import { CreateProblemDto } from '../../application/dtos/create-problem.dto';
 import type { Request, Response } from 'express';
 import type { GetProblemsUseCase } from '../../application/use-cases/get-problems.use-case';
@@ -62,7 +63,7 @@ export class ProblemsController {
       const result = await this.getProblemById.execute(id.toString());
       res.json(result);
     } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
+      if (error instanceof NotFoundError) {
         res.status(404).json({ message: error.message });
         return;
       }
@@ -76,7 +77,7 @@ export class ProblemsController {
       const result = await this.getProblemBySlug.execute(slug.toString());
       res.json(result);
     } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
+      if (error instanceof NotFoundError) {
         res.status(404).json({ message: error.message });
         return;
       }
@@ -155,7 +156,7 @@ export class ProblemsController {
       const result = await this.updateProblem.execute(id.toString(), req.body);
       res.json(result);
     } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
+      if (error instanceof NotFoundError) {
         res.status(404).json({ message: error.message });
         return;
       }
@@ -174,7 +175,7 @@ export class ProblemsController {
       await this.problemRepository.softDelete(id.toString());
       res.status(204).send();
     } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
+      if (error instanceof NotFoundError) {
         res.status(404).json({ message: error.message });
         return;
       }

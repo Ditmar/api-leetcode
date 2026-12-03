@@ -1,3 +1,4 @@
+import { NotFoundError } from '../../../share/domain/errors';
 import type { ProblemRepository } from '../../domain/repositories/problem.repository';
 import type { ProblemDetailDto } from '../dtos/problem-response.dto';
 import { toProblemDetailDto } from '../dtos/problem-response.dto';
@@ -9,7 +10,7 @@ export class GetProblemBySlugUseCase {
     const problem = await this.problemRepository.findBySlug(slug);
 
     if (!problem) {
-      throw new Error(`Problem with slug "${slug}" not found`);
+      throw new NotFoundError(`Problem with slug "${slug}" not found`);
     }
 
     return toProblemDetailDto(problem);

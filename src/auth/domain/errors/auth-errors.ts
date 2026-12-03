@@ -1,35 +1,32 @@
-export class UserAlreadyExistsError extends Error {
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../../share/domain/errors';
+
+// One shared ValidationError for the whole API (400). It used to be defined twice here.
+export { ValidationError } from '../../../share/domain/errors';
+
+export class UserAlreadyExistsError extends ConflictError {
   constructor(email: string) {
     super(`User with email ${email} already exists`);
-    this.name = 'UserAlreadyExistsError';
   }
 }
 
-export class InvalidCredentialsError extends Error {
+export class InvalidCredentialsError extends UnauthorizedError {
   constructor() {
     super('Invalid email or password');
-    this.name = 'InvalidCredentialsError';
   }
 }
 
-export class UserNotFoundError extends Error {
+export class UserNotFoundError extends NotFoundError {
   constructor(identifier: string) {
     super(`User ${identifier} not found`);
-    this.name = 'UserNotFoundError';
   }
 }
 
-export class InvalidTokenError extends Error {
+export class InvalidTokenError extends UnauthorizedError {
   constructor() {
     super('Invalid or expired token');
-    this.name = 'InvalidTokenError';
-  }
-}
-
-//  NEW: Export ValidationError
-export class ValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ValidationError';
   }
 }

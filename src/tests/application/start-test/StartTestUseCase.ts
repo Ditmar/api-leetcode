@@ -1,3 +1,4 @@
+import { NotFoundError, ValidationError } from '../../../share/domain/errors';
 import { TestRepository } from '../../domain/repositories/TestRepository';
 
 export class StartTestUseCase {
@@ -7,11 +8,11 @@ export class StartTestUseCase {
     const test = await this.testRepo.getById(testId);
 
     if (!test) {
-      throw new Error('Test not found');
+      throw new NotFoundError('Test not found');
     }
 
     if (!test.isActive) {
-      throw new Error('Test is not active');
+      throw new ValidationError('Test is not active');
     }
 
     const expiresAt = new Date(Date.now() + test.duration * 60000);

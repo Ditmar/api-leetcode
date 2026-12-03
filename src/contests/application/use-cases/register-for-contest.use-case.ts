@@ -1,7 +1,8 @@
+import { NotFoundError } from '../../../share/domain/errors';
 import { ContestRepository } from '../../domain/repositories/contest.repository';
 import { PrismaClient } from '@prisma/client';
 
-class ContestNotFoundError extends Error {
+class ContestNotFoundError extends NotFoundError {
   constructor(message = 'Contest not found') {
     super(message);
     this.name = 'ContestNotFoundError';

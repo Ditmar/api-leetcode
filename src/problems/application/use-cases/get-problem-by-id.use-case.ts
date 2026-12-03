@@ -1,3 +1,4 @@
+import { NotFoundError } from '../../../share/domain/errors';
 import type { ProblemRepository } from '../../domain/repositories/problem.repository';
 import type { ProblemDetailDto } from '../dtos/problem-response.dto';
 import { toProblemDetailDto } from '../dtos/problem-response.dto';
@@ -9,7 +10,7 @@ export class GetProblemByIdUseCase {
     const problem = await this.problemRepository.findById(id);
 
     if (!problem) {
-      throw new Error(`Problem with id ${id} not found`);
+      throw new NotFoundError(`Problem with id ${id} not found`);
     }
 
     return toProblemDetailDto(problem);

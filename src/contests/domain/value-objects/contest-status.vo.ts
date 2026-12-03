@@ -1,9 +1,11 @@
+import { ValidationError } from '../../../share/domain/errors';
+
 export type ContestStatusType = 'upcoming' | 'active' | 'past';
 
 export class ContestStatus {
   constructor(private readonly value: ContestStatusType) {
     if (!['upcoming', 'active', 'past'].includes(value)) {
-      throw new Error(`Invalid contest status: ${value}`);
+      throw new ValidationError(`Invalid contest status: ${value}`);
     }
   }
 

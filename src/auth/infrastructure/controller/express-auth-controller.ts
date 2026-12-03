@@ -65,20 +65,6 @@ export class ExpressAuthController {
         return;
       }
 
-      //  FIX: Map domain validation errors (from VOs) to 400
-      if (
-        error instanceof Error &&
-        (error.message.includes('cannot be empty') ||
-          error.message.includes('must be at least') ||
-          error.message.includes('Invalid email format'))
-      ) {
-        res.status(400).json({
-          error: 'Validation error',
-          message: error.message,
-        });
-        return;
-      }
-
       //  FIX: All other errors are 500
       logger.error({ message: 'Unexpected error in signup', error });
       res.status(500).json({
@@ -115,11 +101,7 @@ export class ExpressAuthController {
       }
 
       //  FIX: Only validation errors to 400
-      if (
-        error instanceof ValidationError ||
-        (error instanceof Error &&
-          error.message.includes('Invalid email format'))
-      ) {
+      if (error instanceof ValidationError) {
         res.status(400).json({
           error: 'Validation error',
           message: error.message,

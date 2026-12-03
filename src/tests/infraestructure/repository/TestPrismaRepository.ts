@@ -1,3 +1,4 @@
+import { ConflictError } from '../../../share/domain/errors';
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   TestRepository,
@@ -254,7 +255,7 @@ export class TestPrismaRepository implements TestRepository {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-          throw new Error('Submission already exists for this session');
+          throw new ConflictError('Submission already exists for this session');
         }
       }
       throw error;
