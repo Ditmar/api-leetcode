@@ -4,97 +4,15 @@ dotenv.config();
 
 import { config } from '@config';
 import logger from '@logger';
-import express, { Application, Request, Response } from 'express';
-import { authRoutes } from './auth/infrastructure/routes/auth-routes';
-import { testRoutes } from './tests/infraestructure/routes/test-routes';
-import { courseRoutes } from './course/infrastructure/routes/course-routes';
-import { contestRoutes } from './contests/infrastructure/contests.router';
-import { problemsRouter } from './problems/infrastructure/problems.router';
-import { configureSwagger } from './config/swagger.config';
-import { submissionsRouter } from './submissions/infrastructure/submissions.router';
 import { prisma } from './share/infrastructure/prisma-client';
-import helmet from 'helmet';
-import cors from 'cors';
-import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
-import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { createContainer } from './container';
+import { createApp } from './app';
 
-const app: Application = express();
-
-// Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
-app.set('trust proxy', config.security.trustProxy);
-app.use(helmet());
-app.use(cors({ origin: config.security.corsOrigin }));
-app.use(globalLimiter);
-app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
-
-// JSON body limit: 5 MB (larger payloads get HTTP 413).
-app.use(express.json({ limit: '5mb' }));
-app.use(express.urlencoded({ extended: true }));
-
-if (config.app.nodeEnv !== 'production') {
-  configureSwagger(app);
-}
-
-app.get('/', (req: Request, res: Response) => {
-  res.json({
-    message: 'API is working correctly! 🚀',
-    timestamp: new Date().toISOString(),
-    endpoints: {
-      health: '/health',
-      healthLive: '/health/live',
-      healthReady: '/health/ready',
-      auth: '/api/auth',
-      tests: '/api/tests',
-      courses: '/api/courses',
-    },
-  });
-});
-
-app.get('/health/live', (req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'OK',
-    uptime: process.uptime(),
-  });
-});
-
-// Temporary compatibility route for existing health monitors
-app.get('/health', (req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'OK',
-    uptime: process.uptime(),
-  });
-});
-
-app.get('/health/ready', async (req: Request, res: Response) => {
-  try {
+const app = createApp({
+  controllers: createContainer(prisma),
+  checkDatabase: async () => {
     await prisma.$queryRaw`SELECT 1`;
-
-    res.status(200).json({
-      status: 'ready',
-      database: 'connected',
-    });
-  } catch {
-    res.status(503).json({
-      status: 'unavailable',
-      database: 'disconnected',
-    });
-  }
-});
-
-// API-006 (#60): legacy /api/user routes are disabled; code remains in Git history.
-// Profile/statistics replacement: API-032 (https://github.com/Ditmar/api-leetcode/issues/86).
-app.use('/api/auth', authRoutes);
-app.use('/api/tests', testRoutes);
-app.use('/api/courses', courseRoutes);
-app.use('/api/contests', contestRoutes);
-app.use('/api/problems', problemsRouter);
-app.use('/api', submissionsRouter);
-
-app.use('*', (req: Request, res: Response) => {
-  res.status(404).json({
-    error: 'Route not found',
-    path: req.originalUrl,
-  });
+  },
 });
 
 const server = app.listen(config.app.port, () => {
@@ -150,5 +68,3 @@ const shutdown = (signal: string): void => {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
-
-export default app;

@@ -1,11 +1,14 @@
+import 'reflect-metadata';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../../../src/config/config';
-import { testRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
+import type { PrismaClient } from '@prisma/client';
+import { createContainer } from '../../../src/container';
+import { createTestRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
 
-const db = vi.hoisted(() => ({
+const db = {
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   test: { findUnique: vi.fn() },
@@ -23,10 +26,7 @@ const db = vi.hoisted(() => ({
     findMany: vi.fn(),
     count: vi.fn(),
   },
-}));
-vi.mock('../../../src/share/infrastructure/prisma-client', () => ({
-  prisma: db,
-}));
+};
 
 const testId = '11111111-1111-4111-8111-111111111111';
 const sessionId = '22222222-2222-4222-8222-222222222222';
@@ -89,7 +89,10 @@ let answers: Map<string, AnswerRow>;
 
 const app = express();
 app.use(express.json());
-app.use('/api/tests', testRoutes);
+app.use(
+  '/api/tests',
+  createTestRoutes(createContainer(db as unknown as PrismaClient).tests)
+);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -199,6 +202,9 @@ describe('Company test session flow', () => {
     const started = await start();
     expect(started.body.data.sessionId).toBe(sessionId);
     await save(batch('A')).expect(200);
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'ReadCommitted',
+    });
     const liveQuestions = await request(app)
       .get(`${path}/questions`)
       .query({ sessionId })

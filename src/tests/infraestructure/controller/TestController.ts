@@ -1,5 +1,13 @@
 import { Request, Response } from 'express';
-import { services } from '../../../share/infrastructure/services';
+import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
+import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
+import { StartTestUseCase } from '../../application/start-test/StartTestUseCase';
+import { GetQuestionsUseCase } from '../../application/get-questions/GetQuestionsUseCase';
+import { SubmitTestUseCase } from '../../application/submit-test/SubmitTestUseCase';
+import { GetTestSessionUseCase } from '../../application/get-test-session/GetTestSessionUseCase';
+import { SaveTestAnswersUseCase } from '../../application/save-test-answers/SaveTestAnswersUseCase';
+import { GetTestResultUseCase } from '../../application/get-test-result/GetTestResultUseCase';
+import { GetTestHistoryUseCase } from '../../application/get-test-history/GetTestHistoryUseCase';
 import { z } from 'zod';
 import { TestSessionError } from '../../domain/entities/TestSessionError';
 
@@ -27,6 +35,18 @@ const sessionErrorStatus = {
 };
 
 export class TestController {
+  constructor(
+    private readonly getTestsUseCase: GetTestsUseCase,
+    private readonly getTestByIdUseCase: GetTestByIdUseCase,
+    private readonly startTestUseCase: StartTestUseCase,
+    private readonly getQuestionsUseCase: GetQuestionsUseCase,
+    private readonly submitTestUseCase: SubmitTestUseCase,
+    private readonly getTestSessionUseCase: GetTestSessionUseCase,
+    private readonly saveTestAnswersUseCase: SaveTestAnswersUseCase,
+    private readonly getTestResultUseCase: GetTestResultUseCase,
+    private readonly getTestHistoryUseCase: GetTestHistoryUseCase
+  ) {}
+
   async getSession(req: Request, res: Response): Promise<void> {
     const userId = this.getUserId(req, res);
     if (!userId) return;
@@ -38,7 +58,7 @@ export class TestController {
     }
 
     try {
-      const session = await services.tests.getSession.execute(testId, userId);
+      const session = await this.getTestSessionUseCase.execute(testId, userId);
       res.json({ success: true, data: session });
     } catch (error) {
       this.sendSessionError(res, error);
@@ -65,7 +85,7 @@ export class TestController {
 
     try {
       const { sessionId, answers } = body.data;
-      const result = await services.tests.saveAnswers.execute(
+      const result = await this.saveTestAnswersUseCase.execute(
         testId,
         sessionId,
         userId,
@@ -108,7 +128,7 @@ export class TestController {
     }
 
     try {
-      const result = await services.tests.getResult.execute(
+      const result = await this.getTestResultUseCase.execute(
         submissionId,
         userId
       );
@@ -140,7 +160,7 @@ export class TestController {
     }
 
     try {
-      const history = await services.tests.getHistory.execute(
+      const history = await this.getTestHistoryUseCase.execute(
         userId,
         page,
         limit
@@ -191,7 +211,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getAll.execute({
+      const result = await this.getTestsUseCase.execute({
         page: Number(page),
         limit: Number(limit),
         search: search as string | undefined,
@@ -234,7 +254,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getById.execute(id.toString());
+      const result = await this.getTestByIdUseCase.execute(id.toString());
       res.status(200).json({
         success: true,
         data: result,
@@ -272,7 +292,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.start.execute(id.toString(), userId);
+      const result = await this.startTestUseCase.execute(id.toString(), userId);
       res.status(201).json({
         success: true,
         data: result,
@@ -331,7 +351,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getQuestions.execute(
+      const result = await this.getQuestionsUseCase.execute(
         id.toString(),
         sessionId,
         userId
@@ -364,7 +384,7 @@ export class TestController {
 
     try {
       const { sessionId, answers } = body.data;
-      const result = await services.tests.submit.execute(
+      const result = await this.submitTestUseCase.execute(
         testId,
         sessionId,
         answers,

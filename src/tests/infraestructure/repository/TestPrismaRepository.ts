@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import type { PrismaClient, Prisma } from '@prisma/client';
 import {
   TestRepository,
   GetTestsParams,
@@ -140,7 +140,7 @@ export class TestPrismaRepository implements TestRepository {
           },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+      { isolationLevel: 'ReadCommitted' }
     );
   }
 
@@ -236,7 +236,7 @@ export class TestPrismaRepository implements TestRepository {
         }),
         this.prisma.submission.count({ where }),
       ],
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+      { isolationLevel: 'RepeatableRead' }
     );
     return { entries, total };
   }
