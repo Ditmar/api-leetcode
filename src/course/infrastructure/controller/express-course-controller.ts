@@ -1,9 +1,19 @@
 import { Request, Response } from 'express';
 import { AlreadyEnrolledError, CourseNotFoundError } from '../../domain/errors';
 import logger from '@logger';
-import { services } from '../../../share/infrastructure/services';
+import { CourseGetAll } from '../../application/course-get-all/course-get-all';
+import { CourseGetById } from '../../application/course-get-by-id/course-get-by-id';
+import { CourseEnroll } from '../../application/course-enroll/course-enroll';
+import { CourseGetByUser } from '../../application/course-get-by-user/course-get-by-user';
 
 export class ExpressCourseController {
+  constructor(
+    private readonly getAllUseCase: CourseGetAll,
+    private readonly getByIdUseCase: CourseGetById,
+    private readonly enrollUseCase: CourseEnroll,
+    private readonly getByUserUseCase: CourseGetByUser
+  ) {}
+
   private isValidUUID(uuid: string): boolean {
     const uuidRegex =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +50,7 @@ export class ExpressCourseController {
           | undefined,
       };
 
-      const result = await services.course.getAll.execute(parsedParams);
+      const result = await this.getAllUseCase.execute(parsedParams);
       res.status(200).json({ success: true, ...result });
     } catch (_error: unknown) {
       logger.error({ error: _error }, 'Error in getCourses');
@@ -67,7 +77,7 @@ export class ExpressCourseController {
         return;
       }
 
-      const course = await services.course.getById.execute(id.toString());
+      const course = await this.getByIdUseCase.execute(id.toString());
       res.status(200).json({ success: true, data: course });
     } catch (error) {
       if (error instanceof CourseNotFoundError) {
@@ -103,10 +113,7 @@ export class ExpressCourseController {
         return;
       }
 
-      const result = await services.course.enroll.execute(
-        userId,
-        id.toString()
-      );
+      const result = await this.enrollUseCase.execute(userId, id.toString());
       res.status(201).json({
         success: true,
         message: 'Successfully enrolled in course',
@@ -139,7 +146,7 @@ export class ExpressCourseController {
         return;
       }
 
-      const courses = await services.course.getByUser.execute(userId);
+      const courses = await this.getByUserUseCase.execute(userId);
       res.status(200).json({ success: true, data: courses });
     } catch (_error) {
       logger.error({ error: _error }, 'Error in getEnrolledCourses');
