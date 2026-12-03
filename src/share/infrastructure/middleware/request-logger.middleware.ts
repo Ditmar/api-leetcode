@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Request } from 'express';
 import type { Logger } from 'pino';
 import pinoHttp from 'pino-http';
 
@@ -12,7 +13,7 @@ function requestFields(
 ) {
   return {
     method: req.method,
-    path: req.url?.split('?', 1)[0],
+    path: ((req as Partial<Request>).originalUrl ?? req.url)?.split('?', 1)[0],
     status: res.statusCode,
     responseTime,
   };

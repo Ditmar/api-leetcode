@@ -32,7 +32,12 @@ export const createApp = (deps: AppDependencies): Application => {
   // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
   app.set('trust proxy', config.security.trustProxy);
   app.use(helmet());
-  app.use(cors({ origin: config.security.corsOrigin, exposedHeaders: ['X-Request-Id'] }));
+  app.use(
+    cors({
+      origin: config.security.corsOrigin,
+      exposedHeaders: ['X-Request-Id'],
+    })
+  );
   app.use(globalLimiter);
   app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 

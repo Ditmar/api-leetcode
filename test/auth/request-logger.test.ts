@@ -17,11 +17,13 @@ describe('request logging', () => {
     const app = express();
     app.use(createRequestLogger(pino(output)));
     app.use(express.json());
-    app.post('/auth/login', (_req, res) => res.status(201).end());
+    const router = express.Router();
+    router.post('/login', (_req, res) => res.status(201).end());
+    app.use('/api/auth', router);
     app.get('/failure', (_req, res) => res.status(500).end());
 
     const success = await request(app)
-      .post('/auth/login?accessToken=secret-query')
+      .post('/api/auth/login?accessToken=secret-query')
       .set('X-Request-Id', 'request-123')
       .set('Authorization', 'Bearer secret-header')
       .set('Cookie', 'session=secret-cookie')
@@ -39,7 +41,7 @@ describe('request logging', () => {
     expect(JSON.parse(lines[0])).toMatchObject({
       reqId: 'request-123',
       method: 'POST',
-      path: '/auth/login',
+      path: '/api/auth/login',
       status: 201,
       responseTime: expect.any(Number),
     });
