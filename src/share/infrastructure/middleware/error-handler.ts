@@ -1,6 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
 import logger from '@logger';
 
+const isPayloadTooLargeError = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'type' in error &&
+  error.type === 'entity.too.large';
+
 const isBodyParseError = (error: unknown): boolean => {
   if (error instanceof SyntaxError) {
     const syntaxError = error as SyntaxError & {
@@ -18,39 +24,19 @@ const isBodyParseError = (error: unknown): boolean => {
   );
 };
 
-const getHttpErrorStatus = (error: unknown): number | undefined => {
-  if (typeof error !== 'object' || error === null) {
-    return undefined;
-  }
-
-  const errorWithStatus = error as {
-    statusCode?: unknown;
-    status?: unknown;
-  };
-  for (const key of ['statusCode', 'status'] as const) {
-    if (key in error) {
-      const statusCode = Number(errorWithStatus[key]);
-      if (
-        Number.isInteger(statusCode) &&
-        statusCode >= 400 &&
-        statusCode <= 599
-      ) {
-        return statusCode;
-      }
-    }
-  }
-
-  return undefined;
-};
-
 const getStatusCode = (error: unknown): number => {
-  const httpErrorStatus = getHttpErrorStatus(error);
-  if (httpErrorStatus !== undefined) {
-    return httpErrorStatus;
+  if (isPayloadTooLargeError(error)) {
+    return 413;
   }
 
   if (isBodyParseError(error)) {
     return 400;
+  }
+
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    if (String((error as { code?: unknown }).code) === 'P2002') {
+      return 409;
+    }
   }
 
   if (typeof error === 'object' && error !== null && 'name' in error) {
@@ -74,44 +60,9 @@ const getStatusCode = (error: unknown): number => {
       UserNotFoundError: 404,
       ValidationError: 400,
     };
+
     if (statusByErrorName[name]) {
       return statusByErrorName[name];
-    }
-  }
-
-  if (error instanceof Error) {
-    const message = error.message.toLowerCase();
-    if (message.includes('not found')) {
-      return 404;
-    }
-    if (
-      message.includes('cannot be empty') ||
-      message.includes('must be at least') ||
-      message.includes('invalid email format') ||
-      message.includes('invalid slug format') ||
-      message.includes('invalid difficulty')
-    ) {
-      return 400;
-    }
-    if (message.includes('submission already exists')) {
-      return 409;
-    }
-    if (message.includes('unauthorized')) {
-      return 403;
-    }
-    if (
-      message.includes('invalid session') ||
-      message.includes('session is not active') ||
-      message.includes('session does not match') ||
-      message.includes('session does not belong to') ||
-      message.includes('test is not active') ||
-      message.includes('test has no questions') ||
-      message.includes('userid is required')
-    ) {
-      return 400;
-    }
-    if (message.includes('session has expired')) {
-      return 403;
     }
   }
 
@@ -123,11 +74,14 @@ const getClientMessage = (error: unknown, statusCode: number): string => {
     return 'Invalid JSON payload';
   }
 
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const message = String((error as { message?: string }).message ?? '');
-    if (message && statusCode < 500) {
-      return message;
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    if (String((error as { code?: unknown }).code) === 'P2002') {
+      return 'Resource already exists';
     }
+  }
+
+  if (statusCode === 413) {
+    return 'Payload too large';
   }
 
   if (statusCode === 404) {
@@ -138,7 +92,17 @@ const getClientMessage = (error: unknown, statusCode: number): string => {
     return 'Unauthorized';
   }
 
+  if (statusCode === 409) {
+    return 'Resource conflict';
+  }
+
   if (statusCode === 400) {
+    if (typeof error === 'object' && error !== null && 'message' in error) {
+      const message = String((error as { message?: string }).message ?? '');
+      if (message) {
+        return message;
+      }
+    }
     return 'Bad request';
   }
 
@@ -154,9 +118,20 @@ export const errorHandler = (
   const statusCode = getStatusCode(error);
   const message = getClientMessage(error, statusCode);
 
+  let safeError: Error;
+
+  if (error instanceof Error) {
+    safeError = new Error(error.message);
+    safeError.name = error.name;
+    safeError.stack = error.stack;
+  } else {
+    safeError = new Error('Unknown error');
+    safeError.name = 'UnknownError';
+  }
+
   logger.error(
     {
-      err: error,
+      err: safeError,
       method: req.method,
       url: req.originalUrl,
       statusCode,
