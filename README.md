@@ -215,6 +215,7 @@ This header-based mechanism **does not cryptographically verify user identity** 
 | `npm run test:coverage` | Run tests with coverage reporting. |
 | `npm run db:up` | Start the local PostgreSQL database using Docker Compose. |
 | `npm run prisma:migrate` | Run Prisma development migrations. |
+| `npm run db:seed` | Load example data into the database (see [Example data (seed)](#example-data-seed)). |
 
 ### Build and Run
 
@@ -229,6 +230,32 @@ To start the compiled application:
 ```bash
 npm start
 ```
+
+## Example data (seed)
+
+`prisma/seed.ts` loads example data to try the API locally (API-027):
+
+- 1 example user (`demo@leetcode.local`)
+- 3 companies
+- 5 courses
+- 3 tests with multiple-choice and programming questions
+
+```bash
+# 1. Start the local database (Docker)
+npm run db:up
+
+# 2. Apply the migrations
+npx prisma migrate deploy
+
+# 3. Load the example data
+npm run db:seed
+```
+
+- Requires `DATABASE_URL` in `.env`.
+- The example user's password is read from `SEED_USER_PASSWORD`. If it is not set, one is generated and printed once in the console.
+- Safe to run more than once: it uses `upsert` with fixed IDs, so it never creates duplicates.
+- It refuses to run with `NODE_ENV=production` unless `npm run db:seed -- --allow-production` is used.
+- Pending: admin user (after API-026) and problems/tags/test cases (after API-029).
 
 ## Code Quality and Testing
 
