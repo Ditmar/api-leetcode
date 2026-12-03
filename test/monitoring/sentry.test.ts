@@ -9,6 +9,10 @@ const sentry = vi.hoisted(() => {
     init: vi.fn(),
     flush: vi.fn().mockResolvedValue(true),
     captureException: vi.fn(),
+    onUnhandledRejectionIntegration: vi.fn((options: unknown) => ({
+      name: 'OnUnhandledRejection',
+      options,
+    })),
     withScope: vi.fn((callback: (s: typeof scope) => void) => callback(scope)),
   };
 });
@@ -149,6 +153,17 @@ describe('API-041 sentryErrorReporter', () => {
       environment: 'test',
       maxBreadcrumbs: 0,
     });
+  });
+
+  it('stops the process on an unhandled rejection after reporting it', () => {
+    initSentry();
+
+    expect(sentry.onUnhandledRejectionIntegration).toHaveBeenCalledWith({
+      mode: 'strict',
+    });
+    expect(sentry.init.mock.calls[0]?.[0].integrations).toEqual([
+      { name: 'OnUnhandledRejection', options: { mode: 'strict' } },
+    ]);
   });
 
   it('reports a server error with the request ID from the header', () => {

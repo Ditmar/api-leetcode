@@ -61,6 +61,7 @@ export const initSentry = (): boolean => {
     environment: config.app.nodeEnv,
     tracesSampleRate: 0,
     maxBreadcrumbs: 0,
+    integrations: [Sentry.onUnhandledRejectionIntegration({ mode: 'strict' })],
     beforeSend: scrubEvent,
   });
   enabled = true;
