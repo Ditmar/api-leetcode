@@ -683,29 +683,6 @@ components:
             incorrect: 1
             total: 2
           submittedAt: "2026-11-26T12:00:00Z"
-    CreateUserRequest:
-      type: object
-      required:
-        - name
-        - email
-        - password
-      properties:
-        name:
-          type: string
-          example: New User
-        email:
-          type: string
-          example: new.user@example.com
-        password:
-          type: string
-          example: secure123
-    UpdateUserRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        email:
-          type: string
     CreateSubmissionRequest:
       type: object
       required:

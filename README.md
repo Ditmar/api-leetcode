@@ -1,6 +1,6 @@
 # api-leetcode
 
-REST API for a coding practice platform inspired by LeetCode. The application provides authentication, user management, coding problems, courses, contests, tests, and solution submissions.
+REST API for a coding practice platform inspired by LeetCode. The application provides authentication, coding problems, courses, contests, tests, and solution submissions.
 
 ## Technologies
 
@@ -405,7 +405,6 @@ api-leetcode/
 ├── prisma/                    # Prisma schema and database migrations
 ├── src/
 │   ├── auth/                  # Authentication module
-│   ├── user/                  # User management module
 │   ├── problems/              # Coding problems module
 │   ├── course/                # Courses module
 │   ├── contests/              # Contests module
