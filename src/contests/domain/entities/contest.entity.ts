@@ -29,7 +29,8 @@ export class Contest {
     private readonly title: string,
     private readonly description: string,
     private readonly difficulty: string,
-    private readonly status: ContestStatus,
+    // Kept for compatibility with existing data; getStatus() uses the dates.
+    private readonly storedStatus: ContestStatus,
     private readonly startTime: Date,
     private readonly endTime: Date,
     private readonly durationMins: number,
@@ -56,8 +57,14 @@ export class Contest {
     return this.difficulty;
   }
 
-  getStatus(): ContestStatus {
-    return this.status;
+  /** Calculated from startTime/endTime (API-037); the stored status is ignored. */
+  getStatus(now: Date = new Date()): ContestStatus {
+    return ContestStatus.fromDates(this.startTime, this.endTime, now);
+  }
+
+  /** Problems stay hidden until the contest starts (API-037). */
+  canShowProblems(now: Date = new Date()): boolean {
+    return !this.getStatus(now).isUpcoming();
   }
 
   getStartTime(): Date {
