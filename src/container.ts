@@ -35,6 +35,13 @@ import { UpdateProblemUseCase } from './problems/application/use-cases/update-pr
 import { ProblemsController } from './problems/infrastructure/controllers/problems.controller';
 import { PrismaProblemRepository } from './problems/infrastructure/persistence/prisma-problem.repository';
 
+import { GetExploreMetadataUseCase } from './explore/application/use-cases/get-explore-metadata.use-case';
+import { GetTopicByIdUseCase } from './explore/application/use-cases/get-topic-by-id.use-case';
+import { GetTopicsUseCase } from './explore/application/use-cases/get-topics.use-case';
+import { UpdateTopicProgressUseCase } from './explore/application/use-cases/update-topic-progress.use-case';
+import { ExploreController } from './explore/infrastructure/controllers/explore.controller';
+import { PrismaTopicRepository } from './explore/infrastructure/persistence/prisma-topic.repository';
+
 import { CreateSubmissionUseCase } from './submissions/application/use-cases/create-submission.use-case';
 import { GetSubmissionByIdUseCase } from './submissions/application/use-cases/get-submission-by-id.use-case';
 import { GetSubmissionsByUserUseCase } from './submissions/application/use-cases/get-submissions-by-user.use-case';
@@ -57,6 +64,7 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: SubmissionsController;
+  explore: ExploreController;
 }
 
 /**
@@ -72,6 +80,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const contestRepository = new PrismaContestRepository(prisma);
   const problemRepository = new PrismaProblemRepository(prisma);
   const submissionRepository = new PrismaSubmissionRepository(prisma);
+  const topicRepository = new PrismaTopicRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -118,6 +127,12 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       ),
       new GetSubmissionByIdUseCase(submissionRepository),
       new GetSubmissionsByUserUseCase(submissionRepository)
+    ),
+    explore: new ExploreController(
+      new GetTopicsUseCase(topicRepository),
+      new GetTopicByIdUseCase(topicRepository),
+      new GetExploreMetadataUseCase(topicRepository),
+      new UpdateTopicProgressUseCase(topicRepository)
     ),
   };
 };
