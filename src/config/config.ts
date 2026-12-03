@@ -1,4 +1,5 @@
 import configIn from 'config';
+import pino from 'pino';
 import { configSchema } from './config-schema';
 
 const safeParseConfig = (config: unknown) => {
@@ -9,10 +10,11 @@ const safeParseConfig = (config: unknown) => {
       .map(issue => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('\n');
 
-    console.error(
+    const logger = pino(pino.destination({ dest: 2, sync: true }));
+    logger.error(
       'Configuration validation failed. Application startup aborted.'
     );
-    console.error(details);
+    logger.error(details);
     process.exit(1);
   }
 
