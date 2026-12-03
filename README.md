@@ -190,6 +190,32 @@ test/
 - Use cases are tested with in-memory repositories, so no real database is used.
 - Route tests (login, `me`, refresh, logout) will be added after API-021.
 
+## 🌱 Datos de ejemplo (seed)
+
+`prisma/seed.ts` carga datos de ejemplo para probar la API en local (API-027):
+
+- 1 usuario de ejemplo (`demo@leetcode.local`)
+- 3 empresas
+- 5 cursos
+- 3 tests con preguntas de opción múltiple y de programación
+
+```bash
+# 1. Levantar la base de datos local (Docker)
+npm run db:up
+
+# 2. Aplicar las migraciones
+npx prisma migrate deploy
+
+# 3. Cargar los datos de ejemplo
+npm run db:seed
+```
+
+- Necesita `DATABASE_URL` en `.env`.
+- La contraseña del usuario de ejemplo se toma de `SEED_USER_PASSWORD`. Si no existe, se genera una y se muestra una sola vez en la consola.
+- Se puede correr varias veces: usa `upsert` con IDs fijos y no crea duplicados.
+- No corre con `NODE_ENV=production`, salvo que se pase `npm run db:seed -- --allow-production`.
+- Pendiente: usuario admin (después de API-026) y problems/tags/test cases (después de API-029).
+
 ## 🤝 Contributing
 
 1. Fork the project
