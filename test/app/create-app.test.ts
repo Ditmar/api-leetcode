@@ -215,6 +215,26 @@ describe('request validation', () => {
     });
   });
 
+  it('returns a specific validation message and preserves field errors for clients', async () => {
+    const { createApp } = await import('../../src/app');
+    const app = createApp(buildDependencies(new InMemoryCourseRepository([])));
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'invalid', password: 'secret' });
+
+    const fields = [{ field: 'body.email', message: 'Invalid email format' }];
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid email format',
+      details: fields,
+      success: false,
+      error: 'Validation error',
+      errors: fields,
+    });
+  });
+
   it('reports nested body errors along with path errors', async () => {
     const { createApp } = await import('../../src/app');
     const app = createApp(buildDependencies(new InMemoryCourseRepository([])));
