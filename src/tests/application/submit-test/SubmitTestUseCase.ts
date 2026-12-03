@@ -4,11 +4,12 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../../share/domain/errors';
-import { TestRepository } from '../../domain/repositories/TestRepository';
+import { gradeSelection } from '../../domain/grade-selection';
+import type { TestRepository } from '../../domain/repositories/TestRepository';
 
-interface AnswerInput {
+export interface AnswerInput {
   questionId: string;
-  selectedOption?: string;
+  selectedOptions: string[];
   code?: string;
   language?: string;
 }
@@ -64,10 +65,25 @@ export class SubmitTestUseCase {
       maxPoints: number;
     }> = [];
 
-    for (const question of questions) {
-      maxScore += question.points;
-
+    const gradedAnswers = questions.map(question => {
       const answer = answers.find(a => a.questionId === question.id);
+      const grade =
+        answer && question.type === 'MCQ'
+          ? gradeSelection(question, answer.selectedOptions)
+          : {
+              selectedOptions: answer?.selectedOptions ?? [],
+              isCorrect: false,
+            };
+      return { question, answer, ...grade };
+    });
+
+    for (const {
+      question,
+      answer,
+      selectedOptions,
+      isCorrect,
+    } of gradedAnswers) {
+      maxScore += question.points;
 
       if (!answer) {
         breakdown.push({
@@ -78,15 +94,6 @@ export class SubmitTestUseCase {
         });
         incorrect++;
         continue;
-      }
-
-      let isCorrect = false;
-
-      if (question.type === 'MCQ' && question.correctAnswer) {
-        const correctAnswers = question.correctAnswer as string[];
-        isCorrect = correctAnswers.includes(answer.selectedOption || '');
-      } else if (question.type === 'PROGRAMMING') {
-        isCorrect = false;
       }
 
       const pointsEarned = isCorrect ? question.points : 0;
@@ -108,7 +115,7 @@ export class SubmitTestUseCase {
       await this.testRepo.saveAnswer({
         sessionId,
         questionId: question.id,
-        selectedOption: answer.selectedOption,
+        selectedOptions,
         code: answer.code,
         language: answer.language,
       });

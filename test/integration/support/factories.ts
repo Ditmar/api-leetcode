@@ -95,6 +95,7 @@ export async function createTestWithQuestions(
     data: {
       testId: test.id,
       type: 'MCQ',
+      selectionMode: 'SINGLE',
       text: 'What is 1 + 1?',
       difficulty: 'EASY',
       points: 2,

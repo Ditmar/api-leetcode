@@ -147,7 +147,7 @@ describe('API-001 JWT authentication', () => {
     expect(submitTest).toHaveBeenCalledWith(
       TEST_ID,
       SESSION_ID,
-      answers,
+      [{ questionId: answers[0].questionId, selectedOptions: ['A'] }],
       USER_ID
     );
   });

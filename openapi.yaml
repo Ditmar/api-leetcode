@@ -611,12 +611,24 @@ components:
             type: object
             required:
               - questionId
+            not:
+              required: [ selectedOption, selectedOptions ]
             properties:
               questionId:
                 type: string
                 format: uuid
+              selectedOptions:
+                type: array
+                uniqueItems: true
+                description: Unknown or repeated normalized IDs return 400. An empty array scores zero. SINGLE accepts at most one ID.
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
               selectedOption:
                 type: string
+                deprecated: true
+                minLength: 1
                 maxLength: 500
               code:
                 type: string
@@ -626,7 +638,7 @@ components:
                 maxLength: 50
           example:
             - questionId: "550e8400-e29b-41d4-a716-446655440002"
-              selectedOption: "option-1"
+              selectedOptions: [ "option-1" ]
     SubmitTestResponse:
       type: object
       required:
@@ -1126,7 +1138,7 @@ paths:
       tags:
         - Tests
       security:
-        - userIdHeader: []
+        - bearerAuth: []
       parameters:
         - in: path
           name: id
@@ -1200,7 +1212,7 @@ paths:
       tags:
         - Tests
       security:
-        - userIdHeader: []
+        - bearerAuth: []
       parameters:
         - in: path
           name: id
@@ -1263,6 +1275,10 @@ paths:
                               nullable: true
                             order:
                               type: integer
+                            selectionMode:
+                              type: string
+                              enum: [ SINGLE, MULTIPLE ]
+                              description: Present on multiple-choice questions.
                             options:
                               type: array
                               items:
@@ -1304,6 +1320,7 @@ paths:
                       points: 10
                       timeLimit: null
                       order: 1
+                      selectionMode: SINGLE
                       options:
                         - id: "option-1"
                           text: "A language built on JavaScript"
@@ -1321,7 +1338,7 @@ paths:
       tags:
         - Tests
       security:
-        - userIdHeader: []
+        - bearerAuth: []
       parameters:
         - in: path
           name: id
@@ -1344,7 +1361,7 @@ paths:
         "400":
           description: Invalid data or session issues
         "401":
-          description: Missing user identifier
+          description: Missing or invalid bearer token
         "403":
           description: Unauthorized or expired session
         "409":
