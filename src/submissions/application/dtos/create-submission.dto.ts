@@ -7,16 +7,7 @@ export class CreateSubmissionDto {
 
   @IsString()
   @IsNotEmpty()
-  @IsIn([
-    'javascript',
-    'typescript',
-    'python',
-    'java',
-    'cpp',
-    'c',
-    'go',
-    'rust',
-  ])
+  @IsIn(['python'])
   language!: string;
 
   @IsString()

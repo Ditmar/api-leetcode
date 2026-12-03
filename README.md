@@ -190,6 +190,52 @@ test/
 - Use cases are tested with in-memory repositories, so no real database is used.
 - Route tests (login, `me`, refresh, logout) will be added after API-021.
 
+### Deterministic problem fixtures and local code execution
+
+The local database includes three repeatable Python stdin/stdout problems:
+
+| Problem | ID | Visible example | Hidden case |
+| --- | --- | --- | --- |
+| Sum Two Integers | `00000000-0000-4000-8000-000000000501` | `2 3` → `5` | `-9 4` → `-5` |
+| Maximum of Three Integers | `00000000-0000-4000-8000-000000000502` | `3 1 4` → `4` | `-8 -3 -12` → `-3` |
+| Palindrome Check | `00000000-0000-4000-8000-000000000503` | `level` → `true` | `copilot` → `false` |
+
+Each detail response includes only the visible test case. The seed can be run
+repeatedly; it replaces the fixture test cases and starter code for each seeded
+problem. It refuses to run when `NODE_ENV=production` is set.
+
+On a Linux CI runner, start the local PostgreSQL 13 and Python executor image,
+then migrate, seed, and run the API on the host:
+
+```bash
+npm ci
+docker compose -p api-spa-e2e -f local-database/database.yaml up -d --build --wait db executor-python
+export NODE_ENV=development
+export DATABASE_URL='postgresql://your_username:your_password@localhost:5432/leetcode_db?schema=public'
+export JWT_SECRET='spa-e2e-only-secret-at-least-32-chars'
+export PORT=3000
+npx prisma generate
+npx prisma migrate deploy
+npm run db:seed:problems
+npm run dev
+```
+
+Compose starts Postgres 13 and builds the isolated `executor-python:latest`
+image with Python 3.12.0. It does not apply migrations or seed data. Keep the
+API on the host so it can invoke the Docker CLI; no Piston service or RabbitMQ is
+required for this local E2E path. The current problem schema stores stdin and
+expected output as text. `GET /api/problems?difficulty=EASY` accepts uppercase
+difficulty values.
+
+`POST /api/submissions/run` and `POST /api/submissions` accept
+`{ "problemId": "...", "language": "python", "code": "..." }` and respond with
+HTTP 202 and `{ "data": { "submissionId": "...", "status": "pending" } }`.
+Poll the authenticated `GET /api/submissions/:id` endpoint; its successful
+response is wrapped in `{ "data": ... }`. Runs execute visible examples only;
+submits execute all cases. Hidden case inputs and outputs are not returned.
+The local worker is in-process and does not survive API restarts; it is intended
+for local E2E, not as a replacement for the planned durable RabbitMQ worker.
+
 ## 🤝 Contributing
 
 1. Fork the project

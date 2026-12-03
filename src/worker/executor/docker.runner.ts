@@ -13,6 +13,7 @@ export interface DockerRunInput {
   user: string;
   dropPrivileges: boolean;
   cpus: number;
+  outputLimitBytes?: number;
 }
 
 export interface DockerRunOutput {
@@ -20,9 +21,12 @@ export interface DockerRunOutput {
   stderr: string;
   exitCode: number;
   timeoutTriggered?: boolean;
+  outputLimitTriggered?: boolean;
 }
 
 export class DockerRunner {
+  private readonly defaultOutputLimitBytes = 64 * 1024;
+
   async run(input: DockerRunInput): Promise<DockerRunOutput> {
     const {
       image,
@@ -37,6 +41,7 @@ export class DockerRunner {
       user,
       dropPrivileges,
       cpus,
+      outputLimitBytes = this.defaultOutputLimitBytes,
     } = input;
 
     const dockerArgs = ['run', '--rm', '-i'];
@@ -59,19 +64,30 @@ export class DockerRunner {
 
       let stdout = '';
       let stderr = '';
+      let outputBytes = 0;
       let timeoutTriggered = false;
+      let outputLimitTriggered = false;
+
+      const captureOutput = (target: 'stdout' | 'stderr', data: Buffer) => {
+        const remainingBytes = Math.max(0, outputLimitBytes - outputBytes);
+        const captured = data.subarray(0, remainingBytes);
+        outputBytes += captured.length;
+        if (target === 'stdout') stdout += captured.toString();
+        else stderr += captured.toString();
+
+        if (data.length > remainingBytes && !outputLimitTriggered) {
+          outputLimitTriggered = true;
+          child.kill('SIGKILL');
+        }
+      };
 
       const timer = setTimeout(() => {
         timeoutTriggered = true;
         child.kill('SIGKILL');
       }, timeoutMs);
 
-      child.stdout.on('data', data => {
-        stdout += data.toString();
-      });
-      child.stderr.on('data', data => {
-        stderr += data.toString();
-      });
+      child.stdout.on('data', data => captureOutput('stdout', data));
+      child.stderr.on('data', data => captureOutput('stderr', data));
 
       if (stdin) {
         child.stdin.write(stdin);
@@ -90,6 +106,7 @@ export class DockerRunner {
           stderr,
           exitCode: code ?? 128,
           timeoutTriggered,
+          outputLimitTriggered,
         });
       });
     });

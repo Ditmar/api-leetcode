@@ -1,5 +1,5 @@
-# Use official Python 3.11 slim image
-FROM python:3.11-slim
+# Pin the runtime to the Python version used by the local Piston stack.
+FROM python:3.12.0-slim
 
 # Create a non-root user
 RUN useradd -m -s /bin/bash executoruser

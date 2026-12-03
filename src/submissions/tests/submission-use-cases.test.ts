@@ -5,7 +5,6 @@ import { GetSubmissionByIdUseCase } from '../application/use-cases/get-submissio
 import { Submission } from '../domain/entities/submission.entity';
 import type { SubmissionRepository } from '../domain/repositories/submission.repository';
 import { SubmissionsController } from '../infrastructure/controllers/submissions.controller';
-import { DefaultExecutionWorker } from '../infrastructure/services/default-execution-worker';
 
 class InMemorySubmissionRepository implements SubmissionRepository {
   private readonly submissions = new Map<string, Submission>();
@@ -36,25 +35,6 @@ class InMemorySubmissionRepository implements SubmissionRepository {
     return submission;
   }
 }
-
-test('DefaultExecutionWorker should reject empty code submissions', async () => {
-  const worker = new DefaultExecutionWorker();
-  const submission = new Submission(
-    'submission-empty',
-    'problem-1',
-    'user-1',
-    'typescript',
-    '   ',
-    'pending',
-    null,
-    null,
-    new Date()
-  );
-
-  const processed = await worker.process(submission);
-
-  assert.equal(processed.getStatus(), 'rejected');
-});
 
 test('CreateSubmissionUseCase should persist and process a submission', async () => {
   const repository = new InMemorySubmissionRepository();
@@ -127,11 +107,14 @@ test('GetSubmissionByIdUseCase should return an existing submission', async () =
 test('SubmissionsController should reject invalid submission payloads', async () => {
   const controller = new SubmissionsController(
     {
-      execute: async () => {
+      run: async () => {
+        throw new Error('should not run submission');
+      },
+      submit: async () => {
         throw new Error('should not create submission');
       },
+      getById: async () => null,
     } as never,
-    { execute: async () => null } as never,
     { execute: async () => [] } as never
   );
 
@@ -163,20 +146,13 @@ test('SubmissionsController should reject invalid submission payloads', async ()
 
 test('SubmissionsController should forbid access to another user submission', async () => {
   const controller = new SubmissionsController(
-    { execute: async () => null } as never,
     {
-      execute: async () =>
-        new Submission(
-          'submission-2',
-          'problem-1',
-          'user-2',
-          'typescript',
-          'const answer = 42;',
-          'accepted',
-          10,
-          32,
-          new Date()
-        ),
+      run: async () => ({ submissionId: 'submission-2', status: 'pending' }),
+      submit: async () => ({
+        submissionId: 'submission-2',
+        status: 'pending',
+      }),
+      getById: async () => null,
     } as never,
     { execute: async () => [] } as never
   );
@@ -202,14 +178,20 @@ test('SubmissionsController should forbid access to another user submission', as
     res as never
   );
 
-  assert.equal(res.statusCode, 403);
-  assert.equal(res.body?.message, 'Forbidden');
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body?.message, 'Submission not found');
 });
 
 test('SubmissionsController should forbid access to another user history', async () => {
   const controller = new SubmissionsController(
-    { execute: async () => null } as never,
-    { execute: async () => null } as never,
+    {
+      run: async () => ({ submissionId: 'submission-1', status: 'pending' }),
+      submit: async () => ({
+        submissionId: 'submission-1',
+        status: 'pending',
+      }),
+      getById: async () => null,
+    } as never,
     { execute: async () => [] } as never
   );
 

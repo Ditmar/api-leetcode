@@ -104,6 +104,19 @@ describe('PythonExecutor', () => {
     expect(result.testCaseResults[0]!.status!).toBe('time_limit_exceeded');
   });
 
+  it('should stop execution when the output limit is exceeded', async () => {
+    dockerRunner.run.mockResolvedValueOnce({
+      stdout: '',
+      stderr: '',
+      exitCode: 137,
+      outputLimitTriggered: true,
+    } as DockerRunOutput);
+
+    const result = await executor.execute(mockInput);
+
+    expect(result.testCaseResults[0]!.status!).toBe('runtime_error');
+  });
+
   it('should clean up temporary directory even if Docker runner throws an error', async () => {
     dockerRunner.run.mockRejectedValueOnce(
       new Error('Docker daemon not found')

@@ -1,4 +1,13 @@
-export type SubmissionStatus = 'pending' | 'accepted' | 'rejected';
+export type SubmissionStatus =
+  | 'pending'
+  | 'running'
+  | 'accepted'
+  | 'rejected'
+  | 'wrong_answer'
+  | 'runtime_error'
+  | 'time_limit_exceeded'
+  | 'compile_error'
+  | 'system_error';
 
 export class Submission {
   constructor(

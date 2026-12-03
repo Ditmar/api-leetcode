@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import {
   LanguageExecutor,
@@ -17,7 +18,7 @@ export class PythonExecutor implements LanguageExecutor {
   async execute(input: ExecutorInput): Promise<ExecutorOutput> {
     const { submissionId, code, timeoutMs, memoryMb, testCases } = input;
     const tmpDir = await fs.mkdtemp(
-      path.join('/tmp/', `python-${submissionId}-`)
+      path.join(os.tmpdir(), `python-${submissionId}-`)
     );
 
     try {
@@ -49,6 +50,7 @@ export class PythonExecutor implements LanguageExecutor {
 
         const status = this.determineStatus(
           runOutput.timeoutTriggered,
+          runOutput.outputLimitTriggered,
           runOutput.exitCode,
           runOutput.stdout,
           testCase.expectedOutput
@@ -77,11 +79,13 @@ export class PythonExecutor implements LanguageExecutor {
 
   private determineStatus(
     timeoutTriggered: boolean | undefined,
+    outputLimitTriggered: boolean | undefined,
     exitCode: number,
     actualOutput: string,
     expectedOutput: string
   ): TestCaseResult['status'] {
     if (timeoutTriggered) return 'time_limit_exceeded';
+    if (outputLimitTriggered) return 'runtime_error';
     if (exitCode !== 0) return 'runtime_error';
 
     const normalize = (str: string) => str.trim().replace(/\r\n/g, '\n');
