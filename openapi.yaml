@@ -1603,6 +1603,42 @@ paths:
       responses:
         "201":
           description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - user
+                properties:
+                  message:
+                    type: string
+                  user:
+                    type: object
+                    required:
+                      - id
+                      - name
+                      - email
+                      - createdAt
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      email:
+                        type: string
+                        format: email
+                      createdAt:
+                        type: string
+                        format: date-time
+              example:
+                message: User registered successfully
+                user:
+                  id: 550e8400-e29b-41d4-a716-446655440000
+                  name: Jane Doe
+                  email: jane@example.com
+                  createdAt: "2026-12-03T10:00:00Z"
         "400":
           description: Invalid data
         "409":

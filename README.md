@@ -253,7 +253,15 @@ Basic test endpoint
 ```json
 {
   "message": "API is working correctly! 🚀",
-  "timestamp": "2024-01-01T00:00:00.000Z"
+  "timestamp": "2026-12-03T10:00:00.000Z",
+  "endpoints": {
+    "health": "/health",
+    "healthLive": "/health/live",
+    "healthReady": "/health/ready",
+    "auth": "/api/auth",
+    "tests": "/api/tests",
+    "courses": "/api/courses"
+  }
 }
 ```
 
@@ -324,7 +332,7 @@ This project uses Husky to automatically run:
 
 ## 🧪 How to test
 
-Tests use [Vitest](https://vitest.dev/) (and Supertest for route tests, once the app wiring from API-021 is ready).
+Tests use Vitest and Supertest for automated unit and HTTP route testing.
 
 ### Requirements
 
@@ -412,7 +420,9 @@ api-leetcode/
 │   ├── submissions/           # Solution submissions module
 │   ├── share/                 # Shared infrastructure and utilities
 │   ├── config/                # Swagger and application configuration
-│   └── index.ts               # Application entry point and route registration
+│   ├── app.ts                 # Express app and route registration
+│   ├── container.ts           # Dependency injection and controllers
+│   └── index.ts               # Application startup entry point
 ├── test/                      # Automated tests
 ├── openapi.yaml               # OpenAPI 3.0 specification
 ├── prisma.config.ts           # Prisma configuration
@@ -467,11 +477,12 @@ Use repository interfaces or other abstractions to separate application logic fr
 
 Create the required controllers and routes under the infrastructure layer.
 
-Register the module router in:
+Register the module router in `src/app.ts`.
 
-```text
-src/index.ts
-```
+Create and inject the required controllers through
+`src/container.ts`.
+
+Keep `src/index.ts` as the application startup entry point.
 
 Apply the appropriate authentication, authorization, and validation mechanisms to each endpoint.
 
