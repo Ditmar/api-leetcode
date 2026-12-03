@@ -603,6 +603,37 @@ Every route has at least one success test and one failure test, and access contr
 | Empty contest body → `400` without DB details | `500` + Prisma text | API-008 |
 | Unknown problem in a submission → `404` | `400` + Prisma text | API-031 |
 | Submission JSON uses `id`, `status` (not `_id`) | `_id`, `_status`… | API-031 |
+## Company test answers
+
+After starting a company test, fetch its questions with
+GET /api/tests/:id/questions?sessionId=<sessionId>. Each MCQ exposes selectionMode (SINGLE or
+MULTIPLE) and the public option IDs. Submit answers to
+POST /api/tests/:id/submit with the authenticated session ID:
+
+    {
+      "sessionId": "22222222-2222-4222-8222-222222222222",
+      "answers": [
+        {
+          "questionId": "33333333-3333-4333-8333-333333333333",
+          "selectedOptions": ["A", "C"]
+        }
+      ]
+    }
+
+SINGLE allows at most one selection. MULTIPLE accepts any subset of the
+available options. IDs are trimmed and ASCII letters are uppercased. Other
+characters are compared exactly. Blank, unknown or repeated
+IDs after normalization return HTTP 400. An empty selection scores zero.
+The order of IDs does not affect scoring. For a key of A and C, A alone scores
+zero and A with C earns all the question's points.
+
+During the transition, selectedOption is accepted as a one-element selection.
+Sending both fields in the same answer returns HTTP 400. Programming answers
+continue to use code and language.
+
+When integrating API-014, pass selectedOptions and the grading result to the
+transactional submission operation. When integrating API-033, align autosave,
+session recovery and result reads with selectedOptions and selectionMode.
 
 
 ### 7. Run project checks

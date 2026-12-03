@@ -66,7 +66,11 @@ export const testSchemas = {
           required: ['questionId'],
           properties: {
             questionId: { type: 'string', format: 'uuid' },
-            selectedOption: { type: 'string', maxLength: 500 },
+            selectedOptions: {
+              type: 'array',
+              maxItems: 100,
+              items: { type: 'string', maxLength: 500 },
+            },
             code: { type: 'string', maxLength: 50000 },
             language: { type: 'string', maxLength: 50 },
           },

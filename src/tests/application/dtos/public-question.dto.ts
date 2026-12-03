@@ -1,4 +1,4 @@
-import type { Question } from '../../domain/entities/Question';
+import type { Question, SelectionMode } from '../../domain/entities/Question';
 import type { PublicProgrammingData } from '../../domain/entities/ProgrammingData';
 
 export interface PublicOptionDto {
@@ -24,6 +24,7 @@ export interface PublicQuestionDto {
   points: number;
   timeLimit: number | null;
   order: number;
+  selectionMode?: SelectionMode;
   options?: PublicOptionDto[];
   programmingData?: PublicProgrammingDataDto;
 }
@@ -60,8 +61,12 @@ export const toPublicQuestionDto = (question: Question): PublicQuestionDto => {
     order: question.order,
   };
 
-  if (question.type === 'MCQ' && question.options) {
-    return { ...base, options: toPublicOptions(question.options) };
+  if (question.type === 'MCQ') {
+    return {
+      ...base,
+      selectionMode: question.selectionMode ?? undefined,
+      options: question.options ? toPublicOptions(question.options) : undefined,
+    };
   }
 
   if (question.type === 'PROGRAMMING' && question.programmingPublic) {
