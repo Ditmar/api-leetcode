@@ -542,7 +542,7 @@ Refer to the existing modules, especially `src/problems/`, for practical example
 The API integrates with a self-hosted **Piston** instance via the `CodeRunner` port (`src/domain/code-runner/code-runner.interface.ts`) and `PistonCodeRunner` adapter (`src/infrastructure/code-runner/piston-code-runner.ts`).
 
 - **Configuration Variables**: `PISTON_URL`, `PISTON_TOKEN`, `PISTON_COMPILE_TIMEOUT_MS`, `PISTON_RUN_TIMEOUT_MS`, `PISTON_MEMORY_LIMIT_BYTES`, `PISTON_MAX_OUTPUT_SIZE_BYTES`, `PISTON_MAX_CODE_SIZE_BYTES`, and `PISTON_LANGUAGE_MAP`.
-- **Wall Time (`wallTimeMs`)**: Every `RunCodeResult` reports `wallTimeMs`, measured in the runner using `performance.now()`. This captures the monotonic end-to-end wall-clock execution duration (including I/O waits and sleep calls not reflected in raw CPU time). See [`docs/code-runner.md`](./docs/code-runner.md) for architecture details and the `CD-018` security abuse test matrix.
+- **Wall Time (`wallTimeMs`)**: Every `RunCodeResult` reports the `performance.now()` duration of the successful Piston attempt, including response reading and excluding failed attempts and retry backoff. See [`docs/code-runner.md`](./docs/code-runner.md) for architecture details and [`docs/piston-integration.md`](./docs/piston-integration.md) for the reproducible local procedure.
 
 
 ## Contribution and Release Workflow
@@ -741,3 +741,9 @@ ISC, as declared in `package.json`.
 ## Architecture
 
 See the [architecture overview](https://github.com/Ditmar/leetcode-spa/blob/next/docs/architecture.md) for how the SPA, the API and the CD repository fit together, the folder rules, and where to put new code.
+
+## Piston startup and timing
+
+`PISTON_REQUIRED` defaults to `false`, so the API can start while Piston is not installed. Set it to `true` to validate Piston runtimes before accepting requests and exit non-zero when validation fails. Environment values `true` and `false` are parsed explicitly.
+
+`wallTimeMs` is measured with `performance.now()` for the successful Piston attempt only, including response reading and excluding failed attempts and retry backoff. See [docs/code-runner.md](./docs/code-runner.md) and [docs/piston-integration.md](./docs/piston-integration.md).

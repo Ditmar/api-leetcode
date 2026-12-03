@@ -36,14 +36,25 @@ export type PistonLanguageConfig = z.infer<typeof pistonLanguageConfigSchema>;
 export type PistonLanguageMap = Record<string, PistonLanguageConfig>;
 
 export const DEFAULT_PISTON_LANGUAGE_MAP: PistonLanguageMap = {
-  javascript: { language: 'javascript', version: '18.15.0' },
-  python: { language: 'python', version: '3.10.0' },
+  javascript: { language: 'javascript', version: '20.11.1' },
+  python: { language: 'python', version: '3.12.0' },
 };
 
 const optionalTokenSchema = z.preprocess(
   val => (typeof val === 'string' && val.trim() === '' ? undefined : val),
   z.string().optional()
 );
+
+const booleanEnvironmentSchema = (defaultValue: boolean) =>
+  z.preprocess(value => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === 'true') return true;
+      if (normalized === 'false') return false;
+    }
+    return value;
+  }, z.boolean().default(defaultValue));
 
 const pistonLanguageMapSchema = z.preprocess(val => {
   if (typeof val === 'string') {
@@ -122,6 +133,7 @@ export const configSchema = z
       })
       .prefault({}),
     PISTON_URL: z.string().url().default('http://localhost:2000'),
+    PISTON_REQUIRED: booleanEnvironmentSchema(false),
     PISTON_TOKEN: optionalTokenSchema,
     PISTON_COMPILE_TIMEOUT_MS: z.coerce
       .number()
