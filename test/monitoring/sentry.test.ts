@@ -56,6 +56,8 @@ describe('API-041 scrubEvent', () => {
     exception: {
       values: [
         {
+          type: 'SyntaxError',
+          value: 'Unexpected token in solution: print(user_solution_42)',
           stacktrace: {
             frames: [
               {
@@ -105,6 +107,14 @@ describe('API-041 scrubEvent', () => {
     });
   });
 
+  it('replaces the exception message and keeps the exception type', () => {
+    const [exception] = scrubbed.exception?.values ?? [];
+
+    expect(exception?.type).toBe('SyntaxError');
+    expect(exception?.value).toBe('[Filtered]');
+    expect(serialized).not.toContain('user_solution_42');
+  });
+
   it('removes the source code lines from the stack frames', () => {
     const [frame] = scrubbed.exception?.values?.[0]?.stacktrace?.frames ?? [];
 
@@ -148,7 +158,7 @@ describe('API-041 sentryErrorReporter', () => {
     sentryErrorReporter(
       error,
       buildRequest({ 'x-request-id': 'req-123' }),
-      {} as Response,
+      { locals: {} } as unknown as Response,
       next
     );
 
@@ -161,7 +171,7 @@ describe('API-041 sentryErrorReporter', () => {
     sentryErrorReporter(
       new Error('boom'),
       buildRequest(),
-      {} as Response,
+      { locals: {} } as unknown as Response,
       vi.fn()
     );
 
@@ -176,7 +186,12 @@ describe('API-041 sentryErrorReporter', () => {
     const next = vi.fn();
     const error = Object.assign(new Error('not found'), { status: 404 });
 
-    sentryErrorReporter(error, buildRequest(), {} as Response, next);
+    sentryErrorReporter(
+      error,
+      buildRequest(),
+      { locals: {} } as unknown as Response,
+      next
+    );
 
     expect(sentry.captureException).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith(error);
