@@ -20,6 +20,10 @@ const sentry = vi.hoisted(() => {
     init: vi.fn(),
     flush: vi.fn().mockResolvedValue(true),
     captureException: vi.fn(),
+    onUnhandledRejectionIntegration: vi.fn((options: unknown) => ({
+      name: 'OnUnhandledRejection',
+      options,
+    })),
     captureEvent: vi.fn(),
     withScope: vi.fn((callback: (s: typeof scope) => void) => callback(scope)),
   };
