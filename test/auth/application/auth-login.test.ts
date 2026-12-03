@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '@config';
 import { AuthSignup } from '../../../src/auth/application/auth-signup/auth-signup';
@@ -48,6 +49,9 @@ describe('AuthLogin', () => {
 
     expect(refreshRepository.tokens).toHaveLength(1);
     expect(refreshRepository.tokens[0]?.token.getValue()).toBe(
+      createHash('sha256').update(result.refreshToken).digest('hex')
+    );
+    expect(refreshRepository.tokens[0]?.token.getValue()).not.toBe(
       result.refreshToken
     );
   });

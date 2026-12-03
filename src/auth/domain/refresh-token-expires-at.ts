@@ -13,7 +13,7 @@ export class RefreshTokenExpiresAt {
   }
 
   public isExpired(): boolean {
-    return this.value < new Date();
+    return this.value <= new Date();
   }
 
   public equals(other: RefreshTokenExpiresAt): boolean {
