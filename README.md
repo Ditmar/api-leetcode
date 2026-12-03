@@ -47,7 +47,7 @@ npm run format
 npm run dev
 ```
 
-The server will run at `http://localhost:3001`
+The server will run at `http://localhost:3000`
 
 ### Production
 
@@ -247,6 +247,19 @@ Both workflows run git fetch --tags before executing release-it, and skip themse
 whenever the triggering commit is already a chore: release ... commit (this prevents an
 infinite loop between the release commit and the pipeline itself).
 
+Docker image
+
+The image `ditmar/api-leetcode:<version>` is built and pushed by the release workflow, after
+the new version is created. Docker Hub tags are immutable, so every image needs a new version.
+
+Required secrets
+
+- `RELEASE_TOKEN`: `next` and `master` require a review, so the default `GITHUB_TOKEN` cannot
+  push the release commit. Create a fine-grained personal access token of a repository
+  administrator, limited to this repository, with `Contents: Read and write`, and save it in
+  Settings → Secrets and variables → Actions.
+- `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: used to push the image.
+
 Local commands
 
 bashnpm run release:rc   # manually generate an RC (normally done by the pipeline on next)
@@ -257,3 +270,7 @@ Commit convention
 feat(auth): add Google login
 fix(api): fix timeout on submissions endpoint
 chore: release v0.1.0   # generated automatically by release-it, do not write by hand
+
+## Architecture
+
+See the [architecture overview](https://github.com/Ditmar/leetcode-spa/blob/next/docs/architecture.md) for how the SPA, the API and the CD repository fit together, the folder rules, and where to put new code.

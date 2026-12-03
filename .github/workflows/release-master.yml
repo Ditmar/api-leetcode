@@ -12,5 +12,6 @@ concurrency:
 jobs:
   release:
     uses: ./.github/workflows/release-reusable.yml
+    secrets: inherit
     permissions:
       contents: write
