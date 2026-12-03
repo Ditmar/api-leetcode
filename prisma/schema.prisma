@@ -18,6 +18,7 @@ model User {
   email     String   @unique
   name      String
   password  String
+  role      Role     @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
@@ -406,4 +407,9 @@ model ExecutionResult {
   problemSubmission ProblemSubmission @relation(fields: [problemSubmissionId], references: [id], onDelete: Cascade)
 
   @@map("execution_results")
+}
+
+enum Role {
+  USER
+  ADMIN
 }

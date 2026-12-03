@@ -27,7 +27,8 @@ export class AuthPrismaRepository implements AuthRepository {
       createdUser.name,
       createdUser.email,
       createdUser.password,
-      createdUser.createdAt
+      createdUser.createdAt,
+      createdUser.role
     );
   }
 
@@ -47,7 +48,8 @@ export class AuthPrismaRepository implements AuthRepository {
       user.name,
       user.email,
       user.password,
-      user.createdAt
+      user.createdAt,
+      user.role
     );
   }
 
@@ -67,7 +69,8 @@ export class AuthPrismaRepository implements AuthRepository {
       user.name,
       user.email,
       user.password,
-      user.createdAt
+      user.createdAt,
+      user.role
     );
   }
 }

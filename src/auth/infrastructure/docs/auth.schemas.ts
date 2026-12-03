@@ -73,6 +73,11 @@ export const authSchemas = {
         type: 'string',
         example: 'juan@gmail.com',
       },
+      role: {
+        type: 'string',
+        enum: ['user', 'admin'],
+        example: 'user',
+      },
     },
   },
 };

@@ -6,6 +6,7 @@ export interface GetMeResponse {
   id: string;
   name: string;
   email: string;
+  role: 'user' | 'admin';
   createdAt: string;
 }
 
@@ -23,6 +24,7 @@ export class AuthGetMe {
       id: user.id.getValue(),
       name: user.name.getValue(),
       email: user.email.getValue(),
+      role: user.role === 'ADMIN' ? 'admin' : 'user',
       createdAt: user.createdAt.getValue().toISOString(),
     };
   }

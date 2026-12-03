@@ -4,25 +4,30 @@ import { AuthUserName } from './auth-user-name';
 import { AuthUserHashedPassword } from './auth-user-hashed-password';
 import { AuthUserCreateAt } from './auth-user-create-at';
 
+export type AuthUserRole = 'USER' | 'ADMIN';
+
 export class AuthUser {
   id: AuthUserId;
   name: AuthUserName;
   email: AuthUserEmail;
   password: AuthUserHashedPassword; //  FIX: Use hashed password VO
   createdAt: AuthUserCreateAt;
+  readonly role: AuthUserRole;
 
   constructor(
     id: string,
     name: string,
     email: string,
     hashedPassword: string, //  FIX: Make it explicit this is hashed
-    createdAt?: Date
+    createdAt?: Date,
+    role: AuthUserRole = 'USER'
   ) {
     this.id = new AuthUserId(id);
     this.name = new AuthUserName(name);
     this.email = new AuthUserEmail(email);
     this.password = new AuthUserHashedPassword(hashedPassword);
     this.createdAt = new AuthUserCreateAt(createdAt ?? new Date());
+    this.role = role;
   }
 
   public setHashedPassword(hashedPassword: AuthUserHashedPassword): void {

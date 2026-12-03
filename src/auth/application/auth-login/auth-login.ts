@@ -16,6 +16,7 @@ export interface LoginResponse {
     name: string;
     email: string;
     createdAt: string;
+    role: 'user' | 'admin';
   };
 }
 
@@ -53,6 +54,7 @@ export class AuthLogin {
       {
         id: user.id.getValue(),
         email: user.email.getValue(),
+        role: user.role,
       },
       config.JWT.secret,
       accessTokenOptions
@@ -81,6 +83,7 @@ export class AuthLogin {
         name: user.name.getValue(),
         email: user.email.getValue(),
         createdAt: user.createdAt.getValue().toISOString(),
+        role: user.role === 'ADMIN' ? 'admin' : 'user',
       },
     };
   }
