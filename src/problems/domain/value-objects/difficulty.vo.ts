@@ -1,3 +1,5 @@
+import { ValidationError } from '../../../share/domain/errors';
+
 export type DifficultyValue = 'EASY' | 'MEDIUM' | 'HARD';
 /** JSON API value (ADR-003: enums are lowercase in JSON). */
 export type DifficultyApiValue = 'easy' | 'medium' | 'hard';
@@ -7,7 +9,7 @@ export class Difficulty {
 
   constructor(private readonly value: DifficultyValue) {
     if (!Difficulty.VALID_VALUES.includes(value)) {
-      throw new Error(
+      throw new ValidationError(
         `Invalid difficulty: ${value}. Must be EASY, MEDIUM or HARD`
       );
     }
