@@ -3,6 +3,7 @@ import jwt, { SignOptions } from 'jsonwebtoken';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshTokenToken } from '../../domain/refresh-token-token';
+import { issueRefreshToken } from '../issue-refresh-token';
 import {
   RefreshTokenNotFoundError,
   RefreshTokenExpiredError,
@@ -11,6 +12,7 @@ import {
 
 export interface RefreshTokenResponse {
   accessToken: string;
+  refreshToken: string;
 }
 
 export class AuthRefreshToken {
@@ -21,19 +23,11 @@ export class AuthRefreshToken {
 
   async execute(refreshTokenValue: string): Promise<RefreshTokenResponse> {
     const refreshToken = await this.refreshTokenRepository.findByToken(
-      new RefreshTokenToken(refreshTokenValue)
+      RefreshTokenToken.fromRaw(refreshTokenValue)
     );
 
     if (!refreshToken) {
       throw new RefreshTokenNotFoundError();
-    }
-
-    if (refreshToken.isRevoked.getValue()) {
-      throw new RefreshTokenRevokedError();
-    }
-
-    if (refreshToken.expiresAt.isExpired()) {
-      throw new RefreshTokenExpiredError();
     }
 
     // Verify user still exists
@@ -58,8 +52,19 @@ export class AuthRefreshToken {
       accessTokenOptions
     );
 
+    const issued = issueRefreshToken(user.id.getValue());
+    // Recheck validity inside the transaction, not on the earlier snapshot.
+    const result = await this.refreshTokenRepository.rotate(
+      refreshToken.token,
+      issued.token
+    );
+    if (result === 'not_found') throw new RefreshTokenNotFoundError();
+    if (result === 'expired') throw new RefreshTokenExpiredError();
+    if (result === 'revoked') throw new RefreshTokenRevokedError();
+
     return {
       accessToken,
+      refreshToken: issued.raw,
     };
   }
 }

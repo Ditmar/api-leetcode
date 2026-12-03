@@ -36,7 +36,8 @@ model User {
 // ============================================
 model RefreshToken {
   id        String   @id @default(uuid())
-  token     String   @unique
+  /// SHA-256 hex digest only. Never persist the bearer token.
+  token     String   @unique @db.VarChar(64)
   userId    String   @map("user_id")
   expiresAt DateTime @map("expires_at")
   createdAt DateTime @default(now()) @map("created_at")

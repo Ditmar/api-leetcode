@@ -7,6 +7,13 @@ import logger from '@logger';
 import { prisma } from './share/infrastructure/prisma-client';
 import { createContainer } from './container';
 import { createApp } from './app';
+import { RefreshTokenPrismaRepository } from './auth/infrastructure/repository/refresh-token-prisma-repository';
+import { startRefreshTokenCleanup } from './auth/infrastructure/refresh-token-cleanup';
+
+const stopRefreshTokenCleanup = startRefreshTokenCleanup(
+  new RefreshTokenPrismaRepository(prisma),
+  logger
+);
 
 const app = createApp({
   controllers: createContainer(prisma),
@@ -52,6 +59,7 @@ const shutdown = (signal: string): void => {
     }
 
     try {
+      await stopRefreshTokenCleanup();
       await prisma.$disconnect();
 
       clearTimeout(timeout);

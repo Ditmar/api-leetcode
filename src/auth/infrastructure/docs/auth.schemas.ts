@@ -39,7 +39,7 @@ export const authSchemas = {
     properties: {
       refreshToken: {
         type: 'string',
-        example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+        example: 'refresh-token-value-from-login-response',
       },
     },
   },
