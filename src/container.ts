@@ -44,7 +44,11 @@ import { DefaultExecutionWorker } from './submissions/infrastructure/services/de
 
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
+import { GetTestHistoryUseCase } from './tests/application/get-test-history/GetTestHistoryUseCase';
+import { GetTestResultUseCase } from './tests/application/get-test-result/GetTestResultUseCase';
+import { GetTestSessionUseCase } from './tests/application/get-test-session/GetTestSessionUseCase';
 import { GetTestsUseCase } from './tests/application/get-tests/GetTestsUseCase';
+import { SaveTestAnswersUseCase } from './tests/application/save-test-answers/SaveTestAnswersUseCase';
 import { StartTestUseCase } from './tests/application/start-test/StartTestUseCase';
 import { SubmitTestUseCase } from './tests/application/submit-test/SubmitTestUseCase';
 import { TestController } from './tests/infraestructure/controller/TestController';
@@ -92,7 +96,11 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetTestByIdUseCase(testRepository),
       new StartTestUseCase(testRepository),
       new GetQuestionsUseCase(testRepository),
-      new SubmitTestUseCase(testRepository)
+      new SubmitTestUseCase(testRepository),
+      new GetTestSessionUseCase(testRepository),
+      new SaveTestAnswersUseCase(testRepository),
+      new GetTestResultUseCase(testRepository),
+      new GetTestHistoryUseCase(testRepository)
     ),
     contests: new ContestsController(
       new GetContestsUseCase(contestRepository),
