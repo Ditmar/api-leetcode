@@ -27,10 +27,16 @@ export const validate = (schemas: RequestSchemas): RequestHandler => {
       }
     }
 
-    if (errors.length > 0) {
-      res
-        .status(400)
-        .json({ success: false, error: 'Validation error', errors });
+    const firstError = errors[0];
+    if (firstError) {
+      res.status(400).json({
+        code: 'VALIDATION_ERROR',
+        message: firstError.message,
+        details: errors,
+        success: false,
+        error: 'Validation error',
+        errors,
+      });
       return;
     }
 
