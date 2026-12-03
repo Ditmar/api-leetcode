@@ -164,7 +164,6 @@ Swagger UI is not registered when `config.app.nodeEnv` is set to `production`. T
 | --- | --- | --- |
 | Health | `/`, `/health`, `/health/live`, `/health/ready` | Application information, liveness, and readiness checks. |
 | Authentication | `/api/auth` | User registration, login, token refresh, logout, and authenticated profile. |
-| Users | `/api/user` | User management operations. |
 | Problems | `/api/problems` | Coding problem listing, retrieval, and management. |
 | Courses | `/api/courses` | Course retrieval and enrollment. |
 | Contests | `/api/contests` | Contest retrieval, creation, and registration. |

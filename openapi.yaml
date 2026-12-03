@@ -762,129 +762,6 @@ components:
           type: string
           format: date-time
 paths:
-  /api/user:
-    get:
-      summary: List users
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: query
-          name: page
-          schema:
-            type: integer
-            default: 1
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            default: 10
-            maximum: 100
-      responses:
-        "200":
-          description: Paginated list of users
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/UserResponse"
-                  pagination:
-                    $ref: "#/components/schemas/PaginationMeta"
-    post:
-      summary: Create a new user
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateUserRequest"
-      responses:
-        "201":
-          description: User created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserResponse"
-        "400":
-          description: Invalid data
-  /api/user/{id}:
-    get:
-      summary: Get user by ID
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: User found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserResponse"
-        "404":
-          description: User not found
-    put:
-      summary: Update user
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateUserRequest"
-            example:
-              name: "John Smith"
-              email: "john.smith@example.com"
-      responses:
-        "200":
-          description: User updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserResponse"
-        "404":
-          description: User not found
-    delete:
-      summary: Delete user
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: User deleted
-        "404":
-          description: User not found
   /api/tests:
     get:
       summary: List tests
@@ -1883,7 +1760,6 @@ paths:
                   healthLive: /health/live
                   healthReady: /health/ready
                   auth: /api/auth
-                  users: /api/user
                   tests: /api/tests
                   courses: /api/courses
   /health/live:
