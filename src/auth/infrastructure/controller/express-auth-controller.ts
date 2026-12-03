@@ -31,14 +31,6 @@ export class ExpressAuthController {
     try {
       const { name, email, password } = req.body;
 
-      if (!name || !email || !password) {
-        res.status(400).json({
-          error: 'Missing required fields',
-          message: 'Name, email and password are required',
-        });
-        return;
-      }
-
       const user = await this.signupUseCase.execute(name, email, password);
 
       logger.info(`User registered successfully: ${user.email.getValue()}`);
@@ -91,14 +83,6 @@ export class ExpressAuthController {
   async login(req: Request, res: Response): Promise<void> {
     try {
       const { email, password } = req.body;
-
-      if (!email || !password) {
-        res.status(400).json({
-          error: 'Missing required fields',
-          message: 'Email and password are required',
-        });
-        return;
-      }
 
       const result = await this.loginUseCase.execute(email, password);
 
@@ -172,14 +156,6 @@ export class ExpressAuthController {
     try {
       const { refreshToken } = req.body;
 
-      if (!refreshToken) {
-        res.status(400).json({
-          error: 'Missing required fields',
-          message: 'Refresh token is required',
-        });
-        return;
-      }
-
       const result = await this.refreshTokenUseCase.execute(refreshToken);
 
       logger.info('Access token refreshed successfully');
@@ -221,14 +197,6 @@ export class ExpressAuthController {
   async logout(req: Request, res: Response): Promise<void> {
     try {
       const { refreshToken } = req.body;
-
-      if (!refreshToken) {
-        res.status(400).json({
-          error: 'Missing required fields',
-          message: 'Refresh token is required',
-        });
-        return;
-      }
 
       await this.logoutUseCase.execute(refreshToken);
 
