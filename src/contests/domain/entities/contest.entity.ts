@@ -1,13 +1,7 @@
 import { ContestStatus } from '../value-objects/contest-status.vo';
+import { ContestValidationError } from '../errors/contest-validation.error';
 
 const MAX_CONTEST_DURATION_MINS = 10080;
-
-class ContestValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ContestValidationError';
-  }
-}
 
 export interface ContestProblem {
   id: string;
