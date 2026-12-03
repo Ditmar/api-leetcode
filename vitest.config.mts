@@ -22,6 +22,12 @@ export default defineConfig({
         'src/**/application/**/*.ts',
         'src/**/domain/**/*.ts',
       ],
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80,
+      },
     },
   },
 });
