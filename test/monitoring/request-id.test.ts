@@ -44,6 +44,43 @@ describe('API-041 request ID', () => {
     expect(unsafe.headers['x-request-id']).toMatch(UUID);
   });
 
+  it('reuses an ID that an earlier middleware already set, such as the request logger', async () => {
+    const app = express();
+    app.use((req, res, next) => {
+      (req as typeof req & { id?: string }).id = 'logger-id-1';
+      res.setHeader('X-Request-Id', 'logger-id-1');
+      next();
+    });
+    app.use(requestIdMiddleware);
+    app.get('/id', (req, res) => {
+      res.json({ seenByHandlers: getRequestId(req) });
+    });
+
+    const res = await request(app).get('/id');
+
+    expect(res.headers['x-request-id']).toBe('logger-id-1');
+    expect(res.body.seenByHandlers).toBe('logger-id-1');
+  });
+
+  it('lets a later middleware reuse the generated ID from the request header', async () => {
+    const app = express();
+    app.use(requestIdMiddleware);
+    app.use((req, res, next) => {
+      (req as typeof req & { id?: string }).id = String(
+        req.headers['x-request-id']
+      );
+      next();
+    });
+    app.get('/id', (req, res) => {
+      res.json({ seenByHandlers: getRequestId(req) });
+    });
+
+    const res = await request(app).get('/id');
+
+    expect(res.headers['x-request-id']).toMatch(UUID);
+    expect(res.body.seenByHandlers).toBe(res.headers['x-request-id']);
+  });
+
   it('generates a different ID for each request', async () => {
     const app = buildApp();
     const first = await request(app).get('/id');
