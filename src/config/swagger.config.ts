@@ -8,6 +8,10 @@ import { contestSchemas } from '../contests/infrastructure/docs/contests.schema'
 import { courseSchemas } from '../course/infrastructure/docs/course.schema';
 import { testSchemas } from '../tests/infraestructure/docs/tests.schema';
 import { userSchemas } from '../user/infrastructure/docs/user.schema';
+import {
+  submissionPaths,
+  submissionSchemas,
+} from '../submissions/infrastructure/docs/submissions.schema';
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -39,6 +43,7 @@ const options: swaggerJsdoc.Options = {
         ...courseSchemas,
         ...testSchemas,
         ...userSchemas,
+        ...submissionSchemas,
       },
     },
 
@@ -47,6 +52,7 @@ const options: swaggerJsdoc.Options = {
         bearerAuth: [],
       },
     ],
+    paths: submissionPaths,
   },
 
   apis: [
