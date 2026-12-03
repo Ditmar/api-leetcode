@@ -1,5 +1,29 @@
 # Changelog
 
+# [0.1.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0-rc.0...v0.1.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **API-005:** replace migration history with a safe baseline ([#127](https://github.com/Ditmar/api-leetcode/issues/127)) ([6db3181](https://github.com/Ditmar/api-leetcode/commit/6db3181570c81658ac165e5ed8c81259a1994bca))
+* **api:** add health checks and graceful shutdown (API-040) ([#119](https://github.com/Ditmar/api-leetcode/issues/119)) ([430d849](https://github.com/Ditmar/api-leetcode/commit/430d849c86c7f2e21f61a11db3fbbc64e2df76f6))
+* **problems:** do not expose expectedOutput or hidden test cases ([c9cf5d4](https://github.com/Ditmar/api-leetcode/commit/c9cf5d48760fbb598760cef11c940718c99ae806)), closes [#70](https://github.com/Ditmar/api-leetcode/issues/70)
+* remove default secrets from API configuration ([#117](https://github.com/Ditmar/api-leetcode/issues/117)) ([b3ae969](https://github.com/Ditmar/api-leetcode/commit/b3ae9692e1b5db00cb3b65ab17302892bbc17597))
+* **tests:** do not send expected outputs and hidden test cases to the client ([9f9ac2e](https://github.com/Ditmar/api-leetcode/commit/9f9ac2e728a499e27e6a73a5a31e24e32f5deb02)), closes [#70](https://github.com/Ditmar/api-leetcode/issues/70)
+* **tests:** restrict starterCode to string in public programming data ([9891cda](https://github.com/Ditmar/api-leetcode/commit/9891cdaee85a64f3651b5be08245efc908650d7a)), closes [#70](https://github.com/Ditmar/api-leetcode/issues/70)
+* **users:** disable legacy user routes (API-006, [#60](https://github.com/Ditmar/api-leetcode/issues/60)) ([#108](https://github.com/Ditmar/api-leetcode/issues/108)) ([f0a75d2](https://github.com/Ditmar/api-leetcode/commit/f0a75d2475f6fc2d5e9f89b24f4c791498afe716))
+
+
+### Features
+
+* [API-EXE-004] C++ Executor — Docker Image & Language Adapter ([#35](https://github.com/Ditmar/api-leetcode/issues/35)) ([9afad3e](https://github.com/Ditmar/api-leetcode/commit/9afad3e0f9bc809a6ceb8ecb836b9a5ce4621a1d))
+* [API-MOD-001] Problems Module — Hexagonal Architecture ([#31](https://github.com/Ditmar/api-leetcode/issues/31)) ([199e525](https://github.com/Ditmar/api-leetcode/commit/199e5259ef9e687d29bc324e0ca0ed291f6a5d78))
+* add Prisma models Problem, TestCase, StarterCode, ProblemSubmis… ([#28](https://github.com/Ditmar/api-leetcode/issues/28)) ([dc801a8](https://github.com/Ditmar/api-leetcode/commit/dc801a88213a61a3617ca28ceff529ec9644d462))
+* API-MOD-005 Submissions Module — Historial de ejecuciones ([#51](https://github.com/Ditmar/api-leetcode/issues/51)) ([9312b6e](https://github.com/Ditmar/api-leetcode/commit/9312b6e29c644443263299e68db4aad98bf449d5))
+* bump version ([b091119](https://github.com/Ditmar/api-leetcode/commit/b091119db435b34d232cf2ddb57101ba274ffaa3))
+* fix version ([81938eb](https://github.com/Ditmar/api-leetcode/commit/81938eb85b91170e86d3c6cce2ad7b608b6b7a32))
+* implementar seguridad en la API (API-010) ([#115](https://github.com/Ditmar/api-leetcode/issues/115)) ([60431c2](https://github.com/Ditmar/api-leetcode/commit/60431c2e17a0fec9ab70ca0bd24e00f8ef91298c))
+
 # 0.1.0-rc.0 (2026-12-03)
 
 
