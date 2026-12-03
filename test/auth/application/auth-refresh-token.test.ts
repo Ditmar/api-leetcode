@@ -161,4 +161,3 @@ describe('AuthRefreshToken', () => {
     expect(refreshRepository.tokens).toHaveLength(1);
   });
 });
-
