@@ -31,7 +31,7 @@ export const configSchema = z
   .object({
     app: z.object({
       port: z.coerce.number().min(1).max(65535),
-      nodeEnv: z.string().trim().min(1),
+      nodeEnv: z.enum(['development', 'test', 'production']),
       logLevel: z.string().optional(),
     }),
     database: z
@@ -44,9 +44,9 @@ export const configSchema = z
         .string({ error: 'JWT_SECRET is required.' })
         .trim()
         .min(1, 'JWT_SECRET is required.'),
-      expiresIn: z.coerce.number().min(1000),
+      accessTtlSeconds: z.coerce.number().int().positive(),
       saltRounds: z.coerce.number().min(4).max(31),
-      refreshTokenExpiresIn: z.coerce.number().min(1000),
+      refreshTtlSeconds: z.coerce.number().int().positive(),
     }),
     // API-010: every key has a default, so the section is optional in config files.
     security: z
