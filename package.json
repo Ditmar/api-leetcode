@@ -37,6 +37,7 @@
     "node": ">=22.20.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@release-it/conventional-changelog": "^11.0.1",
     "@types/bcrypt": "6.0.0",
     "@types/config": "^3.3.5",
@@ -50,12 +51,13 @@
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/uuid": "10.0.0",
-    "@typescript-eslint/eslint-plugin": "8.46.3",
-    "@typescript-eslint/parser": "8.46.3",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
     "@vitest/coverage-v8": "^5.0.5",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.4",
+    "globals": "17.15.0",
     "husky": "9.1.7",
     "jest": "^30.4.2",
     "lint-staged": "16.2.6",

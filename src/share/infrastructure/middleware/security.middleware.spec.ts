@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import express, { Application, RequestHandler } from 'express';
 import { AddressInfo } from 'net';
 import { Server } from 'http';

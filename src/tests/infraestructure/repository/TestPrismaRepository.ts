@@ -254,7 +254,9 @@ export class TestPrismaRepository implements TestRepository {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-          throw new Error('Submission already exists for this session');
+          throw new Error('Submission already exists for this session', {
+            cause: error,
+          });
         }
       }
       throw error;
