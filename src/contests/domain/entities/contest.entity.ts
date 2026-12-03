@@ -1,8 +1,9 @@
+import { ValidationError } from '../../../share/domain/errors';
 import { ContestStatus } from '../value-objects/contest-status.vo';
 
 const MAX_CONTEST_DURATION_MINS = 10080;
 
-class ContestValidationError extends Error {
+class ContestValidationError extends ValidationError {
   constructor(message: string) {
     super(message);
     this.name = 'ContestValidationError';
@@ -107,7 +108,7 @@ export class Contest {
     problems?: ContestProblem[]
   ): Contest {
     if (endTime <= startTime) {
-      throw new Error('End time must be after start time');
+      throw new ContestValidationError('End time must be after start time');
     }
 
     if (durationMins <= 0 || durationMins > MAX_CONTEST_DURATION_MINS) {

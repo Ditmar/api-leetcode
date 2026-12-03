@@ -1,9 +1,11 @@
+import { ValidationError } from '../../share/domain/errors';
+
 export class RefreshTokenExpiresAt {
   private readonly value: Date;
 
   constructor(value: Date) {
     if (!(value instanceof Date) || isNaN(value.getTime())) {
-      throw new Error('Invalid expiration date');
+      throw new ValidationError('Invalid expiration date');
     }
     this.value = value;
   }

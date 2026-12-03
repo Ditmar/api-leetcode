@@ -1,6 +1,2 @@
-export class ValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ValidationError';
-  }
-}
+// Kept so old imports keep working. The class lives in `share/domain/errors`.
+export { ValidationError } from '../../../share/domain/errors';

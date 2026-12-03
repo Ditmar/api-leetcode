@@ -1,3 +1,4 @@
+import { ValidationError } from '../../../share/domain/errors';
 import { v4 as uuidv4 } from 'uuid';
 import { Submission } from '../../domain/entities/submission.entity';
 import type { ExecutionWorker } from '../../domain/services/execution-worker';
@@ -12,7 +13,7 @@ export class CreateSubmissionUseCase {
 
   async execute(dto: CreateSubmissionDto): Promise<Submission> {
     if (!dto.userId?.trim()) {
-      throw new Error('userId is required');
+      throw new ValidationError('userId is required');
     }
 
     const submission = new Submission(
