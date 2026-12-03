@@ -24,7 +24,7 @@ export interface Answer {
   id: string;
   sessionId: string;
   questionId: string;
-  selectedOption?: string;
+  selectedOptions: string[];
   code?: string;
   language?: string;
   isCorrect?: boolean;
@@ -61,7 +61,7 @@ export interface TestRepository {
   saveAnswer(data: {
     sessionId: string;
     questionId: string;
-    selectedOption?: string;
+    selectedOptions: string[];
     code?: string;
     language?: string;
   }): Promise<Answer>;
