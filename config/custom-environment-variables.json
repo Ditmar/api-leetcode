@@ -20,5 +20,10 @@
     "rateLimitMax": "RATE_LIMIT_MAX",
     "authRateLimitMax": "AUTH_RATE_LIMIT_MAX",
     "requestTimeoutMs": "REQUEST_TIMEOUT_MS"
+  },
+  "monitoring": {
+    "sentryDsn": "SENTRY_DSN",
+    "slowRequestMs": "SLOW_REQUEST_MS",
+    "slowQueryMs": "SLOW_QUERY_MS"
   }
 }

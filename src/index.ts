@@ -7,6 +7,12 @@ import logger from '@logger';
 import { prisma } from './share/infrastructure/prisma-client';
 import { createContainer } from './container';
 import { createApp } from './app';
+import {
+  flushSentry,
+  initSentry,
+} from './share/infrastructure/monitoring/sentry';
+
+initSentry();
 
 const app = createApp({
   controllers: createContainer(prisma),
@@ -53,6 +59,7 @@ const shutdown = (signal: string): void => {
 
     try {
       await prisma.$disconnect();
+      await flushSentry();
 
       clearTimeout(timeout);
       logger.info('Server closed: HTTP server and Prisma disconnected');
