@@ -42,7 +42,11 @@ execution or invalid output is `runtime_error`. Other mismatches are
   `functionName`, JSON expected outputs and comparison options before changing
   existing text-based records. This PR deliberately does not reinterpret old
   stdin strings or rewrite existing data.
-- API-030 supplies the isolated Piston adapter implementing `HarnessRunner`.
+- `CodeRunnerHarnessAdapter` bridges API-030's CodeRunner contract (PR #120)
+  to `HarnessRunner`, forwarding compile/run/memory/output limits. The subset
+  is structural so this draft compiles before #120 lands. Replace its local
+  type with the canonical import after that merge. The actual Piston adapter
+  still supplies isolation, streaming bounds and runtime validation.
 - API-043 calls `GradeSolution` from the durable worker, persists results and
   applies its verdict precedence. Do not call this from an HTTP request.
 - Seed three function-style problems and verify JavaScript and Python against
