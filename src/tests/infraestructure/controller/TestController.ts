@@ -1,8 +1,20 @@
 import { Request, Response } from 'express';
-import { services } from '../../../share/infrastructure/services';
+import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
+import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
+import { StartTestUseCase } from '../../application/start-test/StartTestUseCase';
+import { GetQuestionsUseCase } from '../../application/get-questions/GetQuestionsUseCase';
+import { SubmitTestUseCase } from '../../application/submit-test/SubmitTestUseCase';
 import { AuthRequest } from '../../../share/infrastructure/middleware/auth.middleware';
 
 export class TestController {
+  constructor(
+    private readonly getTestsUseCase: GetTestsUseCase,
+    private readonly getTestByIdUseCase: GetTestByIdUseCase,
+    private readonly startTestUseCase: StartTestUseCase,
+    private readonly getQuestionsUseCase: GetQuestionsUseCase,
+    private readonly submitTestUseCase: SubmitTestUseCase
+  ) {}
+
   private isValidUUID(uuid: string): boolean {
     const uuidRegex =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,7 +51,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getAll.execute({
+      const result = await this.getTestsUseCase.execute({
         page: Number(page),
         limit: Number(limit),
         search: search as string | undefined,
@@ -82,7 +94,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getById.execute(id.toString());
+      const result = await this.getTestByIdUseCase.execute(id.toString());
       res.status(200).json({
         success: true,
         data: result,
@@ -119,7 +131,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.start.execute(id.toString(), userId);
+      const result = await this.startTestUseCase.execute(id.toString(), userId);
       res.status(201).json({
         success: true,
         data: result,
@@ -177,7 +189,7 @@ export class TestController {
         return;
       }
 
-      const result = await services.tests.getQuestions.execute(
+      const result = await this.getQuestionsUseCase.execute(
         id.toString(),
         sessionId,
         userId as unknown as string
@@ -309,7 +321,7 @@ export class TestController {
         }
       }
 
-      const result = await services.tests.submit.execute(
+      const result = await this.submitTestUseCase.execute(
         id.toString(),
         sessionId,
         answers,
