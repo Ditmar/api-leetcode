@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ContestsController } from './controllers/contests.controller';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
+import { asyncHandler } from '../../share/infrastructure/middleware/async-handler';
 
 export const createContestRoutes = (controller: ContestsController): Router => {
   const router = Router();
@@ -18,7 +19,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *           application/json:
    *             schema: { $ref: '#/components/schemas/ContestStatsResponse' }
    */
-  router.get('/stats', (req, res) => controller.getContestStats(req, res));
+  router.get(
+    '/stats',
+    asyncHandler((req, res) => controller.getContestStats(req, res))
+  );
 
   /**
    * @swagger
@@ -40,7 +44,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *       404:
    *         description: Concurso no encontrado
    */
-  router.get('/:id', (req, res) => controller.getContestById(req, res));
+  router.get(
+    '/:id',
+    asyncHandler((req, res) => controller.getContestById(req, res))
+  );
 
   /**
    * @swagger
@@ -69,7 +76,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *                 data: { type: array, items: { $ref: '#/components/schemas/ContestResponse' } }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
-  router.get('/', (req, res) => controller.getContests(req, res));
+  router.get(
+    '/',
+    asyncHandler((req, res) => controller.getContests(req, res))
+  );
 
   /**
    * @swagger
@@ -95,8 +105,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *       404:
    *         description: Concurso no encontrado
    */
-  router.post('/:id/register', AuthMiddleware.validateToken, (req, res) =>
-    controller.registerForContest(req, res)
+  router.post(
+    '/:id/register',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.registerForContest(req, res))
   );
 
   /**
@@ -123,8 +135,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *       401:
    *         description: No autorizado
    */
-  router.post('/', AuthMiddleware.validateToken, (req, res) =>
-    controller.createContest(req, res)
+  router.post(
+    '/',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.createContest(req, res))
   );
 
   return router;

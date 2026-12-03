@@ -22,181 +22,106 @@ export class ContestsController {
   ) {}
 
   async getContests(req: Request, res: Response): Promise<void> {
-    try {
-      const { status, skip = 0, take = 10 } = req.query;
-      const validStatus = ['upcoming', 'active', 'past'] as const;
-      const statusValue =
-        typeof status === 'string' &&
-        (validStatus as readonly string[]).includes(status)
-          ? (status as (typeof validStatus)[number])
-          : undefined;
+    const { status, skip = 0, take = 10 } = req.query;
+    const validStatus = ['upcoming', 'active', 'past'] as const;
+    const statusValue =
+      typeof status === 'string' &&
+      (validStatus as readonly string[]).includes(status)
+        ? (status as (typeof validStatus)[number])
+        : undefined;
 
-      const contests = await this.getContestsUseCase.execute({
-        status: statusValue,
-        skip: Number(skip),
-        take: Number(take),
-      });
+    const contests = await this.getContestsUseCase.execute({
+      status: statusValue,
+      skip: Number(skip),
+      take: Number(take),
+    });
 
-      const dto = contests.map(c => this.mapToResponseDTO(c));
-      res.status(200).json({
-        success: true,
-        data: dto,
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
-      });
-    }
+    const dto = contests.map(c => this.mapToResponseDTO(c));
+    res.status(200).json({
+      success: true,
+      data: dto,
+    });
   }
 
   async getContestStats(req: Request, res: Response): Promise<void> {
-    try {
-      const stats = await this.getContestStatsUseCase.execute();
-      res.status(200).json({
-        success: true,
-        data: stats,
-      });
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
-      });
-    }
+    const stats = await this.getContestStatsUseCase.execute();
+    res.status(200).json({
+      success: true,
+      data: stats,
+    });
   }
 
   async getContestById(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
-      const contest = await this.getContestByIdUseCase.execute(id as string);
+    const { id } = req.params;
+    const contest = await this.getContestByIdUseCase.execute(id as string);
 
-      if (!contest) {
-        res.status(404).json({
-          success: false,
-          error: 'Contest not found',
-        });
-        return;
-      }
-
-      const dto = this.mapToResponseDTO(contest);
-      res.status(200).json({
-        success: true,
-        data: dto,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ContestValidationError') {
-        res.status(400).json({
-          success: false,
-          error: error.message,
-        });
-        return;
-      }
-
-      if (error instanceof Error && error.name === 'ContestNotFoundError') {
-        res.status(404).json({
-          success: false,
-          error: error.message,
-        });
-        return;
-      }
-
-      res.status(500).json({
+    if (!contest) {
+      res.status(404).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
+        error: 'Contest not found',
       });
+      return;
     }
+
+    const dto = this.mapToResponseDTO(contest);
+    res.status(200).json({
+      success: true,
+      data: dto,
+    });
   }
 
   async createContest(req: Request, res: Response): Promise<void> {
-    try {
-      const {
-        title,
-        description,
-        difficulty,
-        startTime,
-        endTime,
-        durationMins,
-        prize,
-        problemIds,
-      } = req.body;
+    const {
+      title,
+      description,
+      difficulty,
+      startTime,
+      endTime,
+      durationMins,
+      prize,
+      problemIds,
+    } = req.body;
 
-      const contest = await this.createContestUseCase.execute({
-        title,
-        description,
-        difficulty,
-        startTime,
-        endTime,
-        durationMins,
-        prize,
-        problemIds,
-      });
+    const contest = await this.createContestUseCase.execute({
+      title,
+      description,
+      difficulty,
+      startTime,
+      endTime,
+      durationMins,
+      prize,
+      problemIds,
+    });
 
-      const dto = this.mapToResponseDTO(contest);
-      res.status(201).json({
-        success: true,
-        data: dto,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ContestValidationError') {
-        res.status(400).json({
-          success: false,
-          error: error.message,
-        });
-        return;
-      }
-
-      if (error instanceof Error && error.name === 'ContestNotFoundError') {
-        res.status(404).json({
-          success: false,
-          error: error.message,
-        });
-        return;
-      }
-
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
-      });
-    }
+    const dto = this.mapToResponseDTO(contest);
+    res.status(201).json({
+      success: true,
+      data: dto,
+    });
   }
 
   async registerForContest(req: Request, res: Response): Promise<void> {
-    try {
-      const { id } = req.params;
-      const { user, userId } = req as AuthenticatedRequest;
-      const currentUserId = user?.id || userId;
+    const { id } = req.params;
+    const { user, userId } = req as AuthenticatedRequest;
+    const currentUserId = user?.id || userId;
 
-      if (!currentUserId) {
-        res.status(401).json({
-          success: false,
-          error: 'Authentication required',
-        });
-        return;
-      }
-
-      const result = await this.registerForContestUseCase.execute(
-        id as string,
-        currentUserId
-      );
-
-      res.status(200).json({
-        success: true,
-        data: result,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ContestNotFoundError') {
-        res.status(404).json({
-          success: false,
-          error: error.message,
-        });
-        return;
-      }
-
-      res.status(500).json({
+    if (!currentUserId) {
+      res.status(401).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
+        error: 'Authentication required',
       });
+      return;
     }
+
+    const result = await this.registerForContestUseCase.execute(
+      id as string,
+      currentUserId
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
   }
 
   private mapToResponseDTO(contest: Contest): ContestResponseDTO {

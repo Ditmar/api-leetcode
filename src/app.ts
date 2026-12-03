@@ -12,6 +12,7 @@ import { createSubmissionsRouter } from './submissions/infrastructure/submission
 import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { errorHandler } from './share/infrastructure/middleware/error-handler';
 import type { Controllers } from './container';
 
 export interface AppDependencies {
@@ -103,6 +104,8 @@ export const createApp = (deps: AppDependencies): Application => {
       path: req.originalUrl,
     });
   });
+
+  app.use(errorHandler);
 
   return app;
 };
