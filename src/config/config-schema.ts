@@ -75,6 +75,14 @@ const pistonLanguageMapSchema = z.preprocess(val => {
 
 export const configSchema = z
   .object({
+    execution: z
+      .object({
+        queueEnabled: z
+          .enum(['true', 'false'])
+          .default('false')
+          .transform(value => value === 'true'),
+      })
+      .prefault({}),
     app: z.object({
       port: z.coerce.number().min(1).max(65535),
       nodeEnv: z.string().trim().min(1),
