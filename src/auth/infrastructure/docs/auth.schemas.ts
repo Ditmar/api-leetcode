@@ -127,4 +127,16 @@ export const authSchemas = {
       },
     },
   },
+
+  SignupResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          user: { $ref: '#/components/schemas/AuthUser' },
+        },
+      },
+    },
+  },
 };
