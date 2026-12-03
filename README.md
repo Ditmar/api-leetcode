@@ -128,7 +128,7 @@ Returns HTTP 503 when the database is unavailable:
 
 When production fails, look in this order:
 
-1. **Sentry** (error tracking): every server error (HTTP 5xx) appears with the `request_id` tag. Use the request ID to find the same request in the logs.
+1. **Sentry** (error tracking): every server error (HTTP 5xx) appears with the `request_id` tag. Use the request ID to find the same request in the logs. The API returns it in the `X-Request-Id` response header: it keeps the one the client sends (letters, numbers, `.`, `_` and `-`, up to 128 characters) or creates a new one.
 2. **Logs**: search for `Slow request` (requests of `SLOW_REQUEST_MS` or more) and `Slow database query` (queries of `SLOW_QUERY_MS` or more). Both default to 1000 ms.
 3. **Health endpoints**: `/health/live` and `/health/ready`.
 
