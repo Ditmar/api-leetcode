@@ -34,7 +34,7 @@ export const scrubEvent = <T extends Sentry.ErrorEvent>(event: T): T => {
   event.breadcrumbs = undefined;
 
   for (const exception of event.exception?.values ?? []) {
-    if (!exception.mechanism?.synthetic) exception.value = REDACTED;
+    exception.value = REDACTED;
     for (const frame of exception.stacktrace?.frames ?? []) {
       delete frame.pre_context;
       delete frame.context_line;

@@ -115,24 +115,6 @@ describe('API-041 scrubEvent', () => {
     expect(serialized).not.toContain('user_solution_42');
   });
 
-  it('keeps the message of events created by captureMessage', () => {
-    const message = scrubEvent({
-      message: 'HTTP 503 GET /health/ready',
-      exception: {
-        values: [
-          {
-            value: 'HTTP 503 GET /health/ready',
-            mechanism: { type: 'generic', handled: true, synthetic: true },
-          },
-        ],
-      },
-    } as unknown as ErrorEvent);
-
-    expect(message.exception?.values?.[0]?.value).toBe(
-      'HTTP 503 GET /health/ready'
-    );
-  });
-
   it('removes the source code lines from the stack frames', () => {
     const [frame] = scrubbed.exception?.values?.[0]?.stacktrace?.frames ?? [];
 
