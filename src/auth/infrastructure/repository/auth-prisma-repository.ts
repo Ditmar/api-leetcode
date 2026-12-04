@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { AuthRepository } from '../../domain/repository/auth-repository';
-import { AuthUser } from '../../domain/auth-user';
+import { AuthUser, AuthUserRole } from '../../domain/auth-user';
 import { AuthUserEmail } from '../../domain/auth-user-email';
 import { AuthUserId } from '../../domain/auth-user-id';
 
@@ -19,6 +19,7 @@ export class AuthPrismaRepository implements AuthRepository {
         email: user.email.getValue(),
         password: user.password.getValue(),
         createdAt: user.createdAt.getValue(),
+        role: user.role,
       },
     });
 
@@ -27,7 +28,8 @@ export class AuthPrismaRepository implements AuthRepository {
       createdUser.name,
       createdUser.email,
       createdUser.password,
-      createdUser.createdAt
+      createdUser.createdAt,
+      createdUser.role as AuthUserRole
     );
   }
 
@@ -47,7 +49,8 @@ export class AuthPrismaRepository implements AuthRepository {
       user.name,
       user.email,
       user.password,
-      user.createdAt
+      user.createdAt,
+      user.role as AuthUserRole
     );
   }
 
@@ -67,7 +70,8 @@ export class AuthPrismaRepository implements AuthRepository {
       user.name,
       user.email,
       user.password,
-      user.createdAt
+      user.createdAt,
+      user.role as AuthUserRole
     );
   }
 }

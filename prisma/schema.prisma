@@ -10,6 +10,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionType {
+  MCQ
+  PROGRAMMING
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
 // ============================================
 // MODELO EXISTENTE - User
 // ============================================
@@ -18,6 +34,7 @@ model User {
   email     String   @unique
   name      String
   password  String
+  role      UserRole @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
@@ -74,7 +91,7 @@ model Test {
   name        String
   description String
   companyId   String?  @map("company_id")
-  difficulty  String   // 'EASY', 'MEDIUM', 'HARD'
+  difficulty  Difficulty
   duration    Int      // minutes
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
@@ -98,9 +115,9 @@ model Test {
 model Question {
   id         String @id @default(uuid())
   testId     String @map("test_id")
-  type       String // 'MCQ', 'PROGRAMMING'
+  type       QuestionType
   text       String @db.Text
-  difficulty String // 'EASY', 'MEDIUM', 'HARD'
+  difficulty Difficulty
   points     Int    @default(1)
   timeLimit  Int?   @map("time_limit") // seconds, optional
   order      Int    @default(0)

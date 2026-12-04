@@ -40,9 +40,12 @@ export class TestController {
         return;
       }
 
+      const normalizedDifficulty =
+        typeof difficulty === 'string' ? difficulty.toUpperCase() : undefined;
+
       if (
-        difficulty &&
-        !['EASY', 'MEDIUM', 'HARD'].includes(difficulty as string)
+        normalizedDifficulty &&
+        !['EASY', 'MEDIUM', 'HARD'].includes(normalizedDifficulty)
       ) {
         res.status(400).json({
           success: false,
@@ -56,7 +59,11 @@ export class TestController {
         limit: Number(limit),
         search: search as string | undefined,
         companyId: companyId as string | undefined,
-        difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
+        difficulty: normalizedDifficulty as
+          | 'EASY'
+          | 'MEDIUM'
+          | 'HARD'
+          | undefined,
         orderBy: orderBy as string | undefined,
       });
 
@@ -67,6 +74,7 @@ export class TestController {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
+
       res.status(500).json({
         success: false,
         error: errorMessage,
@@ -94,7 +102,13 @@ export class TestController {
         return;
       }
 
-      const result = await this.getTestByIdUseCase.execute(id.toString());
+      const isAdmin = req.userRole === 'ADMIN';
+
+      const result = await this.getTestByIdUseCase.execute(
+        id.toString(),
+        isAdmin
+      );
+
       res.status(200).json({
         success: true,
         data: result,
@@ -102,7 +116,9 @@ export class TestController {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
+
       const status = errorMessage === 'Test not found' ? 404 : 500;
+
       res.status(status).json({
         success: false,
         error: errorMessage,
@@ -132,6 +148,7 @@ export class TestController {
       }
 
       const result = await this.startTestUseCase.execute(id.toString(), userId);
+
       res.status(201).json({
         success: true,
         data: result,
@@ -139,11 +156,13 @@ export class TestController {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
+
       const status = errorMessage.includes('not found')
         ? 404
         : errorMessage.includes('not active')
           ? 400
           : 500;
+
       res.status(status).json({
         success: false,
         error: errorMessage,
@@ -192,8 +211,9 @@ export class TestController {
       const result = await this.getQuestionsUseCase.execute(
         id.toString(),
         sessionId,
-        userId as unknown as string
+        userId
       );
+
       res.status(200).json({
         success: true,
         data: result,
@@ -201,6 +221,7 @@ export class TestController {
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
+
       const status =
         errorMessage.includes('Unauthorized') ||
         errorMessage.includes('expired')
@@ -208,6 +229,7 @@ export class TestController {
           : errorMessage.includes('session')
             ? 400
             : 500;
+
       res.status(status).json({
         success: false,
         error: errorMessage,
@@ -325,7 +347,7 @@ export class TestController {
         id.toString(),
         sessionId,
         answers,
-        userId as unknown as string
+        userId
       );
 
       res.status(201).json({
@@ -337,6 +359,7 @@ export class TestController {
         error instanceof Error ? error.message : 'Unknown error';
 
       let status = 500;
+
       if (errorMessage.includes('Submission already exists')) {
         status = 409;
       } else if (

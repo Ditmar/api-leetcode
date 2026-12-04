@@ -1,6 +1,7 @@
 import { config } from '@config';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { AuthRepository } from '../../domain/repository/auth-repository';
+import { AuthUserRole } from '../../domain/auth-user';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshTokenToken } from '../../domain/refresh-token-token';
 import {
@@ -36,14 +37,12 @@ export class AuthRefreshToken {
       throw new RefreshTokenExpiredError();
     }
 
-    // Verify user still exists
     const user = await this.authRepository.findById(refreshToken.userId);
 
     if (!user) {
       throw new RefreshTokenNotFoundError('User not found');
     }
 
-    // Generate new access token
     const accessTokenOptions: SignOptions = {
       expiresIn: config.JWT.expiresIn,
       algorithm: 'HS256',
@@ -53,6 +52,7 @@ export class AuthRefreshToken {
       {
         id: user.id.getValue(),
         email: user.email.getValue(),
+        role: user.role as AuthUserRole,
       },
       config.JWT.secret,
       accessTokenOptions

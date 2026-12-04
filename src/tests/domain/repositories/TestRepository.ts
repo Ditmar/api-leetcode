@@ -12,8 +12,16 @@ export interface GetTestsParams {
   orderBy?: string;
 }
 
+export interface TestListItem extends Omit<Test, 'questions'> {
+  totalQuestions: number;
+  questionsByType: {
+    mcq: number;
+    programming: number;
+  };
+}
+
 export interface GetTestsResult {
-  data: Test[];
+  data: TestListItem[];
   total: number;
   page: number;
   limit: number;
@@ -33,14 +41,7 @@ export interface Answer {
   question?: Question;
 }
 
-export interface SessionWithRelations extends TestSession {
-  test?: Test;
-  user?: {
-    id: string;
-    email: string;
-    name: string;
-  };
-}
+export type SessionWithRelations = TestSession;
 
 export interface TestRepository {
   getAll(params: GetTestsParams): Promise<GetTestsResult>;
@@ -53,7 +54,9 @@ export interface TestRepository {
   ): Promise<TestSession>;
 
   getQuestionsByTestId(testId: string): Promise<Question[]>;
+
   getSessionById(sessionId: string): Promise<SessionWithRelations | null>;
+
   createSubmission(
     data: Omit<Submission, 'id' | 'submittedAt'>
   ): Promise<Submission>;

@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthUserEmail } from '../../domain/auth-user-email';
+import { AuthUserRole } from '../../domain/auth-user';
 import { InvalidCredentialsError } from '../../domain/errors/auth-errors';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
@@ -16,6 +17,7 @@ export interface LoginResponse {
     name: string;
     email: string;
     createdAt: string;
+    role: AuthUserRole;
   };
 }
 
@@ -43,7 +45,6 @@ export class AuthLogin {
       throw new InvalidCredentialsError();
     }
 
-    //  Generate access token
     const accessTokenOptions: SignOptions = {
       expiresIn: config.JWT.expiresIn,
       algorithm: 'HS256',
@@ -53,13 +54,14 @@ export class AuthLogin {
       {
         id: user.id.getValue(),
         email: user.email.getValue(),
+        role: user.role,
       },
       config.JWT.secret,
       accessTokenOptions
     );
 
-    //  Generate refresh token
     const refreshTokenValue = uuidv4();
+
     const refreshTokenExpiresAt = new Date(
       Date.now() + config.JWT.refreshTokenExpiresIn
     );
@@ -81,6 +83,7 @@ export class AuthLogin {
         name: user.name.getValue(),
         email: user.email.getValue(),
         createdAt: user.createdAt.getValue().toISOString(),
+        role: user.role,
       },
     };
   }
