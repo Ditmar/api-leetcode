@@ -21,9 +21,12 @@ import { CourseEnroll } from './course/application/course-enroll/course-enroll';
 import { CourseGetAll } from './course/application/course-get-all/course-get-all';
 import { CourseGetById } from './course/application/course-get-by-id/course-get-by-id';
 import { CourseGetByUser } from './course/application/course-get-by-user/course-get-by-user';
+import { CourseGetLessons } from './course/application/course-get-lessons/course-get-lessons';
+import { CourseCompleteLesson } from './course/application/course-complete-lesson/course-complete-lesson';
 import { ExpressCourseController } from './course/infrastructure/controller/express-course-controller';
 import { CoursePrismaRepository } from './course/infrastructure/repository/course-prisma-repository';
 import { EnrollmentPrismaRepository } from './course/infrastructure/repository/enrollment-prisma-repository';
+import { LessonPrismaRepository } from './course/infrastructure/repository/lesson-prisma-repository';
 
 import { CreateProblemUseCase } from './problems/application/use-cases/create-problem.use-case';
 import { GetProblemByIdUseCase } from './problems/application/use-cases/get-problem-by-id.use-case';
@@ -69,6 +72,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const testRepository = new TestPrismaRepository(prisma);
   const courseRepository = new CoursePrismaRepository(prisma);
   const enrollmentRepository = new EnrollmentPrismaRepository(prisma);
+  const lessonRepository = new LessonPrismaRepository(prisma);
   const contestRepository = new PrismaContestRepository(prisma);
   const problemRepository = new PrismaProblemRepository(prisma);
   const submissionRepository = new PrismaSubmissionRepository(prisma);
@@ -85,7 +89,21 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new CourseGetAll(courseRepository),
       new CourseGetById(courseRepository),
       new CourseEnroll(enrollmentRepository),
-      new CourseGetByUser(enrollmentRepository, courseRepository)
+      new CourseGetByUser(
+        enrollmentRepository,
+        courseRepository,
+        lessonRepository
+      ),
+      new CourseGetLessons(
+        courseRepository,
+        enrollmentRepository,
+        lessonRepository
+      ),
+      new CourseCompleteLesson(
+        courseRepository,
+        enrollmentRepository,
+        lessonRepository
+      )
     ),
     tests: new TestController(
       new GetTestsUseCase(testRepository),
