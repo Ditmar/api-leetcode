@@ -12,9 +12,24 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # `prisma generate` solo necesita que la variable exista; no se conecta.
-      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      SUBMISSION_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      HARNESS_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api044_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,9 +42,18 @@ jobs:
         run: npm ci
       - name: Prisma generate
         run: npx prisma generate
+      - name: Apply test database migrations
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api031_test"
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api044_test"
+          for test_database_url in "$SUBMISSION_TEST_DATABASE_URL" "$HARNESS_TEST_DATABASE_URL"; do
+            DATABASE_URL="$test_database_url" npx prisma migrate deploy
+          done
       - name: Run test
         run: npm test
       - name: Build app
         run: npm run build
+      - name: Typecheck tests
+        run: npx tsc --noEmit -p test/tsconfig.json
       - name: Test configuration validation
         run: node --test scripts/config.test.cjs
