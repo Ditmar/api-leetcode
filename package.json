@@ -4,6 +4,7 @@
   "description": "Express API with TypeScript",
   "main": "dist/index.js",
   "scripts": {
+    "db:seed:harness": "npm run build && node dist/code-harness/infrastructure/seed-harness-problems.js",
     "build": "tsc && tsc-alias",
     "start": "node dist/index.js",
     "dev": "nodemon src/index.ts",

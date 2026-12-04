@@ -36,12 +36,41 @@ on the API host. Transport failures are `system_error`; timeouts are
 execution or invalid output is `runtime_error`. Other mismatches are
 `wrong_answer`. Hidden-case responses contain only `passed`.
 
+## Persisted cases and seed
+
+Migration `20261203010000_function_harness_cases` is additive. Problem gets a
+nullable function name and comparison settings; TestCase gets a JSON argument
+list and JSON expected value. Legacy text columns are retained without casting
+or rewriting. A database constraint requires the JSON fields as a pair and an
+array of arguments, permitting JSON null as an expected value while rejecting
+SQL NULL in a configured pair. Existing unconfigured problems fail closed in
+the worker reader instead of being guessed as function problems.
+
+`PrismaHarnessProblemSource` is worker-only: run loads examples, submit loads all
+cases, and neither loads inactive problems. `GradeStoredSolution` combines this
+source with the grader and emits persisted result DTOs keyed by testCaseId.
+Hidden outputs and diagnostics are omitted before persistence; API-031 checks
+visibility again using its own database metadata.
+
+After applying migrations and generating Prisma, `npm run db:seed:harness`
+explicitly creates three function-style problems (Two Sum, Reverse Array,
+Palindrome), two cases per problem and JS/Python starter code. IDs are stable;
+repeat seeding does not duplicate or overwrite edits. Reserved-ID collisions
+with other content abort the transaction. This command is never run at startup
+or silently against a deployed environment.
+
+The PostgreSQL integration suite requires `HARNESS_TEST_DATABASE_URL` pointing
+only to a local database named `api044_test`. CI provisions this separately from
+`api031_test` so the two suites cannot race on fixtures. It checks seed
+idempotency, real stored cases with JS/Python trusted fixture solutions,
+run/submit visibility, wrong answers, JSON null, invalid field pairs, preservation
+of legacy text and exclusion of expected answers from runner requests.
+The same CI setup is kept in #166 and #167 to avoid conflicting DB test wiring.
+
 ## Integration still required before closing #98
 
-- API-029 owns the problem schema. Coordinate JSON argument lists,
-  `functionName`, JSON expected outputs and comparison options before changing
-  existing text-based records. This PR deliberately does not reinterpret old
-  stdin strings or rewrite existing data.
+- Reconcile these additive fields with API-029's ongoing problem work before
+  merging; old text records remain intact and are never guessed as JSON.
 - `CodeRunnerHarnessAdapter` bridges API-030's CodeRunner contract (PR #120)
   to `HarnessRunner`, forwarding compile/run/memory/output limits. The subset
   is structural so this draft compiles before #120 lands. Replace its local
@@ -49,9 +78,9 @@ execution or invalid output is `runtime_error`. Other mismatches are
   still supplies isolation, streaming bounds and runtime validation.
 - API-043 calls `GradeSolution` from the durable worker, persists results and
   applies its verdict precedence. Do not call this from an HTTP request.
-- Seed three function-style problems and verify JavaScript and Python against
-  real Piston after the schema/adapter land. Local fixture tests do not prove
-  production sandbox isolation or deployment readiness.
+- Verify the three stored function-style problems against real Piston after
+  API-030 lands. Local trusted fixture execution does not prove production
+  isolation, runtime availability or deployment readiness.
 
 This is a dependency-independent foundation, **Part of #98**, not a completed
 deployment or a claim that all ticket acceptance criteria are satisfied.

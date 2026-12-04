@@ -17,9 +17,25 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Prisma generates the client without connecting to a database.
-      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      SUBMISSION_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      HARNESS_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api044_test
+      RUN_HARNESS_DOCKER_TESTS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,8 +46,23 @@ jobs:
       - run: npx prisma generate
       - run: npm run lint
       - run: npx tsc --noEmit
-      - run: npm test
-      - run: npm run build
+      - name: Apply test database migrations
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api031_test"
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api044_test"
+          for test_database_url in "$SUBMISSION_TEST_DATABASE_URL" "$HARNESS_TEST_DATABASE_URL"; do
+            DATABASE_URL="$test_database_url" npx prisma migrate deploy
+          done
+      - name: Prepare pinned isolated test runtimes
+        run: |
+          docker pull node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+          docker pull python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+      - name: Run test
+        run: npm test
+      - name: Build app
+        run: npm run build
+      - name: Typecheck tests
+        run: npx tsc --noEmit -p test/tsconfig.json
       - name: Test configuration validation
         run: node --test scripts/config.test.cjs
       - name: Audit production dependencies
