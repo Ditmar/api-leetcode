@@ -3,18 +3,18 @@ import { TestRepository } from '../../domain/repositories/TestRepository';
 export class GetTestByIdUseCase {
   constructor(private testRepo: TestRepository) {}
 
-  async execute(id: string) {
+  async execute(id: string, isAdmin = false) {
     const test = await this.testRepo.getById(id);
 
-    if (!test) {
+    if (!test || (!test.isActive && !isAdmin)) {
       throw new Error('Test not found');
     }
 
     const questions = test.questions || [];
 
     const questionsByType = {
-      MCQ: questions.filter(q => q.type === 'MCQ').length,
-      PROGRAMMING: questions.filter(q => q.type === 'PROGRAMMING').length,
+      mcq: questions.filter(q => q.type === 'MCQ').length,
+      programming: questions.filter(q => q.type === 'PROGRAMMING').length,
     };
 
     const questionsByDifficulty = {
@@ -27,7 +27,7 @@ export class GetTestByIdUseCase {
       id: test.id,
       name: test.name,
       description: test.description,
-      company: test.company || null,
+      company: test.company ?? null,
       difficulty: test.difficulty,
       duration: test.duration,
       isActive: test.isActive,

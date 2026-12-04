@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { TestController } from '../controller/TestController';
 import { authMiddleware } from '../../../share/infrastructure/middleware/auth.middleware';
+import { AuthMiddleware } from '../../../auth/infrastructure/middleware/auth-middleware';
 
 export const createTestRoutes = (controller: TestController): Router => {
   const router = Router();
@@ -54,10 +55,14 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         content:
    *           application/json:
    *             schema: { $ref: '#/components/schemas/TestDetailResponse' }
+   *       401:
+   *         description: Token inválido
    *       404:
-   *         description: Test no encontrado
+   *         description: Test no encontrado o inactivo para usuarios normales
    */
-  router.get('/:id', (req, res) => controller.getTestById(req, res));
+  router.get('/:id', AuthMiddleware.optionalValidateToken, (req, res) =>
+    controller.getTestById(req, res)
+  );
 
   /**
    * @swagger

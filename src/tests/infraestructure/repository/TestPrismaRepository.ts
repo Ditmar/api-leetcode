@@ -1,11 +1,14 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+
 import {
   TestRepository,
   GetTestsParams,
   GetTestsResult,
+  TestListItem,
   Answer,
   SessionWithRelations,
 } from '../../domain/repositories/TestRepository';
+
 import { Test } from '../../domain/entities/Test';
 import { TestSession } from '../../domain/entities/TestSession';
 import { Submission } from '../../domain/entities/Submission';
@@ -17,12 +20,25 @@ export class TestPrismaRepository implements TestRepository {
 
   async getAll(params: GetTestsParams): Promise<GetTestsResult> {
     const skip = (params.page - 1) * params.limit;
-    const where: Prisma.TestWhereInput = { isActive: true };
+
+    const where: Prisma.TestWhereInput = {
+      isActive: true,
+    };
 
     if (params.search) {
       where.OR = [
-        { name: { contains: params.search, mode: 'insensitive' } },
-        { description: { contains: params.search, mode: 'insensitive' } },
+        {
+          name: {
+            contains: params.search,
+            mode: 'insensitive',
+          },
+        },
+        {
+          description: {
+            contains: params.search,
+            mode: 'insensitive',
+          },
+        },
       ];
     }
 
@@ -34,18 +50,24 @@ export class TestPrismaRepository implements TestRepository {
       where.difficulty = params.difficulty;
     }
 
-    let orderBy: Prisma.TestOrderByWithRelationInput = { createdAt: 'desc' };
+    let orderBy: Prisma.TestOrderByWithRelationInput = {
+      createdAt: 'desc',
+    };
+
     if (params.orderBy) {
       switch (params.orderBy) {
         case 'name':
           orderBy = { name: 'asc' };
           break;
+
         case 'difficulty':
           orderBy = { difficulty: 'asc' };
           break;
+
         case 'duration':
           orderBy = { duration: 'asc' };
           break;
+
         default:
           orderBy = { createdAt: 'desc' };
       }
@@ -65,33 +87,80 @@ export class TestPrismaRepository implements TestRepository {
               logo: true,
             },
           },
-          questions: {
+          _count: {
             select: {
-              id: true,
-              type: true,
-              difficulty: true,
+              questions: true,
             },
           },
         },
       }),
+
       this.prisma.test.count({ where }),
     ]);
 
+    const questionCounts = await this.prisma.question.groupBy({
+      by: ['testId', 'type'],
+      where: {
+        testId: {
+          in: data.map(test => test.id),
+        },
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    const countsByTest = new Map<
+      string,
+      {
+        mcq: number;
+        programming: number;
+      }
+    >();
+
+    for (const question of questionCounts) {
+      const counts = countsByTest.get(question.testId) ?? {
+        mcq: 0,
+        programming: 0,
+      };
+
+      if (question.type === 'MCQ') {
+        counts.mcq = question._count._all;
+      }
+
+      if (question.type === 'PROGRAMMING') {
+        counts.programming = question._count._all;
+      }
+
+      countsByTest.set(question.testId, counts);
+    }
+
     const totalPages = Math.ceil(total / params.limit);
 
-    const mappedData: Test[] = data.map(test => ({
-      id: test.id,
-      name: test.name,
-      description: test.description,
-      companyId: test.companyId,
-      difficulty: test.difficulty,
-      duration: test.duration,
-      isActive: test.isActive,
-      createdAt: test.createdAt,
-      updatedAt: test.updatedAt,
-      company: test.company,
-      questions: test.questions,
-    }));
+    const mappedData: TestListItem[] = data.map(test => {
+      const counts = countsByTest.get(test.id) ?? {
+        mcq: 0,
+        programming: 0,
+      };
+
+      return {
+        id: test.id,
+        name: test.name,
+        description: test.description,
+        companyId: test.companyId,
+        difficulty: test.difficulty,
+        duration: test.duration,
+        isActive: test.isActive,
+        createdAt: test.createdAt,
+        updatedAt: test.updatedAt,
+        company: test.company,
+        totalQuestions: test._count.questions,
+        questionsByType: {
+          mcq: counts.mcq,
+          programming: counts.programming,
+        },
+      };
+    });
 
     return {
       data: mappedData,
@@ -200,15 +269,13 @@ export class TestPrismaRepository implements TestRepository {
   ): Promise<SessionWithRelations | null> {
     const session = await this.prisma.testSession.findUnique({
       where: { id: sessionId },
-      include: {
-        test: true,
-        user: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-          },
-        },
+      select: {
+        id: true,
+        testId: true,
+        userId: true,
+        startedAt: true,
+        expiresAt: true,
+        isActive: true,
       },
     });
 
@@ -221,8 +288,6 @@ export class TestPrismaRepository implements TestRepository {
       startedAt: session.startedAt,
       expiresAt: session.expiresAt,
       isActive: session.isActive,
-      test: session.test,
-      user: session.user,
     };
   }
 
@@ -257,6 +322,7 @@ export class TestPrismaRepository implements TestRepository {
           throw new Error('Submission already exists for this session');
         }
       }
+
       throw error;
     }
   }

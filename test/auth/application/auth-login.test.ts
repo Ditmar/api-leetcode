@@ -1,3 +1,4 @@
+
 import { describe, it, expect, beforeEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { config } from '@config';
@@ -30,17 +31,21 @@ describe('AuthLogin', () => {
     expect(result.refreshToken).toBeTruthy();
     expect(result.user.email).toBe('ana@mail.com');
     expect(result.user.name).toBe('Ana');
+    expect(result.user.role).toBe('USER');
   });
 
-  it('firma el access token con el id y email del usuario', async () => {
+  it('firma el access token con el id, email y rol del usuario', async () => {
     const result = await login.execute('ana@mail.com', 'secret1');
 
     const payload = jwt.verify(result.accessToken, config.JWT.secret) as {
       id: string;
       email: string;
+      role: string;
     };
+
     expect(payload.id).toBe(result.user.id);
     expect(payload.email).toBe('ana@mail.com');
+    expect(payload.role).toBe('USER');
   });
 
   it('guarda el refresh token en el repositorio', async () => {
