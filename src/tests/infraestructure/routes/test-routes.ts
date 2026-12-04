@@ -161,10 +161,14 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         content:
    *           application/json:
    *             schema: { $ref: '#/components/schemas/TestDetailResponse' }
+   *       401:
+   *         description: Token inválido
    *       404:
-   *         description: Test no encontrado
+   *         description: Test no encontrado o inactivo para usuarios normales
    */
-  router.get('/:id', (req, res) => controller.getTestById(req, res));
+  router.get('/:id', AuthMiddleware.optionalToken, (req, res) =>
+    controller.getTestById(req, res)
+  );
 
   /**
    * @swagger

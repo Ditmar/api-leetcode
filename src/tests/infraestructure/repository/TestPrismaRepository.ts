@@ -3,6 +3,7 @@ import {
   TestRepository,
   GetTestsParams,
   GetTestsResult,
+  TestListItem,
   AnswerInput,
   SessionWithRelations,
   SubmittedTest,
@@ -41,7 +42,9 @@ export class TestPrismaRepository implements TestRepository {
         },
       },
     });
+
     if (!session) return null;
+
     return {
       ...session,
       answers: session.answers.map(answer => this.toAnswerInput(answer)),
@@ -67,25 +70,31 @@ export class TestPrismaRepository implements TestRepository {
         WHERE id = ${sessionId} AND test_id = ${testId} AND user_id = ${userId}
         FOR UPDATE
       `;
-        if (!locked)
+
+        if (!locked) {
           throw new TestSessionError('NOT_FOUND', 'Session not found');
+        }
 
         const submission = await tx.submission.findUnique({
           where: { sessionId },
           select: { id: true },
         });
+
         if (submission || !locked.isActive) {
           throw new TestSessionError('CLOSED', 'Session is already closed');
         }
+
         const assertNotExpired = () => {
           if (locked.expiresAt.getTime() <= Date.now()) {
             throw new TestSessionError('EXPIRED', 'Session has expired');
           }
         };
+
         assertNotExpired();
 
         return operation({
           getQuestions: () => this.getQuestionsByTestId(testId, tx),
+
           getAnswers: async () => {
             const answers = await tx.answer.findMany({
               where: { sessionId, question: { testId } },
@@ -96,10 +105,13 @@ export class TestPrismaRepository implements TestRepository {
                 language: true,
               },
             });
+
             return answers.map(answer => this.toAnswerInput(answer));
           },
+
           saveAnswers: async answers => {
             assertNotExpired();
+
             for (const answer of answers) {
               const values = {
                 selectedOptions: answer.selectedOptions,
@@ -109,6 +121,7 @@ export class TestPrismaRepository implements TestRepository {
                 points: answer.points ?? null,
                 answeredAt: new Date(),
               };
+
               await tx.answer.upsert({
                 where: {
                   sessionId_questionId: {
@@ -116,11 +129,16 @@ export class TestPrismaRepository implements TestRepository {
                     questionId: answer.questionId,
                   },
                 },
-                create: { sessionId, questionId: answer.questionId, ...values },
+                create: {
+                  sessionId,
+                  questionId: answer.questionId,
+                  ...values,
+                },
                 update: values,
               });
             }
           },
+
           complete: async data => {
             const created = await tx.submission.create({
               data: {
@@ -132,10 +150,12 @@ export class TestPrismaRepository implements TestRepository {
                 breakdown: data.breakdown as Prisma.InputJsonArray,
               },
             });
+
             await tx.testSession.update({
               where: { id: sessionId },
               data: { isActive: false },
             });
+
             return { ...created, breakdown: data.breakdown };
           },
         });
@@ -202,9 +222,11 @@ export class TestPrismaRepository implements TestRepository {
         },
       },
     });
+
     if (!submission) return null;
 
     const { test, session, ...result } = submission;
+
     return {
       ...result,
       test: { id: test.id, name: test.name },
@@ -219,6 +241,7 @@ export class TestPrismaRepository implements TestRepository {
     limit: number
   ): Promise<{ entries: TestHistoryEntry[]; total: number }> {
     const where = { userId, session: { userId } };
+
     const [entries, total] = await this.prisma.$transaction(
       [
         this.prisma.submission.findMany({
@@ -238,17 +261,31 @@ export class TestPrismaRepository implements TestRepository {
       ],
       { isolationLevel: 'RepeatableRead' }
     );
+
     return { entries, total };
   }
 
   async getAll(params: GetTestsParams): Promise<GetTestsResult> {
     const skip = (params.page - 1) * params.limit;
-    const where: Prisma.TestWhereInput = { isActive: true };
+
+    const where: Prisma.TestWhereInput = {
+      isActive: true,
+    };
 
     if (params.search) {
       where.OR = [
-        { name: { contains: params.search, mode: 'insensitive' } },
-        { description: { contains: params.search, mode: 'insensitive' } },
+        {
+          name: {
+            contains: params.search,
+            mode: 'insensitive',
+          },
+        },
+        {
+          description: {
+            contains: params.search,
+            mode: 'insensitive',
+          },
+        },
       ];
     }
 
@@ -260,18 +297,24 @@ export class TestPrismaRepository implements TestRepository {
       where.difficulty = params.difficulty;
     }
 
-    let orderBy: Prisma.TestOrderByWithRelationInput = { createdAt: 'desc' };
+    let orderBy: Prisma.TestOrderByWithRelationInput = {
+      createdAt: 'desc',
+    };
+
     if (params.orderBy) {
       switch (params.orderBy) {
         case 'name':
           orderBy = { name: 'asc' };
           break;
+
         case 'difficulty':
           orderBy = { difficulty: 'asc' };
           break;
+
         case 'duration':
           orderBy = { duration: 'asc' };
           break;
+
         default:
           orderBy = { createdAt: 'desc' };
       }
@@ -291,33 +334,80 @@ export class TestPrismaRepository implements TestRepository {
               logo: true,
             },
           },
-          questions: {
+          _count: {
             select: {
-              id: true,
-              type: true,
-              difficulty: true,
+              questions: true,
             },
           },
         },
       }),
+
       this.prisma.test.count({ where }),
     ]);
 
+    const questionCounts = await this.prisma.question.groupBy({
+      by: ['testId', 'type'],
+      where: {
+        testId: {
+          in: data.map(test => test.id),
+        },
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    const countsByTest = new Map<
+      string,
+      {
+        mcq: number;
+        programming: number;
+      }
+    >();
+
+    for (const question of questionCounts) {
+      const counts = countsByTest.get(question.testId) ?? {
+        mcq: 0,
+        programming: 0,
+      };
+
+      if (question.type === 'MCQ') {
+        counts.mcq = question._count._all;
+      }
+
+      if (question.type === 'PROGRAMMING') {
+        counts.programming = question._count._all;
+      }
+
+      countsByTest.set(question.testId, counts);
+    }
+
     const totalPages = Math.ceil(total / params.limit);
 
-    const mappedData: Test[] = data.map(test => ({
-      id: test.id,
-      name: test.name,
-      description: test.description,
-      companyId: test.companyId,
-      difficulty: test.difficulty,
-      duration: test.duration,
-      isActive: test.isActive,
-      createdAt: test.createdAt,
-      updatedAt: test.updatedAt,
-      company: test.company,
-      questions: test.questions,
-    }));
+    const mappedData: TestListItem[] = data.map(test => {
+      const counts = countsByTest.get(test.id) ?? {
+        mcq: 0,
+        programming: 0,
+      };
+
+      return {
+        id: test.id,
+        name: test.name,
+        description: test.description,
+        companyId: test.companyId,
+        difficulty: test.difficulty,
+        duration: test.duration,
+        isActive: test.isActive,
+        createdAt: test.createdAt,
+        updatedAt: test.updatedAt,
+        company: test.company,
+        totalQuestions: test._count.questions,
+        questionsByType: {
+          mcq: counts.mcq,
+          programming: counts.programming,
+        },
+      };
+    });
 
     return {
       data: mappedData,
