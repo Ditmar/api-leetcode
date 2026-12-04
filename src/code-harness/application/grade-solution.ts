@@ -97,10 +97,11 @@ export class GradeSolution {
               const prints =
                 output.stdout.slice(0, start) +
                 output.stdout.slice(end + program.end.length);
-              // Avoid splitting a UTF-8 sequence while limiting diagnostics.
-              stdout = Buffer.from(prints)
-                .subarray(0, MAX_PRINT_BYTES)
-                .toString('utf8');
+              // Streaming decode omits an incomplete final UTF-8 sequence.
+              stdout = new TextDecoder().decode(
+                Buffer.from(prints).subarray(0, MAX_PRINT_BYTES),
+                { stream: true }
+              );
             } catch {
               verdict = 'runtime_error';
             }

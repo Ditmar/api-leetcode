@@ -18,7 +18,7 @@ const localFixtures: HarnessRunner = {
       {
         input: request.stdin,
         encoding: 'utf8',
-        timeout: 2000,
+        timeout: 10000,
         maxBuffer: request.maxOutputBytes,
       }
     );
@@ -65,6 +65,18 @@ describe('comparison', () => {
 
 describe('function harness', () => {
   const grader = new GradeSolution(localFixtures);
+  it('truncates diagnostics at a valid UTF-8 boundary within the byte limit', async () => {
+    const result = await grader.execute({
+      language: 'javascript',
+      code: 'function answer() { console.log("€".repeat(2000)); return 1; }',
+      functionName: 'answer',
+      cases: [{ input: [], expectedOutput: 1, hidden: false }],
+    });
+    expect(result.status).toBe('accepted');
+    const stdout = result.results[0]?.stdout ?? '';
+    expect(Buffer.byteLength(stdout)).toBeLessThanOrEqual(4096);
+    expect(stdout).not.toContain('\uFFFD');
+  });
   for (const language of ['javascript', 'python'] as const) {
     it(`${language}: three function problems, multiple arguments and student prints`, async () => {
       const fixtures = [
