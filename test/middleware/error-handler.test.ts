@@ -46,8 +46,8 @@ describe('API error handling', () => {
 
     expect(response.statusCode).toBe(500);
     expect(response.body).toEqual({
-      success: false,
-      error: 'Internal server error',
+      code: 'INTERNAL_ERROR',
+      message: 'Internal server error',
     });
   });
 
@@ -61,8 +61,8 @@ describe('API error handling', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      success: false,
-      error: 'Resource already exists',
+      code: 'RESOURCE_EXISTS',
+      message: 'Resource already exists',
     });
   });
 
@@ -77,8 +77,8 @@ describe('API error handling', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.body).toEqual({
-      success: false,
-      error: 'Invalid JSON payload',
+      code: 'INVALID_JSON_PAYLOAD',
+      message: 'Invalid JSON payload',
     });
 
     const loggedContext = loggerError.mock.calls.at(-1)?.[0];
@@ -96,8 +96,8 @@ describe('API error handling', () => {
 
     expect(response.statusCode).toBe(413);
     expect(response.body).toEqual({
-      success: false,
-      error: 'Payload too large',
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Payload too large',
     });
   });
 
@@ -111,8 +111,8 @@ describe('API error handling', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.body).toEqual({
-      success: false,
-      error: 'Password must be at least 6 characters',
+      code: 'BAD_REQUEST',
+      message: 'Password must be at least 6 characters',
     });
   });
 
@@ -130,3 +130,4 @@ describe('API error handling', () => {
     });
   });
 });
+

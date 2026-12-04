@@ -69,44 +69,72 @@ const getStatusCode = (error: unknown): number => {
   return 500;
 };
 
-const getClientMessage = (error: unknown, statusCode: number): string => {
+const getErrorCodeAndMessage = (
+  error: unknown,
+  statusCode: number
+): { code: string; message: string; details?: unknown } => {
   if (isBodyParseError(error)) {
-    return 'Invalid JSON payload';
+    return {
+      code: 'INVALID_JSON_PAYLOAD',
+      message: 'Invalid JSON payload',
+    };
   }
 
   if (typeof error === 'object' && error !== null && 'code' in error) {
     if (String((error as { code?: unknown }).code) === 'P2002') {
-      return 'Resource already exists';
+      return {
+        code: 'RESOURCE_EXISTS',
+        message: 'Resource already exists',
+      };
     }
   }
 
   if (statusCode === 413) {
-    return 'Payload too large';
+    return {
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Payload too large',
+    };
   }
 
   if (statusCode === 404) {
-    return 'Resource not found';
+    return {
+      code: 'NOT_FOUND',
+      message: 'Resource not found',
+    };
   }
 
   if (statusCode === 401) {
-    return 'Unauthorized';
+    return {
+      code: 'UNAUTHORIZED',
+      message: 'Unauthorized',
+    };
   }
 
   if (statusCode === 409) {
-    return 'Resource conflict';
+    return {
+      code: 'CONFLICT',
+      message: 'Resource conflict',
+    };
   }
 
   if (statusCode === 400) {
+    let msg = 'Bad request';
     if (typeof error === 'object' && error !== null && 'message' in error) {
       const message = String((error as { message?: string }).message ?? '');
       if (message) {
-        return message;
+        msg = message;
       }
     }
-    return 'Bad request';
+    return {
+      code: 'BAD_REQUEST',
+      message: msg,
+    };
   }
 
-  return 'Internal server error';
+  return {
+    code: 'INTERNAL_ERROR',
+    message: 'Internal server error',
+  };
 };
 
 export const errorHandler = (
@@ -116,7 +144,7 @@ export const errorHandler = (
   next: NextFunction
 ): void => {
   const statusCode = getStatusCode(error);
-  const message = getClientMessage(error, statusCode);
+  const { code, message, details } = getErrorCodeAndMessage(error, statusCode);
 
   let safeError: Error;
 
@@ -144,8 +172,14 @@ export const errorHandler = (
     return;
   }
 
-  res.status(statusCode).json({
-    success: false,
-    error: message,
-  });
+  const responseBody: { code: string; message: string; details?: unknown } = {
+    code,
+    message,
+  };
+
+  if (details !== undefined) {
+    responseBody.details = details;
+  }
+
+  res.status(statusCode).json(responseBody);
 };
