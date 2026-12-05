@@ -8,6 +8,7 @@ import { contestSchemas } from '../contests/infrastructure/docs/contests.schema'
 import { courseSchemas } from '../course/infrastructure/docs/course.schema';
 import { testSchemas } from '../tests/infraestructure/docs/tests.schema';
 import { userSchemas } from '../user/infrastructure/docs/user.schema';
+import { discussSchemas } from '../discuss/infrastructure/docs/discuss.schema';
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -39,6 +40,7 @@ const options: swaggerJsdoc.Options = {
         ...courseSchemas,
         ...testSchemas,
         ...userSchemas,
+        ...discussSchemas,
       },
     },
 

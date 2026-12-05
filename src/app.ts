@@ -8,6 +8,7 @@ import { createTestRoutes } from './tests/infraestructure/routes/test-routes';
 import { createCourseRoutes } from './course/infrastructure/routes/course-routes';
 import { createContestRoutes } from './contests/infrastructure/contests.router';
 import { createProblemsRouter } from './problems/infrastructure/problems.router';
+import { createDiscussRouter } from './discuss/infrastructure/discuss.router';
 import { createSubmissionsRouter } from './submissions/infrastructure/submissions.router';
 import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
@@ -95,6 +96,7 @@ export const createApp = (deps: AppDependencies): Application => {
   app.use('/api/courses', createCourseRoutes(deps.controllers.course));
   app.use('/api/contests', createContestRoutes(deps.controllers.contests));
   app.use('/api/problems', createProblemsRouter(deps.controllers.problems));
+  app.use('/api/discuss', createDiscussRouter(deps.controllers.discuss));
   app.use('/api', createSubmissionsRouter(deps.controllers.submissions));
 
   app.use('*', (req: Request, res: Response) => {
