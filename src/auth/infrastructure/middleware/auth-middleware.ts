@@ -19,6 +19,20 @@ export interface JWTPayload {
 }
 
 export class AuthMiddleware {
+  /**
+   * For public routes that show more to a logged-in user (API-029).
+   * - No `Authorization` header: continue as anonymous (`req.userId` is undefined).
+   * - A header is sent: it must be valid, like `validateToken` (401 if invalid or
+   *   expired, so the client can refresh instead of silently becoming anonymous).
+   */
+  static optionalToken(req: Request, res: Response, next: NextFunction): void {
+    if (!req.headers.authorization) {
+      next();
+      return;
+    }
+    AuthMiddleware.validateToken(req, res, next);
+  }
+
   static validateToken(req: Request, res: Response, next: NextFunction): void {
     try {
       const authHeader = req.headers.authorization;
