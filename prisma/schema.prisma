@@ -95,6 +95,11 @@ model Test {
 // ============================================
 // MODELO - Question
 // ============================================
+enum SelectionMode {
+  SINGLE
+  MULTIPLE
+}
+
 model Question {
   id         String @id @default(uuid())
   testId     String @map("test_id")
@@ -105,9 +110,10 @@ model Question {
   timeLimit  Int?   @map("time_limit") // seconds, optional
   order      Int    @default(0)
 
-  // For MCQ — stored as JSON
-  options       Json? // [{ id: "A", text: "Option A" }, ...]
-  correctAnswer Json? @map("correct_answer") // ["A", "C"] for correct answers
+  // For MCQ
+  options       Json?           // [{ id: "A", text: "Option A" }, ...]
+  selectionMode SelectionMode? @map("selection_mode")
+  correctAnswer Json?          @map("correct_answer") // ["A", "C"] for correct answers
 
   // For Programming — stored as JSON
   programmingData Json? @map("programming_data")
@@ -136,6 +142,7 @@ model TestSession {
   startedAt DateTime @default(now()) @map("started_at")
   expiresAt DateTime @map("expires_at")
   isActive  Boolean  @default(true) @map("is_active")
+  gradingRetryAt DateTime? @map("grading_retry_at")
 
   // Relations
   test       Test        @relation(fields: [testId], references: [id], onDelete: Cascade)
@@ -146,6 +153,7 @@ model TestSession {
   @@index([userId])
   @@index([testId])
   @@index([expiresAt])
+  @@index([isActive, expiresAt, gradingRetryAt])
   @@index([isActive])
   @@map("test_sessions")
 }
@@ -159,7 +167,7 @@ model Answer {
   questionId String @map("question_id")
 
   // For MCQ
-  selectedOption String? @map("selected_option") // "A", "B", "C", etc.
+  selectedOptions String[] @default([]) @map("selected_options")
 
   // For Programming
   code     String? @db.Text

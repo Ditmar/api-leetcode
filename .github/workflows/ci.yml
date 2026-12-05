@@ -12,9 +12,21 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: api_spa026_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d api_spa026_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      # `prisma generate` solo necesita que la variable exista; no se conecta.
-      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/api_spa026_test
+      COMPANY_TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/api_spa026_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,8 +39,12 @@ jobs:
         run: npm ci
       - name: Prisma generate
         run: npx prisma generate
+      - name: Apply isolated test migrations
+        run: npx prisma migrate deploy
       - name: Run test
         run: npm test
+      - name: Check test types
+        run: npx tsc --noEmit -p test/tsconfig.json
       - name: Build app
         run: npm run build
       - name: Test configuration validation

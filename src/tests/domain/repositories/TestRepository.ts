@@ -20,26 +20,62 @@ export interface GetTestsResult {
   totalPages: number;
 }
 
-export interface Answer {
-  id: string;
-  sessionId: string;
+export interface AnswerInput {
   questionId: string;
-  selectedOption?: string;
+  selectedOptions: string[];
   code?: string;
   language?: string;
-  isCorrect?: boolean;
-  points?: number;
-  answeredAt: Date;
-  question?: Question;
+}
+
+export interface WritableSession {
+  expired: boolean;
+  getQuestions(): Promise<Question[]>;
+  getAnswers(): Promise<AnswerInput[]>;
+  saveAnswers(
+    answers: Array<AnswerInput & { isCorrect?: boolean; points?: number }>
+  ): Promise<void>;
+  complete(
+    data: Pick<Submission, 'score' | 'maxScore' | 'breakdown'>
+  ): Promise<Submission>;
 }
 
 export interface SessionWithRelations extends TestSession {
+  answers?: AnswerInput[];
   test?: Test;
   user?: {
     id: string;
     email: string;
     name: string;
   };
+}
+
+export interface TestHistoryEntry {
+  id: string;
+  test: Pick<Test, 'id' | 'name'>;
+  score: number;
+  maxScore: number;
+  submittedAt: Date;
+}
+
+export interface SubmittedAnswer {
+  questionId: string;
+  selectedOptions: string[];
+  code: string | null;
+  language: string | null;
+  isCorrect: boolean | null;
+  points: number | null;
+}
+
+export interface SubmittedTest extends TestHistoryEntry {
+  questions: Array<{
+    id: string;
+    type: string;
+    text: string;
+    points: number;
+    options: unknown;
+    correctAnswer: unknown;
+  }>;
+  answers: SubmittedAnswer[];
 }
 
 export interface TestRepository {
@@ -54,17 +90,37 @@ export interface TestRepository {
 
   getQuestionsByTestId(testId: string): Promise<Question[]>;
   getSessionById(sessionId: string): Promise<SessionWithRelations | null>;
-  createSubmission(
-    data: Omit<Submission, 'id' | 'submittedAt'>
-  ): Promise<Submission>;
 
-  saveAnswer(data: {
-    sessionId: string;
-    questionId: string;
-    selectedOption?: string;
-    code?: string;
-    language?: string;
-  }): Promise<Answer>;
+  getActiveSession(
+    testId: string,
+    userId: string,
+    now: Date
+  ): Promise<(TestSession & { answers: AnswerInput[] }) | null>;
 
-  getAnswersBySessionId(sessionId: string): Promise<Answer[]>;
+  withWritableSession<T>(
+    key: {
+      testId: string;
+      sessionId: string;
+      userId: string;
+      allowExpired?: boolean;
+    },
+    operation: (session: WritableSession) => Promise<T>
+  ): Promise<T>;
+
+  getCompletedSession(
+    testId: string,
+    sessionId: string,
+    userId: string
+  ): Promise<Submission | null>;
+
+  getOwnedSubmission(
+    submissionId: string,
+    userId: string
+  ): Promise<SubmittedTest | null>;
+
+  getSubmissionHistory(
+    userId: string,
+    page: number,
+    limit: number
+  ): Promise<{ entries: TestHistoryEntry[]; total: number }>;
 }

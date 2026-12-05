@@ -190,6 +190,38 @@ test/
 - Use cases are tested with in-memory repositories, so no real database is used.
 - Route tests (login, `me`, refresh, logout) will be added after API-021.
 
+## Company test answers
+
+After starting a company test, fetch its questions with
+GET /api/tests/:id/questions?sessionId=<sessionId>. Each MCQ exposes selectionMode (SINGLE or
+MULTIPLE) and the public option IDs. Submit answers to
+POST /api/tests/:id/submit with the authenticated session ID:
+
+    {
+      "sessionId": "22222222-2222-4222-8222-222222222222",
+      "answers": [
+        {
+          "questionId": "33333333-3333-4333-8333-333333333333",
+          "selectedOptions": ["A", "C"]
+        }
+      ]
+    }
+
+SINGLE allows at most one selection. MULTIPLE accepts any subset of the
+available options. IDs are trimmed and ASCII letters are uppercased. Other
+characters are compared exactly. Blank, unknown or repeated
+IDs after normalization return HTTP 400. An empty selection scores zero.
+The order of IDs does not affect scoring. For a key of A and C, A alone scores
+zero and A with C earns all the question's points.
+
+During the transition, selectedOption is accepted as a one-element selection.
+Sending both fields in the same answer returns HTTP 400. Programming answers
+continue to use code and language.
+
+When integrating API-014, pass selectedOptions and the grading result to the
+transactional submission operation. When integrating API-033, align autosave,
+session recovery and result reads with selectedOptions and selectionMode.
+
 ## 🤝 Contributing
 
 1. Fork the project
@@ -213,6 +245,14 @@ api-leetcode
 The configuration files are managed using the `config` package. Each file corresponds to a specific environment:
 ## how decide the environment
 the library config automatically detects the environment based on the `NODE_ENV` environment variable. If `NODE_ENV` is not set, it defaults to `default.json`.
+
+### ⚙️ Piston Code Executor & `wallTimeMs`
+
+The API integrates with a self-hosted **Piston** instance via the `CodeRunner` port (`src/domain/code-runner/code-runner.interface.ts`) and `PistonCodeRunner` adapter (`src/infrastructure/code-runner/piston-code-runner.ts`).
+
+- **Configuration Variables**: `PISTON_URL`, `PISTON_TOKEN`, `PISTON_COMPILE_TIMEOUT_MS`, `PISTON_RUN_TIMEOUT_MS`, `PISTON_MEMORY_LIMIT_BYTES`, `PISTON_MAX_OUTPUT_SIZE_BYTES`, `PISTON_MAX_CODE_SIZE_BYTES`, and `PISTON_LANGUAGE_MAP`.
+- **Wall Time (`wallTimeMs`)**: Every `RunCodeResult` reports the `performance.now()` duration of the successful Piston attempt, including response reading and excluding failed attempts and retry backoff. See [`docs/code-runner.md`](./docs/code-runner.md) for architecture details and [`docs/piston-integration.md`](./docs/piston-integration.md) for the reproducible local procedure.
+
 
 🏷️ Versioning and Releases
 
@@ -274,3 +314,9 @@ chore: release v0.1.0   # generated automatically by release-it, do not write by
 ## Architecture
 
 See the [architecture overview](https://github.com/Ditmar/leetcode-spa/blob/next/docs/architecture.md) for how the SPA, the API and the CD repository fit together, the folder rules, and where to put new code.
+
+## Piston startup and timing
+
+`PISTON_REQUIRED` defaults to `false`, so the API can start while Piston is not installed. Set it to `true` to validate Piston runtimes before accepting requests and exit non-zero when validation fails. Environment values `true` and `false` are parsed explicitly.
+
+`wallTimeMs` is measured with `performance.now()` for the successful Piston attempt only, including response reading and excluding failed attempts and retry backoff. See [docs/code-runner.md](./docs/code-runner.md) and [docs/piston-integration.md](./docs/piston-integration.md).

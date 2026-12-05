@@ -1,5 +1,6 @@
-import type { Question } from '../../domain/entities/Question';
+import type { Question, SelectionMode } from '../../domain/entities/Question';
 import type { PublicProgrammingData } from '../../domain/entities/ProgrammingData';
+import { normalizeOptionId } from '../../domain/grade-selection';
 
 export interface PublicOptionDto {
   id: string;
@@ -24,6 +25,7 @@ export interface PublicQuestionDto {
   points: number;
   timeLimit: number | null;
   order: number;
+  selectionMode?: SelectionMode;
   options?: PublicOptionDto[];
   programmingData?: PublicProgrammingDataDto;
 }
@@ -34,7 +36,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const toPublicOptions = (options: unknown): PublicOptionDto[] => {
   if (!Array.isArray(options)) return [];
   return options.filter(isRecord).map(option => ({
-    id: String(option.id ?? ''),
+    id: normalizeOptionId(String(option.id ?? '')),
     text: String(option.text ?? ''),
   }));
 };
@@ -60,8 +62,12 @@ export const toPublicQuestionDto = (question: Question): PublicQuestionDto => {
     order: question.order,
   };
 
-  if (question.type === 'MCQ' && question.options) {
-    return { ...base, options: toPublicOptions(question.options) };
+  if (question.type === 'MCQ') {
+    return {
+      ...base,
+      selectionMode: question.selectionMode ?? undefined,
+      options: question.options ? toPublicOptions(question.options) : undefined,
+    };
   }
 
   if (question.type === 'PROGRAMMING' && question.programmingPublic) {

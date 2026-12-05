@@ -5,8 +5,11 @@ dotenv.config();
 import { config } from '@config';
 import logger from '@logger';
 import { prisma } from './share/infrastructure/prisma-client';
-import { createContainer } from './container';
+import { createContainer, createTestSubmissionUseCase } from './container';
+import { startTestExpiryFinalizer } from './tests/application/finalize-expired/FinalizeExpiredTests';
 import { createApp } from './app';
+import { PistonCodeRunner } from './infrastructure/code-runner/piston-code-runner';
+import { validatePistonAtStartup } from './startup/piston-startup';
 
 const app = createApp({
   controllers: createContainer(prisma),
@@ -15,38 +18,82 @@ const app = createApp({
   },
 });
 
-const server = app.listen(config.app.port, () => {
-  logger.info(`Server is running on port ${config.app.port}`);
-
-  if (config.app.nodeEnv !== 'production') {
-    logger.info(`Swagger is running on port ${config.app.port}/api-docs`);
-  }
-
-  logger.info(`Environment: ${config.app.nodeEnv}`);
-});
-
-server.on('error', (err: Error) => {
-  logger.error(`Failed to start server: ${err.message}`);
-  process.exit(1);
-});
-
+let server: ReturnType<typeof app.listen> | undefined;
 let isShuttingDown = false;
+let stopTestExpiry: () => void = () => undefined;
+
+const startServer = async (): Promise<void> => {
+  const codeRunner = new PistonCodeRunner();
+
+  const pistonReady = await validatePistonAtStartup({
+    codeRunner,
+    required: config.PISTON_REQUIRED,
+    logger,
+  });
+
+  if (!pistonReady) return;
+
+  if (isShuttingDown) return;
+
+  server = app.listen(config.app.port, () => {
+    stopTestExpiry = startTestExpiryFinalizer(
+      prisma,
+      createTestSubmissionUseCase(prisma, codeRunner),
+      () =>
+        logger.warn(
+          'Test expiry finalization failed; pending answers will be retried'
+        )
+    );
+    logger.info(`Server is running on port ${config.app.port}`);
+
+    if (config.app.nodeEnv !== 'production') {
+      logger.info(`Swagger is running on port ${config.app.port}/api-docs`);
+    }
+
+    logger.info(`Environment: ${config.app.nodeEnv}`);
+  });
+
+  server.on('error', (err: Error) => {
+    logger.error(`Failed to start server: ${err.message}`);
+    process.exit(1);
+  });
+};
+
+void startServer();
 
 const shutdown = (signal: string): void => {
   if (isShuttingDown) return;
 
   isShuttingDown = true;
+  stopTestExpiry();
   logger.info(`${signal} received. Starting graceful shutdown...`);
 
   // Maximum shutdown time: 8 seconds
+  const activeServer = server;
   const timeout = setTimeout(() => {
     logger.error('Graceful shutdown timed out');
-    server.closeAllConnections();
+    activeServer?.closeAllConnections();
     process.exit(1);
   }, 8000);
 
+  if (!activeServer) {
+    void prisma
+      .$disconnect()
+      .then(() => {
+        clearTimeout(timeout);
+        logger.info('Prisma disconnected');
+        process.exit(0);
+      })
+      .catch((err: unknown) => {
+        clearTimeout(timeout);
+        logger.error(`Prisma shutdown error: ${String(err)}`);
+        process.exit(1);
+      });
+    return;
+  }
+
   // Stop accepting requests and wait for active requests
-  server.close(async (error?: Error) => {
+  activeServer.close(async (error?: Error) => {
     if (error) {
       logger.error(`HTTP server close error: ${error.message}`);
     }
@@ -68,3 +115,5 @@ const shutdown = (signal: string): void => {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+
+export default app;
