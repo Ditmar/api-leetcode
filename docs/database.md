@@ -119,3 +119,51 @@ Antes de integrar una rama que agregue una migración:
    npx prisma migrate deploy
    npx prisma migrate status
    ```
+
+## API-015: migración de selecciones
+
+La migración valida las definiciones MCQ antes del cambio y se revierte si
+detecta claves mal formadas, opciones que no existen o colisiones tras
+normalizar. Revisa cualquier pregunta que el SQL identifique antes de
+reintentar. PostgreSQL y JavaScript eliminan el mismo conjunto de espacios
+Unicode de los extremos y convierten solo las letras ASCII de a-z a A-Z.
+Los demás caracteres se comparan de forma exacta, según su secuencia Unicode.
+Por ejemplo, ß y SS siguen siendo IDs distintos. La comparación del SQL usa
+la colación C y funciona igual con cualquier configuración regional.
+
+Cada selección histórica no nula se copia como un arreglo de un elemento con
+el texto original. NULL pasa a un arreglo vacío. Las preguntas de programación
+conservan su código y lenguaje, con modo nulo. Los puntajes y el desglose
+histórico se conservan.
+
+La migración reemplaza la columna escalar y requiere una ventana coordinada.
+Antes de ejecutarla, ensaya en una base limpia y una copia poblada. Detén el
+tráfico y las instancias antiguas, toma un respaldo verificable y registra
+conteos y resultados históricos. Aplica la migración con prisma migrate
+deploy. La imagen del proyecto también ejecuta ese comando al iniciar.
+
+Antes de reabrir el tráfico, confirma que prisma migrate status indica que
+el esquema está al día, compara selecciones y resultados con el respaldo y
+prueba una entrega de selección múltiple en el entorno aislado de ensayo.
+Si la migración falla, su transacción revierte los cambios de esquema y datos.
+Si se necesita volver a la versión anterior tras una migración exitosa, se
+debe recuperar también el esquema escalar desde el respaldo o reconciliar el
+estado con un plan de reversión. Después de reabrir el tráfico, un arreglo con
+varias opciones no se puede representar íntegramente en el esquema escalar.
+
+### Prueba con datos representativos
+
+Con una base PostgreSQL vacía llamada «api015_fixture» en 127.0.0.1,
+configura DATABASE_URL con su conexión. Desde la raíz del repositorio:
+
+    npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261105000000_baseline/migration.sql
+    npx prisma migrate resolve --applied 20261105000000_baseline
+    npx prisma db execute --schema prisma/schema.prisma --file test/tests/infrastructure/fixtures/historical-selections.sql
+    npx prisma migrate deploy
+    npx prisma migrate status
+    npx prisma generate
+    $env:API015_FIXTURE_DATABASE_URL = $env:DATABASE_URL
+    npm test -- test/tests/infrastructure/selection-persistence.test.ts
+
+Estas pruebas comprueban el backfill, la conservación de los puntajes
+históricos y el guardado y la recuperación de una selección múltiple.

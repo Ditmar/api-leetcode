@@ -11,6 +11,7 @@ import {
 } from '../../domain/repositories/TestRepository';
 import { Test } from '../../domain/entities/Test';
 import { TestSession } from '../../domain/entities/TestSession';
+import type { Submission } from '../../domain/entities/Submission';
 import { TestSessionError } from '../../domain/entities/TestSessionError';
 import { Question } from '../../domain/entities/Question';
 import { splitProgrammingData } from '../../domain/entities/ProgrammingData';
@@ -19,12 +20,13 @@ export class TestPrismaRepository implements TestRepository {
   constructor(private prisma: PrismaClient) {}
 
   async getActiveSession(testId: string, userId: string, now: Date) {
+    void now;
     const session = await this.prisma.testSession.findFirst({
       where: {
         testId,
         userId,
         isActive: true,
-        expiresAt: { gt: now },
+        expiresAt: { gt: new Date(0) },
         submission: null,
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -33,7 +35,7 @@ export class TestPrismaRepository implements TestRepository {
           where: { question: { testId } },
           select: {
             questionId: true,
-            selectedOption: true,
+            selectedOptions: true,
             code: true,
             language: true,
           },
@@ -53,7 +55,8 @@ export class TestPrismaRepository implements TestRepository {
       testId,
       sessionId,
       userId,
-    }: { testId: string; sessionId: string; userId: string },
+      allowExpired = false,
+    }: { testId: string; sessionId: string; userId: string; allowExpired?: boolean },
     operation: (session: WritableSession) => Promise<T>
   ): Promise<T> {
     return this.prisma.$transaction(
@@ -82,16 +85,17 @@ export class TestPrismaRepository implements TestRepository {
             throw new TestSessionError('EXPIRED', 'Session has expired');
           }
         };
-        assertNotExpired();
+        if (!allowExpired) assertNotExpired();
 
         return operation({
+          expired: locked.expiresAt.getTime() <= Date.now(),
           getQuestions: () => this.getQuestionsByTestId(testId, tx),
           getAnswers: async () => {
             const answers = await tx.answer.findMany({
               where: { sessionId, question: { testId } },
               select: {
                 questionId: true,
-                selectedOption: true,
+                selectedOptions: true,
                 code: true,
                 language: true,
               },
@@ -99,10 +103,10 @@ export class TestPrismaRepository implements TestRepository {
             return answers.map(answer => this.toAnswerInput(answer));
           },
           saveAnswers: async answers => {
-            assertNotExpired();
+            if (!allowExpired) assertNotExpired();
             for (const answer of answers) {
               const values = {
-                selectedOption: answer.selectedOption ?? null,
+                selectedOptions: answer.selectedOptions ?? [],
                 code: answer.code ?? null,
                 language: answer.language ?? null,
                 isCorrect: answer.isCorrect ?? null,
@@ -140,19 +144,24 @@ export class TestPrismaRepository implements TestRepository {
           },
         });
       },
-      { isolationLevel: 'ReadCommitted' }
+      { isolationLevel: 'ReadCommitted', timeout: 60000 }
     );
+  }
+
+  async getCompletedSession(testId: string, sessionId: string, userId: string): Promise<Submission | null> {
+    const result = await this.prisma.submission.findFirst({ where: { testId, sessionId, userId, session: { userId } } });
+    return result ? { ...result, breakdown: result.breakdown as unknown as Record<string, unknown>[] } : null;
   }
 
   private toAnswerInput(answer: {
     questionId: string;
-    selectedOption: string | null;
+    selectedOptions: string[];
     code: string | null;
     language: string | null;
   }): AnswerInput {
     return {
       questionId: answer.questionId,
-      selectedOption: answer.selectedOption ?? undefined,
+      selectedOptions: answer.selectedOptions ?? [],
       code: answer.code ?? undefined,
       language: answer.language ?? undefined,
     };
@@ -191,7 +200,7 @@ export class TestPrismaRepository implements TestRepository {
             answers: {
               select: {
                 questionId: true,
-                selectedOption: true,
+                selectedOptions: true,
                 code: true,
                 language: true,
                 isCorrect: true,
@@ -408,6 +417,7 @@ export class TestPrismaRepository implements TestRepository {
       return {
         id: q.id,
         testId: q.testId,
+        selectionMode: q.selectionMode,
         type: q.type as 'MCQ' | 'PROGRAMMING',
         text: q.text,
         difficulty: q.difficulty as 'EASY' | 'MEDIUM' | 'HARD',

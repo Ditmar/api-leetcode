@@ -10,6 +10,7 @@ import { GetTestResultUseCase } from '../../application/get-test-result/GetTestR
 import { GetTestHistoryUseCase } from '../../application/get-test-history/GetTestHistoryUseCase';
 import { z } from 'zod';
 import { TestSessionError } from '../../domain/entities/TestSessionError';
+import { InvalidSelectionError } from '../../domain/grade-selection';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,10 +20,11 @@ const answerBatch = z.object({
     .array(
       z.object({
         questionId: z.string().regex(uuidPattern),
+        selectedOptions: z.array(z.string().min(1).max(500)).max(100).optional(),
         selectedOption: z.string().max(500).optional(),
         code: z.string().max(50000).optional(),
         language: z.string().max(50).optional(),
-      })
+      }).strict().refine(answer => !(answer.selectedOption !== undefined && answer.selectedOptions !== undefined), 'Use one selection representation').transform(({ selectedOption, selectedOptions, ...answer }) => ({ ...answer, selectedOptions: selectedOptions ?? (selectedOption === undefined || selectedOption === '' ? [] : [selectedOption]) }))
     )
     .max(100),
 });
@@ -32,6 +34,7 @@ const sessionErrorStatus = {
   EXPIRED: 403,
   CLOSED: 409,
   INVALID_ANSWERS: 400,
+  UNAVAILABLE: 503,
 };
 
 export class TestController {
@@ -107,9 +110,10 @@ export class TestController {
     if (error instanceof TestSessionError) {
       res
         .status(sessionErrorStatus[error.code])
-        .json({ success: false, error: error.message });
+        .json({ success: false, code: error.code === 'NOT_FOUND' && error.message === 'No active session found' ? 'NO_ACTIVE_SESSION' : error.code, error: error.message });
       return;
     }
+    if (error instanceof InvalidSelectionError) { res.status(400).json({ success: false, code: 'INVALID_ANSWERS', error: error.message }); return; }
     res.status(500).json({ success: false, error: 'Internal server error' });
   }
 

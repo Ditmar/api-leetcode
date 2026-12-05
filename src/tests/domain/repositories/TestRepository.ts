@@ -22,12 +22,13 @@ export interface GetTestsResult {
 
 export interface AnswerInput {
   questionId: string;
-  selectedOption?: string;
+  selectedOptions: string[];
   code?: string;
   language?: string;
 }
 
 export interface WritableSession {
+  expired: boolean;
   getQuestions(): Promise<Question[]>;
   getAnswers(): Promise<AnswerInput[]>;
   saveAnswers(
@@ -57,7 +58,7 @@ export interface TestHistoryEntry {
 
 export interface SubmittedAnswer {
   questionId: string;
-  selectedOption: string | null;
+  selectedOptions: string[];
   code: string | null;
   language: string | null;
   isCorrect: boolean | null;
@@ -96,9 +97,11 @@ export interface TestRepository {
   ): Promise<(TestSession & { answers: AnswerInput[] }) | null>;
 
   withWritableSession<T>(
-    key: { testId: string; sessionId: string; userId: string },
+    key: { testId: string; sessionId: string; userId: string; allowExpired?: boolean },
     operation: (session: WritableSession) => Promise<T>
   ): Promise<T>;
+
+  getCompletedSession(testId: string, sessionId: string, userId: string): Promise<Submission | null>;
 
   getOwnedSubmission(
     submissionId: string,

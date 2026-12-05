@@ -215,7 +215,13 @@ export const createTestRoutes = (controller: TestController): Router => {
    *             schema:
    *               type: object
    *               properties:
-   *                 questions: { type: array, items: { type: object } }
+   *                 success: { type: boolean }
+   *                 data:
+   *                   type: object
+   *                   properties:
+   *                     questions:
+   *                       type: array
+   *                       items: { $ref: '#/components/schemas/PublicQuestion' }
    *       401:
    *         description: No autorizado
    *       403:
@@ -253,6 +259,8 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         content:
    *           application/json:
    *             schema: { $ref: '#/components/schemas/SubmitTestResponse' }
+   *       400:
+   *         description: Invalid answer selection or request
    *       401:
    *         description: No autorizado
    *       403:
