@@ -99,7 +99,7 @@ describe('GET /api/tests/results/:submissionId', () => {
         answers: [
           {
             questionId: 'mcq',
-            selectedOption: 'A',
+            selectedOptions: ['A'],
             code: null,
             language: null,
             isCorrect: false,
@@ -135,7 +135,7 @@ describe('GET /api/tests/results/:submissionId', () => {
           id: 'mcq',
           options: [{ id: 'B', text: 'Option B' }],
           correctAnswer: ['B'],
-          answer: { selectedOption: 'A', isCorrect: false, points: 0 },
+          answer: { selectedOptions: ['A'], isCorrect: false, points: 0 },
         },
         { id: 'code', answer: null },
       ],

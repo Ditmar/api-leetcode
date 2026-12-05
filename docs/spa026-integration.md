@@ -1,0 +1,80 @@
+# SPA-026 backend integration
+
+This integration preserves the API-033 (#144), API-015 (#158) and API-030 (#120)
+branches and reconciles their session, selection and execution contracts for
+Ditmar/leetcode-spa#401. It is a companion to SPA PR #498, not a replacement for
+reviewing the original dependency PRs.
+
+## Contract and persistence
+
+Authenticated start is atomic per test/user using a transaction and advisory lock.
+Concurrent or retried starts return the existing unsubmitted session, including an
+expired session awaiting finalization. A new attempt cannot bypass that closure.
+Session reads accept an optional sessionId, enforce ownership and restore canonical
+selectedOptions arrays. SINGLE and MULTIPLE options use normalized exact IDs.
+Closed bound sessions return completedSubmissionId for persisted result recovery.
+
+Answers and completion share the session row lock. All selections validate before
+writes; choices use exact-set grading. Submit retries return the existing result,
+including concurrent requests. Empty attempts receive zero points. After expiry,
+only answers already committed by autosave are graded; late request answers are
+ignored. Private questions/correct answers remain behind owner-scoped result reads.
+
+Every 10 seconds the server checks at most five expired active sessions against
+the database clock. Closure uses the same transactional submit path. Failed grading
+keeps the session and answers and sets a durable 60-second retry time. Multiple
+API processes may see the same row; row locking and the unique submission prevent
+duplicate results. Session-lock transactions have a 60-second timeout.
+
+## Programming grading
+
+Production uses the existing API-030 PistonCodeRunner; configure PISTON_URL,
+PISTON_LANGUAGE_MAP and the optional token in the deployment environment. Use
+PISTON_REQUIRED=true where startup must verify the execution service. Apply
+`npx prisma migrate deploy` before starting the new API. The new migration adds
+only the nullable grading_retry_at field and its index.
+
+Questions use complete programs: stdin is the case input and stdout is compared
+with the private expectedOutput. Function-style harness questions require a
+separate adapter and must not be published using this contract. Expected outputs
+never enter the executor. CRLF and trailing newlines are normalized; other output
+is exact. All cases must pass for the question's full points. Wrong output,
+compilation/runtime errors and execution limits fail the answer; infrastructure
+failures return 503 and leave the attempt retryable.
+
+Limits: 100 cases, 64 KiB input/output per case, 128 MiB memory, 10-second compile
+limit and 0.1–5-second run limit (question timeLimit, default two seconds). Grading
+checks a 40-second per-question budget before each case. The transaction timeout
+also bounds the complete exam operation; long exams can need asynchronous grading
+in a future extension. Supported runtime versions must exist on the configured
+Piston service. This work does not deploy or expose an executor.
+
+## Verification
+
+Use a disposable local PostgreSQL database named api_spa026_test:
+
+```sh
+DATABASE_URL=postgresql://test:test@127.0.0.1:5432/api_spa026_test npx prisma migrate deploy
+COMPANY_TEST_DATABASE_URL=postgresql://test:test@127.0.0.1:5432/api_spa026_test npm test
+npm run build
+npx tsc --noEmit -p test/tsconfig.json
+node --test scripts/config.test.cjs
+```
+
+The fixture refuses other hostnames/databases and cleans only its own UUID records.
+CI provisions this isolated PostgreSQL service. The separate historic API-015
+fixture tests remain opt-in through their own database setting.
+
+With Docker available, RUN_COMPANY_DOCKER_TESTS=1 additionally executes real
+JavaScript and Python programs using pinned official containers. The test adapter
+runs without network, capabilities, writable root or root user, and has CPU,
+memory, process and wall-time limits. It is not used by production. A full browser
+run against this API and database verified start, selections, actual CodeMirror
+editing, autosave, reopening, submission and persisted 6/6 result. This proves the
+CodeRunner integration, not the target deployment's Piston configuration.
+
+For a temporary local browser fixture, COMPANY_LOCAL_E2E=1 and the isolated database
+URL enable test/tests/support/company-local-server.ts with ts-node/register and
+tsconfig-paths/register. It binds 127.0.0.1:3211, prints synthetic login credentials
+and removes its fixture on shutdown. The SPA can use this local API with its start
+gate enabled only in that process. Never enable this fixture in deployment.

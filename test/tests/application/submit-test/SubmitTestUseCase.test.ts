@@ -94,52 +94,50 @@ describe('gradeSelection', () => {
 });
 
 const createTest = (questions: Question[]) => {
+  const saveAnswer = vi.fn().mockResolvedValue(undefined);
+  const createSubmission = vi.fn().mockImplementation(async data => ({
+    ...data,
+    id: 'submission',
+    testId,
+    sessionId,
+    userId: 'user',
+    submittedAt: new Date(),
+  }));
   const repository = {
-    getAll: vi.fn<TestRepository['getAll']>(),
-    getById: vi.fn<TestRepository['getById']>(),
-    createSession: vi.fn<TestRepository['createSession']>(),
-    getAnswersBySessionId: vi.fn<TestRepository['getAnswersBySessionId']>(),
-    getSessionById: vi
-      .fn<TestRepository['getSessionById']>()
-      .mockResolvedValue({
-        id: sessionId,
-        testId,
-        userId: 'user',
-        startedAt: new Date(),
-        expiresAt: new Date(Date.now() + 60_000),
-        isActive: true,
-      }),
-    getQuestionsByTestId: vi
-      .fn<TestRepository['getQuestionsByTestId']>()
-      .mockResolvedValue(questions),
-    saveAnswer: vi.fn<TestRepository['saveAnswer']>(),
-    createSubmission: vi
-      .fn<TestRepository['createSubmission']>()
-      .mockImplementation(async data => ({
-        ...data,
-        id: 'submission',
-        submittedAt: new Date(),
-      })),
+    saveAnswer,
+    createSubmission,
+    getCompletedSession: vi.fn().mockResolvedValue(null),
+    withWritableSession: vi.fn(async (_key, operation) =>
+      operation({
+        expired: false,
+        getQuestions: async () => questions,
+        getAnswers: async () => [],
+        saveAnswers: async (answers: unknown[]) => {
+          for (const answer of answers) await saveAnswer(answer);
+        },
+        complete: createSubmission,
+      })
+    ),
   };
-  const submit = new SubmitTestUseCase(repository);
+  const submit = new SubmitTestUseCase(repository as unknown as TestRepository);
   const controller = new TestController(
     undefined as never,
     undefined as never,
     undefined as never,
     undefined as never,
-    submit
+    submit,
+    undefined as never,
+    undefined as never,
+    undefined as never,
+    undefined as never
   );
   const app = express();
   app.use(express.json());
   app.post('/api/tests/:id/submit', (req, res) =>
-    controller.submitTest(
-      Object.assign(req, { user: { id: 'user', email: 'user@example.test' } }),
-      res
-    )
+    controller.submitTest(Object.assign(req, { userId: 'user' }), res)
   );
   return { app, repository, submit };
 };
-
 describe('submitting selections', () => {
   it.each<[string[], number]>([
     [['A'], 0],
@@ -209,23 +207,26 @@ describe('submitting selections', () => {
     expect(repository.saveAnswer).not.toHaveBeenCalled();
   });
 
-  it('persists programming code and language and keeps its current score', async () => {
+  it('retains programming answers rather than inventing a grade when the grader is absent', async () => {
     const { repository, submit } = createTest([
       { ...question('SINGLE'), type: 'PROGRAMMING', selectionMode: null },
     ]);
-    const result = await submit.execute(
-      testId,
-      sessionId,
-      [{ questionId, selectedOptions: [], code: 'return 1;', language: 'js' }],
-      'user'
-    );
-    expect(result.score).toBe(0);
-    expect(repository.saveAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        selectedOptions: [],
-        code: 'return 1;',
-        language: 'js',
-      })
-    );
+    await expect(
+      submit.execute(
+        testId,
+        sessionId,
+        [
+          {
+            questionId,
+            selectedOptions: [],
+            code: 'return 1;',
+            language: 'javascript',
+          },
+        ],
+        'user'
+      )
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(repository.saveAnswer).not.toHaveBeenCalled();
+    expect(repository.createSubmission).not.toHaveBeenCalled();
   });
 });

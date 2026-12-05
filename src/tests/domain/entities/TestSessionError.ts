@@ -4,6 +4,7 @@ export class TestSessionError extends Error {
       | 'NOT_FOUND'
       | 'EXPIRED'
       | 'CLOSED'
+      | 'UNAVAILABLE'
       | 'INVALID_ANSWERS',
     message: string
   ) {

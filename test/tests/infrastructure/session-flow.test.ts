@@ -1,13 +1,17 @@
+import 'reflect-metadata';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../../../src/config/config';
-import { testRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
+import type { PrismaClient } from '@prisma/client';
+import { createContainer } from '../../../src/container';
+import { createTestRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
 
-const db = vi.hoisted(() => ({
+const db = {
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
   test: { findUnique: vi.fn() },
   testSession: {
     create: vi.fn(),
@@ -19,14 +23,12 @@ const db = vi.hoisted(() => ({
   answer: { findMany: vi.fn(), upsert: vi.fn() },
   submission: {
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
     create: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
   },
-}));
-vi.mock('../../../src/share/infrastructure/prisma-client', () => ({
-  prisma: db,
-}));
+};
 
 const testId = '11111111-1111-4111-8111-111111111111';
 const sessionId = '22222222-2222-4222-8222-222222222222';
@@ -41,6 +43,7 @@ const questions = [questionId, secondQuestion].map(id => ({
   id,
   testId,
   type: 'MCQ',
+  selectionMode: 'SINGLE',
   text: 'Choose B',
   points: 5,
   correctAnswer: ['B'],
@@ -52,9 +55,9 @@ const questions = [questionId, secondQuestion].map(id => ({
 const path = `/api/tests/${testId}`;
 const bearer = (id = userId) =>
   `Bearer ${jwt.sign({ id }, config.JWT.secret, { expiresIn: 60 })}`;
-const batch = (selectedOption = 'B') => ({
+const batch = (selectedOptions = ['B']) => ({
   sessionId,
-  answers: [{ questionId, selectedOption }],
+  answers: [{ questionId, selectedOptions }],
 });
 
 interface SessionRow {
@@ -68,7 +71,7 @@ interface SessionRow {
 
 interface AnswerRow {
   questionId: string;
-  selectedOption: string | null;
+  selectedOptions: string[];
   code: string | null;
   language: string | null;
   isCorrect: boolean | null;
@@ -89,7 +92,10 @@ let answers: Map<string, AnswerRow>;
 
 const app = express();
 app.use(express.json());
-app.use('/api/tests', testRoutes);
+app.use(
+  '/api/tests',
+  createTestRoutes(createContainer(db as unknown as PrismaClient).tests)
+);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -108,7 +114,7 @@ beforeEach(() => {
       session?.testId === where.testId &&
       session?.userId === where.userId &&
       session?.isActive &&
-      session.expiresAt > where.expiresAt.gt &&
+      (!where.expiresAt || session.expiresAt > where.expiresAt.gt) &&
       !submission
     ) {
       return { ...session, answers: [...answers.values()] };
@@ -116,16 +122,30 @@ beforeEach(() => {
     return null;
   });
   db.testSession.findUnique.mockImplementation(async ({ where }) =>
-    session?.id === where.id ? { ...session, test, submission } : null
+    session?.id === where.id
+      ? { ...session, test, submission, answers: [...answers.values()] }
+      : null
   );
   db.testSession.update.mockImplementation(async ({ data }) => {
     if (session) session = { ...session, ...data };
     return session;
   });
   db.$queryRaw.mockImplementation(async (_sql, id, exam, user) =>
-    session?.id === id && session?.testId === exam && session?.userId === user
-      ? [session]
-      : []
+    String(_sql).includes('clock_timestamp')
+      ? [{ now: new Date() }]
+      : session?.id === id &&
+          session?.testId === exam &&
+          session?.userId === user
+        ? [session]
+        : []
+  );
+  db.$executeRaw.mockResolvedValue(1);
+  db.submission.findFirst.mockImplementation(async ({ where }) =>
+    submission?.userId === where.userId &&
+    session?.id === where.sessionId &&
+    session?.userId === where.userId
+      ? submission
+      : null
   );
   db.answer.findMany.mockImplementation(async () => [...answers.values()]);
   db.answer.upsert.mockImplementation(async ({ where, create, update }) => {
@@ -198,7 +218,10 @@ describe('Company test session flow', () => {
     await recover().expect(404);
     const started = await start();
     expect(started.body.data.sessionId).toBe(sessionId);
-    await save(batch('A')).expect(200);
+    await save(batch(['A'])).expect(200);
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'ReadCommitted',
+    });
     const liveQuestions = await request(app)
       .get(`${path}/questions`)
       .query({ sessionId })
@@ -211,7 +234,7 @@ describe('Company test session flow', () => {
       sessionId,
       startedAt: startedAt.toISOString(),
       expiresAt: started.body.data.expiresAt,
-      answers: [{ questionId, selectedOption: 'A' }],
+      answers: [{ questionId, selectedOptions: ['A'] }],
     });
     expect(recovered.body.data.remainingTime).toBeGreaterThan(0);
     expect(recovered.body.data.remainingTime).toBeLessThanOrEqual(600);
@@ -220,7 +243,7 @@ describe('Company test session flow', () => {
     await save().expect(200);
     const updated = await recover().expect(200);
     expect(updated.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
 
     const submitted = await submit({ sessionId, answers: [] }).expect(201);
@@ -231,7 +254,7 @@ describe('Company test session flow', () => {
     });
     await recover().expect(404);
     await save().expect(409);
-    await submit().expect(409);
+    await submit().expect(201);
     await request(app)
       .get(`${path}/questions`)
       .query({ sessionId })
@@ -244,7 +267,7 @@ describe('Company test session flow', () => {
       .expect(200);
     expect(result.body.data.questions[0]).toMatchObject({
       correctAnswer: ['B'],
-      answer: { selectedOption: 'B', isCorrect: true, points: 5 },
+      answer: { selectedOptions: ['B'], isCorrect: true, points: 5 },
     });
     const history = await request(app)
       .get('/api/tests/me/history')
@@ -273,12 +296,14 @@ describe('Company test session flow', () => {
     expect(db.answer.upsert).not.toHaveBeenCalled();
   });
 
-  it('hides expired sessions and rejects writes at expiration', async () => {
+  it('recovers expired sessions, rejects edits and finalizes zero saved answers', async () => {
     await start();
     if (session) session.expiresAt = new Date();
-    await recover().expect(404);
+    const recovered = await recover().expect(200);
+    expect(recovered.body.data.remainingTime).toBe(0);
     await save().expect(403);
-    await submit().expect(403);
+    const completed = await submit().expect(201);
+    expect(completed.body.data.score).toBe(0);
     expect(db.answer.upsert).not.toHaveBeenCalled();
   });
 
@@ -323,8 +348,8 @@ describe('Company test session flow', () => {
       await save({
         sessionId,
         answers: [
-          { questionId, selectedOption: 'A' },
-          { questionId: id, selectedOption: 'B' },
+          { questionId, selectedOptions: ['A'] },
+          { questionId: id, selectedOptions: ['B'] },
         ],
       }).expect(400);
     }
@@ -342,15 +367,15 @@ describe('Company test session flow', () => {
     await save({
       sessionId,
       answers: [
-        { questionId, selectedOption: 'A' },
-        { questionId: secondQuestion, selectedOption: 'A' },
+        { questionId, selectedOptions: ['A'] },
+        { questionId: secondQuestion, selectedOptions: ['A'] },
       ],
     }).expect(500);
     const recovered = await recover().expect(200);
     expect(recovered.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
-    const submitted = await submit(batch('A')).expect(201);
+    const submitted = await submit(batch(['A'])).expect(201);
     expect(submitted.body.data.score).toBe(0);
   });
 
@@ -358,10 +383,10 @@ describe('Company test session flow', () => {
     await start();
     await save().expect(200);
     db.testSession.update.mockRejectedValueOnce(new Error('Closing failed'));
-    await submit(batch('A')).expect(500);
+    await submit(batch(['A'])).expect(500);
     const recovered = await recover().expect(200);
     expect(recovered.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
     expect(submission).toBeUndefined();
     await submit({ sessionId, answers: [] }).expect(201);

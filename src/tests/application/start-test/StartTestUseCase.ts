@@ -27,12 +27,15 @@ export class StartTestUseCase {
 
     return {
       sessionId: session.id,
-      testId: test.id,
+      testId: session.testId,
       testName: test.name,
       duration: test.duration,
       startedAt: session.startedAt,
       expiresAt: session.expiresAt,
-      remainingTime: test.duration * 60,
+      remainingTime: Math.max(
+        0,
+        Math.floor((session.expiresAt.getTime() - Date.now()) / 1000)
+      ),
       totalQuestions: questions.length,
     };
   }
