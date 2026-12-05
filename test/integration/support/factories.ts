@@ -126,9 +126,23 @@ export async function createTestWithQuestions(
   return { test, mcq, programming };
 }
 
+export interface ProblemFactoryInput
+  extends Partial<Omit<Prisma.ProblemCreateInput, 'tags'>> {
+  /** Tag names; created on first use. */
+  tags?: string[];
+}
+
+/**
+ * A published problem with one visible example and one hidden test case.
+ * The hidden values are easy to search for in a response body.
+ */
+export const HIDDEN_INPUT = [[3, 3], 6];
+export const HIDDEN_OUTPUT = 'HIDDEN_OUTPUT_7f2c';
+export const EXAMPLE_OUTPUT = 'EXAMPLE_OUTPUT_7f2c';
+
 export async function createProblem(
   prisma: PrismaClient,
-  data: Partial<Prisma.ProblemCreateInput> = {}
+  { tags = ['Array', 'Hash Table'], ...data }: ProblemFactoryInput = {}
 ) {
   const slug = data.slug ?? `two-sum-${randomUUID().slice(0, 8)}`;
   return prisma.problem.create({
@@ -137,21 +151,29 @@ export async function createProblem(
       title: 'Two Sum',
       description: 'Find two numbers that add up to a target.',
       difficulty: 'EASY',
-      tags: ['Array', 'Hash Table'],
       constraints: ['2 <= nums.length <= 10^4'],
+      functionName: 'twoSum',
       ...data,
+      tags: {
+        create: tags.map(name => ({
+          tag: { connectOrCreate: { where: { name }, create: { name } } },
+        })),
+      },
       testCases: {
         create: [
           {
-            input: '[2,7,11,15]\n9',
-            expectedOutput: '[0,1]',
+            input: [[2, 7, 11, 15], 9],
+            expectedOutput: EXAMPLE_OUTPUT,
+            explanation: 'nums[0] + nums[1] == 9',
             isExample: true,
+            isHidden: false,
             order: 1,
           },
           {
-            input: '[3,3]\n6',
-            expectedOutput: '[0,1]',
+            input: HIDDEN_INPUT,
+            expectedOutput: HIDDEN_OUTPUT,
             isExample: false,
+            isHidden: true,
             order: 2,
           },
         ],
@@ -159,6 +181,25 @@ export async function createProblem(
       starterCodes: {
         create: [{ language: 'typescript', code: 'function twoSum() {}' }],
       },
+    },
+  });
+}
+
+/** A submission row, to give a user a status on a problem. */
+export function createProblemSubmission(
+  prisma: PrismaClient,
+  userId: string,
+  problemId: string,
+  status: 'accepted' | 'wrong_answer' = 'accepted'
+) {
+  return prisma.problemSubmission.create({
+    data: {
+      userId,
+      problemId,
+      language: 'typescript',
+      code: 'return [0, 1];',
+      mode: 'submit',
+      status,
     },
   });
 }

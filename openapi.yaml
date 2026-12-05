@@ -92,175 +92,191 @@ components:
         createdAt:
           type: string
           format: date-time
-    ProblemResponse:
+    ProblemSummary:
       type: object
       required:
-        - id
-        - slug
-        - title
-        - difficulty
-        - tags
-        - acceptedCount
-        - submissionCount
-        - acceptanceRate
-        - isActive
+      - id
+      - number
+      - slug
+      - title
+      - difficulty
+      - tags
+      - acceptanceRate
+      - status
       properties:
         id:
           type: string
           format: uuid
-        slug:
-          type: string
-        title:
-          type: string
-        difficulty:
-          type: string
-          enum: [EASY, MEDIUM, HARD]
-        tags:
-          type: array
-          items:
-            type: string
-        acceptedCount:
+        number:
           type: integer
-        submissionCount:
-          type: integer
-        acceptanceRate:
-          type: number
-        isActive:
-          type: boolean
-      example:
-        id: "550e8400-e29b-41d4-a716-446655440000"
-        slug: "two-sum"
-        title: "Two Sum"
-        difficulty: EASY
-        tags: ["arrays", "hash-table"]
-        acceptedCount: 80
-        submissionCount: 100
-        acceptanceRate: 80
-        isActive: true
-    ProblemDetailResponse:
-      type: object
-      required:
-        - id
-        - slug
-        - title
-        - difficulty
-        - tags
-        - acceptedCount
-        - submissionCount
-        - acceptanceRate
-        - isActive
-        - description
-        - constraints
-        - testCases
-        - starterCodes
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-        title:
-          type: string
-        difficulty:
-          type: string
-          enum: [EASY, MEDIUM, HARD]
-        tags:
-          type: array
-          items:
-            type: string
-        acceptedCount:
-          type: integer
-        submissionCount:
-          type: integer
-        acceptanceRate:
-          type: number
-        isActive:
-          type: boolean
-        description:
-          type: string
-        constraints:
-          type: array
-          items:
-            type: string
-        testCases:
-          type: array
-          description: Only public test cases are included.
-          items:
-            type: object
-            required: [id, input, explanation, order]
-            properties:
-              id:
-                type: string
-                format: uuid
-              input:
-                type: string
-              explanation:
-                type: string
-                nullable: true
-              order:
-                type: integer
-        starterCodes:
-          type: array
-          items:
-            type: object
-            required: [id, language, code]
-            properties:
-              id:
-                type: string
-                format: uuid
-              language:
-                type: string
-              code:
-                type: string
-      example:
-        id: 550e8400-e29b-41d4-a716-446655440000
-        slug: two-sum
-        title: Two Sum
-        difficulty: EASY
-        tags:
-        - arrays
-        - hash-table
-        acceptedCount: 80
-        submissionCount: 100
-        acceptanceRate: 80
-        isActive: true
-        description: Find the indices of two numbers that add up to the target.
-        constraints:
-        - 2 <= nums.length <= 10000
-        testCases:
-        - id: 550e8400-e29b-41d4-a716-446655440001
-          input: '[2,7,11,15], 9'
-          explanation: The first two numbers add up to 9.
-          order: 1
-        starterCodes:
-        - id: 550e8400-e29b-41d4-a716-446655440002
-          language: javascript
-          code: function twoSum(nums, target) {}
-    CreateProblemRequest:
-      type: object
-      required:
-        - slug
-        - title
-        - description
-        - difficulty
-        - tags
-        - constraints
-        - testCases
-        - starterCodes
-      properties:
+          example: 1
+          description: Display number, used for ordering.
         slug:
           type: string
           example: two-sum
         title:
           type: string
-        description:
-          type: string
+          example: Two Sum
         difficulty:
           type: string
           enum:
-            - EASY
-            - MEDIUM
-            - HARD
+          - easy
+          - medium
+          - hard
+        tags:
+          type: array
+          items:
+            type: string
+          example:
+          - Array
+          - Hash Table
+        acceptanceRate:
+          type: number
+          example: 48.5
+        status:
+          type: string
+          enum:
+          - solved
+          - attempted
+          - unsolved
+          description: For the logged-in user. Always `unsolved` for anonymous users.
+    ProblemDetail:
+      allOf:
+      - $ref: '#/components/schemas/ProblemSummary'
+      - type: object
+        properties:
+          description:
+            type: string
+            description: Markdown.
+          constraints:
+            type: array
+            items:
+              type: string
+          functionName:
+            type: string
+            nullable: true
+            example: twoSum
+          examples:
+            type: array
+            description: Visible example test cases only. Expected outputs and hidden test cases are never
+              sent (API-016).
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                input:
+                  description: Any JSON value
+                  example:
+                  - - 2
+                    - 7
+                    - 11
+                    - 15
+                  - 9
+                explanation:
+                  type: string
+                  nullable: true
+                order:
+                  type: integer
+          starterCodes:
+            type: array
+            items:
+              type: object
+              properties:
+                language:
+                  type: string
+                code:
+                  type: string
+    ProblemAdmin:
+      allOf:
+      - $ref: '#/components/schemas/ProblemDetail'
+      - type: object
+        properties:
+          isPublished:
+            type: boolean
+    ProblemStats:
+      type: object
+      required:
+      - total
+      - byDifficulty
+      properties:
+        total:
+          type: integer
+        byDifficulty:
+          type: object
+          properties:
+            easy:
+              type: integer
+            medium:
+              type: integer
+            hard:
+              type: integer
+        solved:
+          type: integer
+          description: Only for a logged-in user.
+        attempted:
+          type: integer
+          description: Only for a logged-in user.
+        unsolved:
+          type: integer
+          description: Only for a logged-in user.
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+    ApiError:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: PROBLEM_NOT_FOUND
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    CreateProblemRequest:
+      type: object
+      required:
+      - slug
+      - title
+      - description
+      - difficulty
+      - tags
+      - constraints
+      - functionName
+      - testCases
+      - starterCodes
+      properties:
+        slug:
+          type: string
+          example: two-sum
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        title:
+          type: string
+        description:
+          type: string
+          description: Markdown.
+        difficulty:
+          type: string
+          enum:
+          - easy
+          - medium
+          - hard
+          - EASY
+          - MEDIUM
+          - HARD
+          description: Case-insensitive.
         tags:
           type: array
           items:
@@ -269,38 +285,75 @@ components:
           type: array
           items:
             type: string
+        functionName:
+          type: string
+          example: twoSum
+        outputTolerance:
+          type: number
+          minimum: 0
+        ignoreOrder:
+          type: boolean
+          default: false
+        isPublished:
+          type: boolean
+          default: true
         testCases:
           type: array
+          description: At least one visible example. An example cannot be hidden.
           items:
             type: object
+            required:
+            - input
+            - expectedOutput
+            - order
             properties:
               input:
-                type: string
+                type: array
+                items: {}
+                example:
+                - - 2
+                  - 7
+                  - 11
+                  - 15
+                - 9
               expectedOutput:
-                type: string
+                description: Any JSON value
+                example:
+                - 0
+                - 1
               explanation:
                 type: string
               isExample:
                 type: boolean
+                default: false
+              isHidden:
+                type: boolean
+                description: 'Default: true for non-examples.'
               order:
                 type: integer
-            required:
-              - input
-              - expectedOutput
-              - isExample
-              - order
+                minimum: 0
         starterCodes:
           type: array
+          description: One per language.
           items:
             type: object
+            required:
+            - language
+            - code
             properties:
               language:
                 type: string
+                enum:
+                - javascript
+                - typescript
+                - python
+                - java
+                - cpp
+                - c
+                - go
+                - rust
               code:
                 type: string
-            required:
-              - language
-              - code
     UpdateProblemRequest:
       type: object
       properties:
@@ -311,18 +364,30 @@ components:
         difficulty:
           type: string
           enum:
-            - EASY
-            - MEDIUM
-            - HARD
+          - easy
+          - medium
+          - hard
+          - EASY
+          - MEDIUM
+          - HARD
+          description: Case-insensitive.
         tags:
           type: array
           items:
             type: string
+          description: Replaces all tags.
         constraints:
           type: array
           items:
             type: string
-        isActive:
+        isPublished:
+          type: boolean
+        functionName:
+          type: string
+        outputTolerance:
+          type: number
+          minimum: 0
+        ignoreOrder:
           type: boolean
     ContestProblemResponse:
       type: object
@@ -1120,258 +1185,269 @@ paths:
           description: Internal server error
   /api/problems:
     get:
-      summary: List problems
+      summary: List problems (ordered by number)
       tags:
-        - Problems
+      - Problems
+      security:
+      - {}
+      - bearerAuth: []
       parameters:
-        - in: query
-          name: page
-          schema:
-            type: integer
-            default: 1
-        - in: query
-          name: pageSize
-          schema:
-            type: integer
-            default: 10
-            maximum: 100
-        - in: query
-          name: difficulty
-          schema:
-            type: string
-            enum:
-              - EASY
-              - MEDIUM
-              - HARD
-        - in: query
-          name: tag
-          schema:
-            type: string
-          description: Filter by a single tag
-        - in: query
-          name: search
-          schema:
-            type: string
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Part of the title
+      - in: query
+        name: difficulty
+        schema:
+          type: string
+          enum:
+          - easy
+          - medium
+          - hard
+      - in: query
+        name: tag
+        schema:
+          type: string
+        description: One tag name
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - solved
+          - attempted
+          - unsolved
+        description: For the logged-in user. Anonymous users have no solved or attempted problems.
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: pageSize
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
       responses:
-        "200":
-          description: List of problems
+        '200':
+          description: One page of problems
           content:
             application/json:
               schema:
                 type: object
-                required: [data, meta]
                 properties:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/ProblemResponse"
+                      $ref: '#/components/schemas/ProblemSummary'
                   meta:
-                    type: object
-                    required: [page, pageSize, total, totalPages]
-                    properties:
-                      page:
-                        type: integer
-                      pageSize:
-                        type: integer
-                      total:
-                        type: integer
-                      totalPages:
-                        type: integer
+                    $ref: '#/components/schemas/PageMeta'
+        '400':
+          description: VALIDATION_ERROR (invalid query parameter)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: An Authorization header was sent but the token is invalid or expired
     post:
-      summary: Create a new problem
+      summary: Create a problem
       tags:
-        - Problems
+      - Problems
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateProblemRequest"
+              $ref: '#/components/schemas/CreateProblemRequest'
       responses:
-        "201":
-          description: Problem created successfully
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetailResponse"
-              example:
-                id: "550e8400-e29b-41d4-a716-446655440000"
-                slug: "two-sum"
-                title: "Two Sum"
-                difficulty: EASY
-                tags: ["arrays", "hash-table"]
-                acceptedCount: 0
-                submissionCount: 0
-                acceptanceRate: 0
-                isActive: true
-                description: "Find two numbers that add up to the target"
-                constraints:
-                  - "2 <= nums.length <= 10000"
-                testCases:
-                  - id: "550e8400-e29b-41d4-a716-446655440001"
-                    input: "[2,7,11,15], 9"
-                    explanation: "The first two numbers add up to 9"
-                    order: 1
-                starterCodes:
-                  - id: "550e8400-e29b-41d4-a716-446655440002"
-                    language: javascript
-                    code: "function twoSum(nums, target) {}"
-        "400":
-          description: Invalid data or validation error
-        "401":
-          description: Unauthorized
-        "500":
-          description: Internal server error
-  /api/problems/tags:
-    get:
-      summary: Get all tags
-      tags:
-        - Problems
-      responses:
-        "200":
-          description: List of available tags
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: string
-              example:
-                - arrays
-                - hash-table
-                - dynamic-programming
-  /api/problems/stats:
-    get:
-      summary: Problem statistics (authentication required)
-      tags:
-        - Problems
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Problem statistics for the authenticated user
+        '201':
+          description: Created
           content:
             application/json:
               schema:
                 type: object
-                required: [total, solved, attempted, unsolved]
                 properties:
-                  total:
-                    type: integer
-                  solved:
-                    type: integer
-                  attempted:
-                    type: integer
-                  unsolved:
-                    type: integer
-              example:
-                total: 100
-                solved: 40
-                attempted: 20
-                unsolved: 40
-        "401":
-          description: Unauthorized
-  /api/problems/{id}:
-    get:
-      summary: Get problem by ID
-      tags:
-        - Problems
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Problem found
+                  data:
+                    $ref: '#/components/schemas/ProblemAdmin'
+        '400':
+          description: VALIDATION_ERROR, with `details` per field
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetailResponse"
-        "404":
-          description: Problem not found
-    patch:
-      summary: Update problem
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not logged in
+        '409':
+          description: PROBLEM_SLUG_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/problems/tags:
+    get:
+      summary: Tags used by at least one problem
       tags:
-        - Problems
+      - Problems
+      security: []
+      responses:
+        '200':
+          description: Tag names, sorted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string
+                    example:
+                    - Array
+                    - Hash Table
+  /api/problems/stats:
+    get:
+      summary: Problem totals (public) and the user's progress (logged in)
+      tags:
+      - Problems
       security:
-        - bearerAuth: []
+      - {}
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Totals. `solved`, `attempted` and `unsolved` only for a logged-in user.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProblemStats'
+        '401':
+          description: An Authorization header was sent but the token is invalid or expired
+  /api/problems/slug/{slug}:
+    get:
+      summary: Problem detail by slug
+      tags:
+      - Problems
+      security:
+      - {}
+      - bearerAuth: []
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
+      - in: path
+        name: slug
+        required: true
+        schema:
+          type: string
+        example: two-sum
+      responses:
+        '200':
+          description: Problem detail (no hidden test cases, no expected outputs)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: PROBLEM_NOT_FOUND (also for drafts and deleted problems)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/problems/{id}:
+    get:
+      summary: Problem detail by UUID
+      tags:
+      - Problems
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Problem detail (no hidden test cases, no expected outputs)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: PROBLEM_NOT_FOUND (also for drafts and deleted problems)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      summary: Update a problem (not its test cases or starter code)
+      tags:
+      - Problems
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateProblemRequest"
-            example:
-              title: "Two Sum - Updated"
-              difficulty: MEDIUM
-              tags:
-                - arrays
-                - hash-table
-              isActive: true
+              $ref: '#/components/schemas/UpdateProblemRequest'
       responses:
-        "200":
-          description: Problem updated
+        '200':
+          description: Updated
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetailResponse"
-        "400":
-          description: Invalid data
-        "401":
-          description: Unauthorized
-        "404":
-          description: Problem not found
-        "500":
-          description: Internal server error
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProblemAdmin'
+        '400':
+          description: VALIDATION_ERROR
+        '401':
+          description: Not logged in
+        '404':
+          description: PROBLEM_NOT_FOUND
     delete:
-      summary: Soft-delete problem
+      summary: Delete a problem (soft delete)
       tags:
-        - Problems
+      - Problems
       security:
-        - bearerAuth: []
+      - bearerAuth: []
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
-        "204":
-          description: Problem deleted
-        "401":
-          description: Unauthorized
-        "404":
-          description: Problem not found
-  /api/problems/slug/{slug}:
-    get:
-      summary: Get problem by slug
-      tags:
-        - Problems
-      parameters:
-        - in: path
-          name: slug
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Problem found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetailResponse"
-        "404":
-          description: Problem not found
+        '204':
+          description: Deleted
+        '401':
+          description: Not logged in
+        '404':
+          description: PROBLEM_NOT_FOUND
   /api/courses:
     get:
       summary: List courses
