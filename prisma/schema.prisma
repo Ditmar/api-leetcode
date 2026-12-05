@@ -27,6 +27,9 @@ model User {
   enrollments        Enrollment[]
   contestRegistrations ContestRegistration[]
   problemSubmissions ProblemSubmission[]
+  posts              Post[]
+  comments           Comment[]
+  votes              Vote[]
 
   @@map("users")
 }
@@ -323,6 +326,7 @@ model Problem {
   testCases          TestCase[]
   starterCodes       StarterCode[]
   problemSubmissions ProblemSubmission[]
+  posts              Post[]
 
   @@index([difficulty])
   @@index([isActive])
@@ -406,4 +410,61 @@ model ExecutionResult {
   problemSubmission ProblemSubmission @relation(fields: [problemSubmissionId], references: [id], onDelete: Cascade)
 
   @@map("execution_results")
+}
+
+
+// ============================================
+// Discuss — posts, comments and votes (API-038)
+// ============================================
+
+model Post {
+  id        String   @id @default(uuid())
+  title     String   @db.VarChar(200)
+  body      String   @db.Text
+  authorId  String   @map("author_id")
+  problemId String?  @map("problem_id")
+  isHidden  Boolean  @default(false) @map("is_hidden")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  problem  Problem?  @relation(fields: [problemId], references: [id], onDelete: SetNull)
+  comments Comment[]
+  votes    Vote[]
+
+  @@index([authorId])
+  @@index([problemId])
+  @@index([isHidden, createdAt])
+  @@map("posts")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  body      String   @db.Text
+  postId    String   @map("post_id")
+  authorId  String   @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model Vote {
+  id        String   @id @default(uuid())
+  postId    String   @map("post_id")
+  userId    String   @map("user_id")
+  value     Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+  @@map("votes")
 }

@@ -59,6 +59,17 @@ const buildDependencies = (
     contests: unused<Controllers['contests']>(),
     problems: unused<Controllers['problems']>(),
     submissions: unused<Controllers['submissions']>(),
+    discuss: {
+      listPosts: vi.fn(),
+      getPost: vi.fn(),
+      createPost: vi.fn(),
+      updatePost: vi.fn(),
+      deletePost: vi.fn(),
+      listComments: vi.fn(),
+      createComment: vi.fn(),
+      vote: vi.fn(),
+      removeVote: vi.fn(),
+    } as unknown as Controllers['discuss'],
     course: new ExpressCourseController(
       new CourseGetAll(courseRepository),
       new CourseGetById(courseRepository),

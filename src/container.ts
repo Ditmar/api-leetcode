@@ -1,5 +1,9 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { DiscussUseCases } from './discuss/application/use-cases/discuss.use-cases';
+import { DiscussController } from './discuss/infrastructure/controllers/discuss.controller';
+import { PrismaDiscussRepository } from './discuss/infrastructure/persistence/prisma-discuss.repository';
+
 import { AuthGetMe } from './auth/application/auth-get-me/auth-get-me';
 import { AuthLogin } from './auth/application/auth-login/auth-login';
 import { AuthLogout } from './auth/application/auth-logout/auth-logout';
@@ -57,6 +61,7 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: SubmissionsController;
+  discuss: DiscussController;
 }
 
 /**
@@ -72,6 +77,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const contestRepository = new PrismaContestRepository(prisma);
   const problemRepository = new PrismaProblemRepository(prisma);
   const submissionRepository = new PrismaSubmissionRepository(prisma);
+  const discussRepository = new PrismaDiscussRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -119,5 +125,6 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetSubmissionByIdUseCase(submissionRepository),
       new GetSubmissionsByUserUseCase(submissionRepository)
     ),
+    discuss: new DiscussController(new DiscussUseCases(discussRepository)),
   };
 };
