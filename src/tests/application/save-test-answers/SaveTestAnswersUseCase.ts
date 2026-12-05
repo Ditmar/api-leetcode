@@ -3,6 +3,7 @@ import {
   TestRepository,
 } from '../../domain/repositories/TestRepository';
 import { validateAnswerQuestions } from '../dtos/answer-input';
+import { gradeSelection } from '../../domain/grade-selection';
 
 export class SaveTestAnswersUseCase {
   constructor(private testRepo: TestRepository) {}
@@ -16,8 +17,21 @@ export class SaveTestAnswersUseCase {
     return this.testRepo.withWritableSession(
       { testId, sessionId, userId },
       async session => {
-        validateAnswerQuestions(answers, await session.getQuestions());
-        await session.saveAnswers(answers);
+        const questions = await session.getQuestions();
+        validateAnswerQuestions(answers, questions);
+        const normalized = answers.map(answer => {
+          const question = questions.find(q => q.id === answer.questionId)!;
+          return question.type === 'MCQ'
+            ? {
+                ...answer,
+                selectedOptions: gradeSelection(
+                  question,
+                  answer.selectedOptions
+                ).selectedOptions,
+              }
+            : answer;
+        });
+        await session.saveAnswers(normalized);
         return { sessionId, saved: answers.length };
       }
     );

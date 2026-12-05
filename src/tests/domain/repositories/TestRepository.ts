@@ -40,6 +40,7 @@ export interface WritableSession {
 }
 
 export interface SessionWithRelations extends TestSession {
+  answers?: AnswerInput[];
   test?: Test;
   user?: {
     id: string;
@@ -97,11 +98,20 @@ export interface TestRepository {
   ): Promise<(TestSession & { answers: AnswerInput[] }) | null>;
 
   withWritableSession<T>(
-    key: { testId: string; sessionId: string; userId: string; allowExpired?: boolean },
+    key: {
+      testId: string;
+      sessionId: string;
+      userId: string;
+      allowExpired?: boolean;
+    },
     operation: (session: WritableSession) => Promise<T>
   ): Promise<T>;
 
-  getCompletedSession(testId: string, sessionId: string, userId: string): Promise<Submission | null>;
+  getCompletedSession(
+    testId: string,
+    sessionId: string,
+    userId: string
+  ): Promise<Submission | null>;
 
   getOwnedSubmission(
     submissionId: string,

@@ -18,13 +18,34 @@ const answerBatch = z.object({
   sessionId: z.string().regex(uuidPattern),
   answers: z
     .array(
-      z.object({
-        questionId: z.string().regex(uuidPattern),
-        selectedOptions: z.array(z.string().min(1).max(500)).max(100).optional(),
-        selectedOption: z.string().max(500).optional(),
-        code: z.string().max(50000).optional(),
-        language: z.string().max(50).optional(),
-      }).strict().refine(answer => !(answer.selectedOption !== undefined && answer.selectedOptions !== undefined), 'Use one selection representation').transform(({ selectedOption, selectedOptions, ...answer }) => ({ ...answer, selectedOptions: selectedOptions ?? (selectedOption === undefined || selectedOption === '' ? [] : [selectedOption]) }))
+      z
+        .object({
+          questionId: z.string().regex(uuidPattern),
+          selectedOptions: z
+            .array(z.string().min(1).max(500))
+            .max(100)
+            .optional(),
+          selectedOption: z.string().max(500).optional(),
+          code: z.string().max(50000).optional(),
+          language: z.string().max(50).optional(),
+        })
+        .strict()
+        .refine(
+          answer =>
+            !(
+              answer.selectedOption !== undefined &&
+              answer.selectedOptions !== undefined
+            ),
+          'Use one selection representation'
+        )
+        .transform(({ selectedOption, selectedOptions, ...answer }) => ({
+          ...answer,
+          selectedOptions:
+            selectedOptions ??
+            (selectedOption === undefined || selectedOption === ''
+              ? []
+              : [selectedOption]),
+        }))
     )
     .max(100),
 });
@@ -61,7 +82,23 @@ export class TestController {
     }
 
     try {
-      const session = await this.getTestSessionUseCase.execute(testId, userId);
+      const expected = req.query.sessionId;
+      if (
+        expected !== undefined &&
+        (typeof expected !== 'string' || !this.isValidUUID(expected))
+      ) {
+        res.status(400).json({
+          success: false,
+          code: 'INVALID_SESSION',
+          error: 'Invalid session ID',
+        });
+        return;
+      }
+      const session = await this.getTestSessionUseCase.execute(
+        testId,
+        userId,
+        expected as string | undefined
+      );
       res.json({ success: true, data: session });
     } catch (error) {
       this.sendSessionError(res, error);
@@ -108,12 +145,25 @@ export class TestController {
 
   private sendSessionError(res: Response, error: unknown): void {
     if (error instanceof TestSessionError) {
-      res
-        .status(sessionErrorStatus[error.code])
-        .json({ success: false, code: error.code === 'NOT_FOUND' && error.message === 'No active session found' ? 'NO_ACTIVE_SESSION' : error.code, error: error.message });
+      res.status(sessionErrorStatus[error.code]).json({
+        success: false,
+        code:
+          error.code === 'NOT_FOUND' &&
+          error.message === 'No active session found'
+            ? 'NO_ACTIVE_SESSION'
+            : error.code,
+        error: error.message,
+      });
       return;
     }
-    if (error instanceof InvalidSelectionError) { res.status(400).json({ success: false, code: 'INVALID_ANSWERS', error: error.message }); return; }
+    if (error instanceof InvalidSelectionError) {
+      res.status(400).json({
+        success: false,
+        code: 'INVALID_ANSWERS',
+        error: error.message,
+      });
+      return;
+    }
     res.status(500).json({ success: false, error: 'Internal server error' });
   }
 

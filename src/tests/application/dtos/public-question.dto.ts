@@ -1,5 +1,6 @@
 import type { Question, SelectionMode } from '../../domain/entities/Question';
 import type { PublicProgrammingData } from '../../domain/entities/ProgrammingData';
+import { normalizeOptionId } from '../../domain/grade-selection';
 
 export interface PublicOptionDto {
   id: string;
@@ -35,7 +36,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const toPublicOptions = (options: unknown): PublicOptionDto[] => {
   if (!Array.isArray(options)) return [];
   return options.filter(isRecord).map(option => ({
-    id: String(option.id ?? ''),
+    id: normalizeOptionId(String(option.id ?? '')),
     text: String(option.text ?? ''),
   }));
 };

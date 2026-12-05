@@ -56,7 +56,12 @@ export class TestPrismaRepository implements TestRepository {
       sessionId,
       userId,
       allowExpired = false,
-    }: { testId: string; sessionId: string; userId: string; allowExpired?: boolean },
+    }: {
+      testId: string;
+      sessionId: string;
+      userId: string;
+      allowExpired?: boolean;
+    },
     operation: (session: WritableSession) => Promise<T>
   ): Promise<T> {
     return this.prisma.$transaction(
@@ -148,9 +153,20 @@ export class TestPrismaRepository implements TestRepository {
     );
   }
 
-  async getCompletedSession(testId: string, sessionId: string, userId: string): Promise<Submission | null> {
-    const result = await this.prisma.submission.findFirst({ where: { testId, sessionId, userId, session: { userId } } });
-    return result ? { ...result, breakdown: result.breakdown as unknown as Record<string, unknown>[] } : null;
+  async getCompletedSession(
+    testId: string,
+    sessionId: string,
+    userId: string
+  ): Promise<Submission | null> {
+    const result = await this.prisma.submission.findFirst({
+      where: { testId, sessionId, userId, session: { userId } },
+    });
+    return result
+      ? {
+          ...result,
+          breakdown: result.breakdown as unknown as Record<string, unknown>[],
+        }
+      : null;
   }
 
   private toAnswerInput(answer: {
@@ -381,25 +397,38 @@ export class TestPrismaRepository implements TestRepository {
     userId: string,
     expiresAt: Date
   ): Promise<TestSession> {
-    const session = await this.prisma.testSession.create({
-      data: {
-        testId,
-        userId,
-        expiresAt,
-        isActive: true,
+    void expiresAt;
+    return this.prisma.$transaction(
+      async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${userId}:${testId}`}, 0))`;
+        const existing = await tx.testSession.findFirst({
+          where: { testId, userId, isActive: true, submission: null },
+          orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        });
+        if (existing) return existing;
+        const test = await tx.test.findUnique({
+          where: { id: testId },
+          select: { isActive: true, duration: true },
+        });
+        if (!test?.isActive)
+          throw new TestSessionError('NOT_FOUND', 'Test not found or inactive');
+        const [clock] = await tx.$queryRaw<
+          Array<{ now: Date }>
+        >`SELECT clock_timestamp() AS now`;
+        if (!(clock?.now instanceof Date))
+          throw new Error('Database clock unavailable');
+        return tx.testSession.create({
+          data: {
+            testId,
+            userId,
+            expiresAt: new Date(clock.now.getTime() + test.duration * 60000),
+            isActive: true,
+          },
+        });
       },
-    });
-
-    return {
-      id: session.id,
-      testId: session.testId,
-      userId: session.userId,
-      startedAt: session.startedAt,
-      expiresAt: session.expiresAt,
-      isActive: session.isActive,
-    };
+      { isolationLevel: 'ReadCommitted' }
+    );
   }
-
   async getQuestionsByTestId(
     testId: string,
     db: Prisma.TransactionClient = this.prisma
@@ -442,6 +471,14 @@ export class TestPrismaRepository implements TestRepository {
       include: {
         test: true,
         submission: { select: { id: true } },
+        answers: {
+          select: {
+            questionId: true,
+            selectedOptions: true,
+            code: true,
+            language: true,
+          },
+        },
         user: {
           select: {
             id: true,
@@ -461,6 +498,7 @@ export class TestPrismaRepository implements TestRepository {
       startedAt: session.startedAt,
       expiresAt: session.expiresAt,
       isActive: session.isActive && !session.submission,
+      answers: session.answers.map(answer => this.toAnswerInput(answer)),
       test: session.test,
       user: session.user,
     };

@@ -1,5 +1,6 @@
 import { toPublicOptions } from '../dtos/public-question.dto';
 import { TestRepository } from '../../domain/repositories/TestRepository';
+import { normalizeOptionId } from '../../domain/grade-selection';
 
 export class GetTestResultUseCase {
   constructor(private testRepo: TestRepository) {}
@@ -30,7 +31,7 @@ export class GetTestResultUseCase {
           points: question.points,
           answer: answer
             ? {
-                selectedOption: answer.selectedOption,
+                selectedOptions: answer.selectedOptions,
                 code: answer.code,
                 language: answer.language,
                 isCorrect: answer.isCorrect,
@@ -40,9 +41,11 @@ export class GetTestResultUseCase {
           ...(question.type === 'MCQ' && {
             options: toPublicOptions(question.options),
             correctAnswer: Array.isArray(question.correctAnswer)
-              ? question.correctAnswer.filter(
-                  (option): option is string => typeof option === 'string'
-                )
+              ? question.correctAnswer
+                  .filter(
+                    (option): option is string => typeof option === 'string'
+                  )
+                  .map(normalizeOptionId)
               : [],
           }),
         };

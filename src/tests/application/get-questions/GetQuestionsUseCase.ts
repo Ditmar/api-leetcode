@@ -17,9 +17,6 @@ export class GetQuestionsUseCase {
     }
 
     const now = new Date();
-    if (now >= session.expiresAt) {
-      throw new TestSessionError('EXPIRED', 'Session has expired');
-    }
 
     const remainingTime = Math.max(
       0,

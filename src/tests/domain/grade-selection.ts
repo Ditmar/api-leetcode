@@ -2,7 +2,7 @@ import type { Question } from './entities/Question';
 
 export class InvalidSelectionError extends Error {}
 
-const normalizeOptionId = (id: string): string =>
+export const normalizeOptionId = (id: string): string =>
   id.trim().replace(/[a-z]/g, letter => letter.toUpperCase());
 
 export const gradeSelection = (
