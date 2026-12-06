@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "release": "release-it",
-    "release:rc": "release-it --preRelease=rc"
+    "release:rc": "release-it --preRelease=rc",
+    "worker:submissions": "node dist/submissions/worker/main.js"
   },
   "keywords": [
     "express",
@@ -39,6 +40,7 @@
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "^11.0.1",
+    "@types/amqplib": "0.10.8",
     "@types/bcrypt": "6.0.0",
     "@types/config": "^3.3.5",
     "@types/cors": "^2.8.19",
@@ -72,6 +74,7 @@
   "dependencies": {
     "@prisma/client": "6.19.0",
     "ajv": "^8.17.1",
+    "amqplib": "2.4.3",
     "bcrypt": "6.0.0",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",

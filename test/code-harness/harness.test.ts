@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { buildProgram } from '../../src/code-harness/application/build-program';
 import { GradeSolution } from '../../src/code-harness/application/grade-solution';
@@ -66,6 +66,26 @@ describe('comparison', () => {
 });
 
 describe('function harness', () => {
+  it('stops scheduling cases after worker cancellation', async () => {
+    const abort = new AbortController();
+    const execute = vi.fn().mockImplementation(async () => {
+      abort.abort();
+      return { stdout: '', stderr: '', exitCode: 0 };
+    });
+    await expect(
+      new GradeSolution({ execute }).execute({
+        language: 'javascript',
+        code: 'function solve() { return 1; }',
+        functionName: 'solve',
+        signal: abort.signal,
+        cases: [
+          { input: [], expectedOutput: 1, hidden: false },
+          { input: [], expectedOutput: 1, hidden: true },
+        ],
+      })
+    ).rejects.toThrow('Grading cancelled');
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
   const grader = new GradeSolution(
     process.env.RUN_HARNESS_DOCKER_TESTS === '1'
       ? new CodeRunnerHarnessAdapter(new DockerCodeRunner())

@@ -14,6 +14,7 @@ export class GradeStoredSolution {
     language: HarnessLanguage;
     code: string;
     mode: 'run' | 'submit';
+    signal?: AbortSignal;
   }) {
     const problem = await this.problems.load(request.problemId, request.mode);
     if (!problem) throw new Error('Problem unavailable');
@@ -23,6 +24,7 @@ export class GradeStoredSolution {
       functionName: problem.functionName,
       rules: problem.rules,
       cases: problem.cases,
+      signal: request.signal,
     });
     // Stable IDs let the API independently enforce DB-authoritative visibility.
     // Hidden case outputs/diagnostics were already omitted by GradeSolution.

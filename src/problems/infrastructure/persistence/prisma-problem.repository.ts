@@ -131,19 +131,34 @@ export class PrismaProblemRepository extends ProblemRepository {
       where: { isActive: true },
     });
 
-    const solved = await this.prisma.problemSubmission.count({
-      where: { userId, status: 'accepted' },
-    });
-
-    const attempted = await this.prisma.problemSubmission.count({
+    const outcomes = await this.prisma.problemSubmission.groupBy({
+      by: ['problemId', 'status'],
       where: {
         userId,
-        status: { not: 'accepted' },
+        mode: 'submit',
+        status: {
+          in: [
+            'accepted',
+            'wrong_answer',
+            'runtime_error',
+            'compile_error',
+            'time_limit_exceeded',
+          ],
+        },
         problem: { isActive: true },
       },
     });
-
-    return { total, solved, attempted };
+    const solved = new Set(
+      outcomes
+        .filter(row => row.status === 'accepted')
+        .map(row => row.problemId)
+    );
+    const attempted = new Set(
+      outcomes
+        .filter(row => !solved.has(row.problemId))
+        .map(row => row.problemId)
+    );
+    return { total, solved: solved.size, attempted: attempted.size };
   }
 
   async save(problem: Problem): Promise<Problem> {

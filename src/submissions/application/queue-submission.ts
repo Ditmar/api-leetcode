@@ -55,6 +55,7 @@ export interface SubmissionIntakeStore {
     | 'pending_limit'
     | 'rate_limit'
     | 'problem_not_found'
+    | 'unsupported_language'
     | 'unavailable'
   >;
 }
@@ -118,6 +119,12 @@ export class QueueSubmission {
     }
     if (outcome === 'problem_not_found')
       throw new SubmissionRequestError(404, 'NOT_FOUND', 'Problem not found');
+    if (outcome === 'unsupported_language')
+      throw new SubmissionRequestError(
+        400,
+        'UNSUPPORTED_LANGUAGE',
+        'This language is not available for function submissions'
+      );
     if (outcome === 'pending_limit' || outcome === 'rate_limit')
       throw new SubmissionRequestError(
         429,

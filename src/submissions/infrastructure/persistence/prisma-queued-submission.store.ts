@@ -32,6 +32,8 @@ export class PrismaQueuedSubmissionStore
     input: Parameters<SubmissionIntakeStore['accept']>[0]
   ): ReturnType<SubmissionIntakeStore['accept']> {
     if (!this.enabled) return 'unavailable';
+    if (!['javascript', 'python'].includes(input.submission.language))
+      return 'unsupported_language';
     return this.prisma.$transaction(
       async tx => {
         // READ COMMITTED sees commits from transactions we waited for at this lock.
@@ -155,6 +157,9 @@ export class PrismaQueuedSubmissionStore
           input: text(candidate.input),
           expectedOutput: text(candidate.expectedOutput),
           actualOutput: text(candidate.actualOutput),
+          ...(typeof candidate.stdout === 'string'
+            ? { stdout: candidate.stdout.slice(0, 4096) }
+            : {}),
           ...(typeof candidate.runtimeMs === 'number' &&
           Number.isFinite(candidate.runtimeMs) &&
           candidate.runtimeMs >= 0

@@ -37,6 +37,7 @@ export class GradeSolution {
     functionName: string;
     cases: HarnessCase[];
     rules?: ComparisonRules;
+    signal?: AbortSignal;
   }): Promise<{
     status: Verdict;
     passed: number;
@@ -51,6 +52,7 @@ export class GradeSolution {
     let passed = 0;
     const results: CaseResult[] = [];
     for (const test of request.cases) {
+      if (request.signal?.aborted) throw new Error('Grading cancelled');
       // Expected output is intentionally excluded from the generated program.
       const program = buildProgram(
         request.language,
@@ -68,6 +70,7 @@ export class GradeSolution {
           stdin: program.stdin,
           maxOutputBytes: MAX_OUTPUT_BYTES,
         });
+        if (request.signal?.aborted) throw new Error('Grading cancelled');
         stdout = boundedPrints(output.stdout);
         if (output.timedOut) verdict = 'time_limit_exceeded';
         else if (output.compileError) verdict = 'compile_error';

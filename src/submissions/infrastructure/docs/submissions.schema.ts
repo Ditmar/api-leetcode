@@ -9,7 +9,7 @@ export const submissionSchemas = {
       problemId: { type: 'string', format: 'uuid' },
       language: {
         type: 'string',
-        enum: ['javascript', 'python', 'java', 'cpp'],
+        enum: ['javascript', 'python'],
       },
       code: {
         type: 'string',
@@ -79,6 +79,7 @@ export const submissionSchemas = {
                 expectedOutput: { type: 'string' },
                 actualOutput: { type: 'string' },
                 runtime: { type: 'number' },
+                stdout: { type: 'string', maxLength: 4096 },
               },
             },
           ],
