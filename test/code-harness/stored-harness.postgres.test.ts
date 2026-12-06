@@ -9,6 +9,8 @@ import {
   harnessFixtures,
   seedHarnessProblems,
 } from '../../src/code-harness/infrastructure/seed-harness-problems';
+import { createStoredSolutionGrader } from '../../src/code-harness/infrastructure/create-stored-solution-grader';
+import { DockerCodeRunner } from './support/docker-code-runner';
 import type { HarnessRunner } from '../../src/code-harness/domain/types';
 
 const url = process.env.HARNESS_TEST_DATABASE_URL;
@@ -70,6 +72,10 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
     },
   });
   const source = new PrismaHarnessProblemSource(prisma);
+  const actualGrader = () =>
+    process.env.RUN_HARNESS_DOCKER_TESTS === '1'
+      ? createStoredSolutionGrader(prisma, new DockerCodeRunner())
+      : new GradeStoredSolution(source, new GradeSolution(fixtureRunner));
   const extraIds: string[] = [];
   const createExtra = async (functionName: string | null) => {
     const id = randomUUID();
@@ -148,10 +154,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
   });
   for (const language of ['javascript', 'python'] as const) {
     it(`${language}: grades both stored cases for all three seeded problems`, async () => {
-      const grader = new GradeStoredSolution(
-        source,
-        new GradeSolution(fixtureRunner)
-      );
+      const grader = actualGrader();
       for (let index = 0; index < harnessFixtures.length; index++) {
         const fixture = harnessFixtures[index]!;
         const result = await grader.execute({
@@ -176,10 +179,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
     }, 30000);
   }
   it('rejects wrong solutions without persisting hidden inputs or diagnostics', async () => {
-    const result = await new GradeStoredSolution(
-      source,
-      new GradeSolution(fixtureRunner)
-    ).execute({
+    const result = await actualGrader().execute({
       problemId: harnessFixtures[0]!.id,
       language: 'javascript',
       code: 'function twoSum() { console.log("debug"); return []; }',

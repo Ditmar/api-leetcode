@@ -10,7 +10,7 @@ describe('API-030 runner bridge', () => {
   it('forwards only program/arguments and enforces runner limits for JS and Python', async () => {
     const run = vi
       .fn<CodeExecutionPort['run']>()
-      .mockResolvedValue({ status: 'success', run: stage });
+      .mockResolvedValue({ status: 'success', run: stage, wallTimeMs: 0 });
     const adapter = new CodeRunnerHarnessAdapter({ run });
     for (const language of ['javascript', 'python'] as const) {
       await adapter.execute({
@@ -47,7 +47,7 @@ describe('API-030 runner bridge', () => {
   ] as const)('preserves %s as %s through grading', async (status, verdict) => {
     const adapter = new CodeRunnerHarnessAdapter({
       async run() {
-        return { status, run: stage };
+        return { status, run: stage, wallTimeMs: 0 };
       },
     });
     const graded = await new GradeSolution(adapter).execute({
@@ -65,7 +65,7 @@ describe('API-030 runner bridge', () => {
     ]) {
       const adapter = new CodeRunnerHarnessAdapter({
         async run() {
-          return { status: 'success', run };
+          return { status: 'success', run, wallTimeMs: 0 };
         },
       });
       expect(
