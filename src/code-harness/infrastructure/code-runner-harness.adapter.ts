@@ -4,41 +4,9 @@ import type {
   HarnessLanguage,
 } from '../domain/types';
 
-/** Structural subset of API-030 CodeRunner; compatible with its PR #120 port. */
-export interface CodeExecutionPort {
-  run(input: {
-    language: string;
-    files: Array<{ name?: string; content: string }>;
-    stdin?: string;
-    args?: string[];
-    limits?: {
-      compileTimeoutMs?: number;
-      runTimeoutMs?: number;
-      memoryLimitBytes?: number;
-      maxOutputSize?: number;
-    };
-  }): Promise<{
-    status:
-      | 'success'
-      | 'compile_error'
-      | 'runtime_error'
-      | 'time_limit_exceeded'
-      | 'memory_limit_exceeded'
-      | 'output_limit_exceeded';
-    run: {
-      stdout: string;
-      stderr: string;
-      code: number | null;
-      signal: string | null;
-    };
-    compile?: {
-      stdout: string;
-      stderr: string;
-      code: number | null;
-      signal: string | null;
-    };
-  }>;
-}
+import type { CodeRunner } from '../../domain/code-runner/code-runner.interface';
+
+export type CodeExecutionPort = Pick<CodeRunner, 'run'>;
 
 /** Delegates isolation, bounded streaming and runtime selection to API-030. */
 export class CodeRunnerHarnessAdapter implements HarnessRunner {

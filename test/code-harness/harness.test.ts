@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { buildProgram } from '../../src/code-harness/application/build-program';
 import { GradeSolution } from '../../src/code-harness/application/grade-solution';
 import { compareOutput } from '../../src/code-harness/domain/compare';
+import { CodeRunnerHarnessAdapter } from '../../src/code-harness/infrastructure/code-runner-harness.adapter';
+import { DockerCodeRunner } from './support/docker-code-runner';
 import type { HarnessRunner } from '../../src/code-harness/domain/types';
 
 // Only fixed, trusted fixtures run locally. Student submissions must use Piston.
@@ -64,7 +66,11 @@ describe('comparison', () => {
 });
 
 describe('function harness', () => {
-  const grader = new GradeSolution(localFixtures);
+  const grader = new GradeSolution(
+    process.env.RUN_HARNESS_DOCKER_TESTS === '1'
+      ? new CodeRunnerHarnessAdapter(new DockerCodeRunner())
+      : localFixtures
+  );
   it('truncates diagnostics at a valid UTF-8 boundary within the byte limit', async () => {
     const result = await grader.execute({
       language: 'javascript',

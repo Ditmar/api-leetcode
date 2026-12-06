@@ -67,20 +67,43 @@ run/submit visibility, wrong answers, JSON null, invalid field pairs, preservati
 of legacy text and exclusion of expected answers from runner requests.
 The same CI setup is kept in #166 and #167 to avoid conflicting DB test wiring.
 
-## Integration still required before closing #98
+## Integrated executor and reproducible isolation checks
 
-- Reconcile these additive fields with API-029's ongoing problem work before
-  merging; old text records remain intact and are never guessed as JSON.
-- `CodeRunnerHarnessAdapter` bridges API-030's CodeRunner contract (PR #120)
-  to `HarnessRunner`, forwarding compile/run/memory/output limits. The subset
-  is structural so this draft compiles before #120 lands. Replace its local
-  type with the canonical import after that merge. The actual Piston adapter
-  still supplies isolation, streaming bounds and runtime validation.
-- API-043 calls `GradeSolution` from the durable worker, persists results and
-  applies its verdict precedence. Do not call this from an HTTP request.
-- Verify the three stored function-style problems against real Piston after
-  API-030 lands. Local trusted fixture execution does not prove production
-  isolation, runtime availability or deployment readiness.
+API-030 PR #120 (a07b31e) is now included through its original branch history.
+CodeRunnerHarnessAdapter imports the canonical CodeRunner port rather than a
+locally duplicated contract. createStoredSolutionGrader composes the persisted
+problem reader, wrapper/comparator and real PistonCodeRunner for API-043's worker.
+It is intentionally not registered as synchronous HTTP execution. The caller owns
+job claiming, final result persistence and crash/retry handling.
 
-This is a dependency-independent foundation, **Part of #98**, not a completed
-deployment or a claim that all ticket acceptance criteria are satisfied.
+The full suite can execute its fixed function fixtures in actual restricted
+containers rather than the host interpreters. Set RUN_HARNESS_DOCKER_TESTS=1 and
+HARNESS_TEST_DATABASE_URL to the isolated local api044_test database. Pull these
+pinned official runtime images first:
+
+```sh
+docker pull node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+docker pull python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+RUN_HARNESS_DOCKER_TESTS=1 HARNESS_TEST_DATABASE_URL=postgresql://test:test@127.0.0.1:5432/api044_test npm test
+```
+
+CI provisions/migrates the isolated database, pulls those exact images and enables
+this path. The local integration passed all 134 tests across 17 files, including
+both stored cases for each of the three problems in both languages. Separate
+checks verify prints, fake markers, wrong answers, exceptions, syntax errors,
+infinite loops, bounded streaming output, non-root execution, a read-only root
+filesystem and no network connectivity. Hidden results remain redacted.
+
+The Docker test adapter forwards memory limits, bounds stdout+stderr while reading,
+removes each exact generated container and limits wall time to the requested run
+budget plus two seconds for Docker startup. It has no host mounts, no network,
+no capabilities, no new privileges, 32 processes, one CPU and a 16 MiB tmpfs.
+It is test support only. Production still uses API-030's PistonCodeRunner and its
+configured runtime versions. This evidence proves actual isolated execution and
+the shared port integration; it does not verify the target Piston deployment.
+
+Remaining work is the API-043 durable worker integration, schema reconciliation
+with API-029, and checking configured Piston in the target environment. The API-030
+branch is included here for review; its own requested review changes still need
+maintainer resolution. Keep this PR Draft until those integration requirements
+are addressed. No queue/release gate or deployment setting was enabled.
