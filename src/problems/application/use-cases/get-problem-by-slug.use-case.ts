@@ -1,17 +1,17 @@
 import type { ProblemRepository } from '../../domain/repositories/problem.repository';
 import type { ProblemDetailDto } from '../dtos/problem-response.dto';
-import { toProblemDetailDto } from '../dtos/problem-response.dto';
+import { toVisibleDetail } from './problem-detail.reader';
 
 export class GetProblemBySlugUseCase {
   constructor(private readonly problemRepository: ProblemRepository) {}
 
-  async execute(slug: string): Promise<ProblemDetailDto> {
+  async execute(slug: string, viewerId?: string): Promise<ProblemDetailDto> {
     const problem = await this.problemRepository.findBySlug(slug);
-
-    if (!problem) {
-      throw new Error(`Problem with slug "${slug}" not found`);
-    }
-
-    return toProblemDetailDto(problem);
+    return toVisibleDetail(
+      this.problemRepository,
+      problem,
+      `with slug "${slug}"`,
+      viewerId
+    );
   }
 }
