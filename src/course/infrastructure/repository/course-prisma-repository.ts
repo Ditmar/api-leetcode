@@ -11,7 +11,9 @@ export class CoursePrismaRepository implements CourseRepository {
 
   async getAll(params: GetCoursesParams): Promise<GetCoursesResult> {
     const skip = (params.page - 1) * params.limit;
-    const where: Prisma.CourseWhereInput = { isActive: true };
+    const where: Prisma.CourseWhereInput = {
+      isActive: params.isActive ?? true,
+    };
 
     if (params.search) {
       where.OR = [
@@ -20,7 +22,10 @@ export class CoursePrismaRepository implements CourseRepository {
       ];
     }
 
-    let orderBy: Prisma.CourseOrderByWithRelationInput = { createdAt: 'desc' };
+    let orderBy: Prisma.CourseOrderByWithRelationInput = {
+      createdAt: 'desc',
+    };
+
     if (params.orderBy) {
       switch (params.orderBy) {
         case 'title':
@@ -29,11 +34,13 @@ export class CoursePrismaRepository implements CourseRepository {
         case 'numberOfLessons':
           orderBy = { numberOfLessons: 'asc' };
           break;
+        case 'createdAt':
+          orderBy = { createdAt: 'desc' };
+          break;
         default:
           orderBy = { createdAt: 'desc' };
       }
     }
-
     const [data, total] = await Promise.all([
       this.prisma.course.findMany({
         where,

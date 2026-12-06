@@ -6,6 +6,7 @@ import cors from 'cors';
 import { createAuthRoutes } from './auth/infrastructure/routes/auth-routes';
 import { createTestRoutes } from './tests/infraestructure/routes/test-routes';
 import { createCourseRoutes } from './course/infrastructure/routes/course-routes';
+import { createUserRoutes } from './user/infrastructure/routes/user-routes';
 import { createContestRoutes } from './contests/infrastructure/contests.router';
 import { createProblemsRouter } from './problems/infrastructure/problems.router';
 import { createSubmissionsRouter } from './submissions/infrastructure/submissions.router';
@@ -27,14 +28,12 @@ export interface AppDependencies {
 export const createApp = (deps: AppDependencies): Application => {
   const app: Application = express();
 
-  // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
   app.set('trust proxy', config.security.trustProxy);
   app.use(helmet());
   app.use(cors({ origin: config.security.corsOrigin }));
   app.use(globalLimiter);
   app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 
-  // JSON body limit: 5 MB (larger payloads get HTTP 413).
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
 
@@ -53,6 +52,7 @@ export const createApp = (deps: AppDependencies): Application => {
         auth: '/api/auth',
         tests: '/api/tests',
         courses: '/api/courses',
+        users: '/api/users',
       },
     });
   });
@@ -64,7 +64,6 @@ export const createApp = (deps: AppDependencies): Application => {
     });
   });
 
-  // Temporary compatibility route for existing health monitors
   app.get('/health', (req: Request, res: Response) => {
     res.status(200).json({
       status: 'OK',
@@ -88,11 +87,10 @@ export const createApp = (deps: AppDependencies): Application => {
     }
   });
 
-  // API-006 (#60): legacy /api/user routes are disabled; code remains in Git history.
-  // Profile/statistics replacement: API-032 (https://github.com/Ditmar/api-leetcode/issues/86).
   app.use('/api/auth', createAuthRoutes(deps.controllers.auth));
   app.use('/api/tests', createTestRoutes(deps.controllers.tests));
   app.use('/api/courses', createCourseRoutes(deps.controllers.course));
+  app.use('/api/users', createUserRoutes(deps.controllers.course));
   app.use('/api/contests', createContestRoutes(deps.controllers.contests));
   app.use('/api/problems', createProblemsRouter(deps.controllers.problems));
   app.use('/api', createSubmissionsRouter(deps.controllers.submissions));

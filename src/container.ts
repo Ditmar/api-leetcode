@@ -21,6 +21,7 @@ import { CourseEnroll } from './course/application/course-enroll/course-enroll';
 import { CourseGetAll } from './course/application/course-get-all/course-get-all';
 import { CourseGetById } from './course/application/course-get-by-id/course-get-by-id';
 import { CourseGetByUser } from './course/application/course-get-by-user/course-get-by-user';
+import { CourseUnenroll } from './course/application/course-unenroll/course-unenroll';
 import { ExpressCourseController } from './course/infrastructure/controller/express-course-controller';
 import { CoursePrismaRepository } from './course/infrastructure/repository/course-prisma-repository';
 import { EnrollmentPrismaRepository } from './course/infrastructure/repository/enrollment-prisma-repository';
@@ -84,8 +85,9 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     course: new ExpressCourseController(
       new CourseGetAll(courseRepository),
       new CourseGetById(courseRepository),
-      new CourseEnroll(enrollmentRepository),
-      new CourseGetByUser(enrollmentRepository, courseRepository)
+      new CourseEnroll(courseRepository, enrollmentRepository),
+      new CourseGetByUser(enrollmentRepository, courseRepository),
+      new CourseUnenroll(enrollmentRepository)
     ),
     tests: new TestController(
       new GetTestsUseCase(testRepository),

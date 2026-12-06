@@ -11,7 +11,7 @@ export const createCourseRoutes = (
    * @swagger
    * /api/courses:
    *   get:
-   *     summary: Listar cursos
+   *     summary: Listar cursos activos
    *     tags: [Courses]
    *     parameters:
    *       - in: query
@@ -24,11 +24,13 @@ export const createCourseRoutes = (
    *         name: search
    *         schema: { type: string }
    *       - in: query
-   *         name: isActive
-   *         schema: { type: boolean }
+   *         name: orderBy
+   *         schema:
+   *           type: string
+   *           enum: [title, createdAt, numberOfLessons]
    *     responses:
    *       200:
-   *         description: Lista de cursos
+   *         description: Lista de cursos activos
    *         content:
    *           application/json:
    *             schema:
@@ -75,15 +77,14 @@ export const createCourseRoutes = (
    *         required: true
    *         schema: { type: string }
    *     responses:
-   *       200:
+   *       201:
    *         description: Inscripción exitosa
-   *         content:
-   *           application/json:
-   *             schema: { $ref: '#/components/schemas/EnrollRequest' }
    *       401:
    *         description: No autorizado
    *       404:
-   *         description: Curso no encontrado
+   *         description: Curso no encontrado o inactivo
+   *       409:
+   *         description: El usuario ya está inscrito
    */
   router.post('/:id/enroll', AuthMiddleware.validateToken, (req, res) =>
     controller.enrollInCourse(req, res)
@@ -91,23 +92,27 @@ export const createCourseRoutes = (
 
   /**
    * @swagger
-   * /api/courses/me/courses:
-   *   get:
-   *     summary: Obtener cursos en los que estoy inscrito
+   * /api/courses/{id}/enroll:
+   *   delete:
+   *     summary: Cancelar inscripción en un curso
    *     tags: [Courses]
    *     security:
    *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string }
    *     responses:
    *       200:
-   *         description: Lista de cursos inscritos
-   *         content:
-   *           application/json:
-   *             schema: { $ref: '#/components/schemas/EnrolledCoursesResponse' }
+   *         description: Inscripción cancelada
    *       401:
    *         description: No autorizado
+   *       404:
+   *         description: El usuario no está inscrito en el curso
    */
-  router.get('/me/courses', AuthMiddleware.validateToken, (req, res) =>
-    controller.getEnrolledCourses(req, res)
+  router.delete('/:id/enroll', AuthMiddleware.validateToken, (req, res) =>
+    controller.unenrollFromCourse(req, res)
   );
 
   return router;
