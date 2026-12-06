@@ -2,12 +2,10 @@
 
 ## Decision
 
-We considered two interfaces. Option A accepts a complete stdin/stdout program:
-it needs less language-specific infrastructure but does not match the function
-starter shown in the SPA. Option B wraps the student's named function, reads a
-JSON argument list and emits JSON. We choose B for JavaScript and Python to
-match the existing product. Other languages are rejected until their interface
-is implemented; a full-program fallback is not enabled implicitly.
+Option A accepts a complete stdin/stdout program and works across languages with
+less wrapper code. Option B reads JSON arguments and invokes the named function,
+matching the SPA starter code. We choose B for JavaScript/Python; other function
+languages are rejected until implemented, without an implicit full-program fallback.
 
 JavaScript and Python submissions implement the named function in the starter
 code. A wrapper reads a JSON list of arguments from stdin, calls the function,
@@ -45,13 +43,13 @@ execution or invalid output is `runtime_error`. Other mismatches are
 
 ## Persisted cases and seed
 
-Migration `20261203010000_function_harness_cases` is additive. Problem gets a
-nullable function name and comparison settings; TestCase gets a JSON argument
-list and JSON expected value. Legacy text columns are retained without casting
-or rewriting. A database constraint requires the JSON fields as a pair and an
-array of arguments, permitting JSON null as an expected value while rejecting
-SQL NULL in a configured pair. Existing unconfigured problems fail closed in
-the worker reader instead of being guessed as function problems.
+Migration `20261203010000_function_harness_cases` originally added explicit
+JSON function arguments beside legacy text. On the API-031 integration branch,
+API-029's migration moves input/expectedOutput to JSONB and relational tags.
+The follow-up `20261206010000_canonical_function_cases` promotes only explicitly
+configured old function arguments and comparison rules; ordinary text remains
+JSON strings. Old additive columns remain for compatibility. New seeds and worker
+reads use the canonical input/expectedOutput, outputTolerance and ignoreOrder.
 
 `PrismaHarnessProblemSource` is worker-only: run loads examples, submit loads all
 cases, and neither loads inactive problems. `GradeStoredSolution` combines this
@@ -95,7 +93,7 @@ RUN_HARNESS_DOCKER_TESTS=1 HARNESS_TEST_DATABASE_URL=postgresql://test:test@127.
 ```
 
 CI provisions/migrates the isolated database, pulls those exact images and enables
-this path. The local integration passed all 139 tests across 18 files, including
+this path. The standalone harness suite passed all 139 tests across 18 files, including
 both stored cases for each of the three problems in both languages. Separate
 checks verify prints, fake markers, wrong answers, exceptions, syntax errors,
 infinite loops, bounded streaming output, non-root execution, a read-only root
@@ -109,17 +107,20 @@ It is test support only. Production still uses API-030's PistonCodeRunner and it
 configured runtime versions. This evidence proves actual isolated execution and
 the shared port integration; it does not verify the target Piston deployment.
 
-The durable worker and API-029 schema reconciliation are implemented and tested
-in companion PR #167. They are not part of this standalone branch: its reader
-still uses the additive function_input/function_expected columns. Review #166 as
-the harness component and coordinate its merge with #167; do not deploy the two
-unreconciled schemas independently. Checking configured Piston in the target
-environment remains pending. API-030 PR #120 is included through its original
-history and retains its separate requested-changes review status. None of these
-facts prevents reviewing the harness, but green checks alone do not make the
-combined delivery ready for deployment. No queue/release gate or deployment
-setting was enabled. See docs/api044-review.md for the acceptance evidence and
-integration boundaries.
+The API-031 integration branch includes the durable worker and API-029 schema
+reconciliation. The canonical worker reads JSON argument arrays and expected values,
+outputTolerance and ignoreOrder. Legacy fields remain solely for upgrades. Configured
+Piston must still be checked in the target environment before enabling execution.
+No queue/release gate or deployment setting was enabled.
+
+## API-031 worker integration
+
+The companion feature/api-leetcode-85 branch composes this grader in a durable
+RabbitMQ worker with fenced database leases, retry/backoff, transactional result
+persistence and owner-scoped reads. Its real-broker/real-database integration uses
+actual isolated JavaScript/Python execution. Cancellation stops scheduling new
+cases at worker shutdown/deadline. See docs/submission-intake.md on that combined
+branch for deployment gates and canonical API-029 compatibility details.
 
 ## Diagnostics when execution fails
 

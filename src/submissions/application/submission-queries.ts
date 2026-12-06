@@ -36,6 +36,7 @@ export interface SubmissionView {
     expectedOutput?: string;
     actualOutput?: string;
     runtime?: number;
+    stdout?: string;
   }>;
 }
 export interface SubmissionReadStore {
