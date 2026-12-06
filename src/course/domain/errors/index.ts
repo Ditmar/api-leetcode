@@ -11,3 +11,10 @@ export class AlreadyEnrolledError extends Error {
     this.name = 'AlreadyEnrolledError';
   }
 }
+
+export class EnrollmentNotFoundError extends Error {
+  constructor(userId: string, courseId: string) {
+    super(`User ${userId} is not enrolled in course ${courseId}`);
+    this.name = 'EnrollmentNotFoundError';
+  }
+}

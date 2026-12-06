@@ -7,4 +7,5 @@ export interface EnrollmentRepository {
     courseId: string
   ): Promise<Enrollment | null>;
   findByUserId(userId: string): Promise<Enrollment[]>;
+  delete(userId: string, courseId: string): Promise<boolean>;
 }
