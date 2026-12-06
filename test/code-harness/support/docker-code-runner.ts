@@ -70,7 +70,10 @@ export class DockerCodeRunner implements CodeRunner {
         const timer = setTimeout(
           () => {
             timedOut = true;
-            child.kill();
+            // SIGTERM is proxied by docker run to the guest on Linux and may
+            // leave the CLI attached forever. Kill the CLI, then remove the
+            // exact guest container in finally on every platform.
+            child.kill('SIGKILL');
           },
           (input.limits?.runTimeoutMs ?? 2000) + 2000
         );
@@ -82,7 +85,7 @@ export class DockerCodeRunner implements CodeRunner {
           else output = next;
           if (chunk.length > remaining) {
             limited = true;
-            child.kill();
+            child.kill('SIGKILL');
           }
         };
         child.stdout.on('data', chunk => collect(chunk, false));
