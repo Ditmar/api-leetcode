@@ -95,11 +95,15 @@ export async function seedHarnessProblems(prisma: PrismaClient): Promise<void> {
           title: fixture.title,
           description: `Implement ${fixture.functionName} using the supplied function signature.`,
           difficulty: 'EASY',
-          tags: ['Array', 'Functions'],
+          tags: {
+            create: ['Array', 'Functions'].map(name => ({
+              tag: { connectOrCreate: { where: { name }, create: { name } } },
+            })),
+          },
           constraints: ['Inputs and return values must be JSON-compatible.'],
           functionName: fixture.functionName,
-          numberTolerance: 0,
-          unorderedOutput: fixture.unordered,
+          outputTolerance: 0,
+          ignoreOrder: fixture.unordered,
         },
       });
       if (
@@ -126,12 +130,11 @@ export async function seedHarnessProblems(prisma: PrismaClient): Promise<void> {
           create: {
             id: test.id,
             problemId: fixture.id,
-            input: JSON.stringify(test.input),
-            expectedOutput: JSON.stringify(test.expected),
-            functionInput: test.input,
-            functionExpected:
+            input: test.input,
+            expectedOutput:
               test.expected === null ? Prisma.JsonNull : test.expected,
             isExample: test.visible,
+            isHidden: !test.visible,
             order,
           },
         });

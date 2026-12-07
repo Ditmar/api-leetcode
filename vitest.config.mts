@@ -19,7 +19,7 @@ export default defineConfig({
       'src/**/*.test.ts',
       'worker/**/*.spec.ts',
     ],
-    // Integration tests need PostgreSQL: `npm run test:integration` (API-024).
+
     exclude: ['test/integration/**', 'node_modules/**'],
     env: { NODE_ENV: 'test' },
     coverage: {

@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import type { JsonValue } from '../../domain/entities/problem.entity';
@@ -37,7 +38,7 @@ const toUpperDifficulty = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 /** A valid JavaScript-style identifier, e.g. `twoSum`. */
-const FUNCTION_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 export class CreateTestCaseDto {
   /** JSON list of arguments, e.g. `[[2, 7, 11, 15], 9]`. */
@@ -45,6 +46,7 @@ export class CreateTestCaseDto {
   input!: JsonValue[];
 
   /** JSON value the function returns, e.g. `[0, 1]`. */
+  @ValidateIf((_object, value) => value !== null)
   @IsDefined()
   expectedOutput!: JsonValue;
 

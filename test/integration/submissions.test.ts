@@ -16,30 +16,29 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
       .set('Authorization', bearer(user))
       .send({
         problemId: problem.id,
-        language: 'typescript',
-        code: 'return 1;',
+        language: 'javascript',
+        code: 'function solution() { return 1; }',
         ...body,
       });
     return { problem, res };
   }
 
-  /** The entity is serialized as is, so the id is in `_id` today (see the API-031 test below). */
-  const idOf = (body: { id?: string; _id?: string }) =>
-    (body.id ?? body._id) as string;
+  const idOf = (body: { data: { id?: string; submissionId?: string } }) =>
+    (body.data.id ?? body.data.submissionId) as string;
 
   describe('POST /api/submissions', () => {
-    it('stores the submission for the logged-in user (201)', async () => {
+    it('stores the submission for the logged-in user (202)', async () => {
       const user = await createUser(prisma);
       const { res, problem } = await submit(user);
 
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(202);
       const stored = await prisma.problemSubmission.findUniqueOrThrow({
         where: { id: idOf(res.body) },
       });
       expect(stored).toMatchObject({
         problemId: problem.id,
         userId: user.id,
-        language: 'typescript',
+        language: 'javascript',
       });
     });
 
@@ -60,38 +59,31 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
       const problem = await createProblem(prisma);
       const res = await api()
         .post('/api/submissions')
-        .send({ problemId: problem.id, language: 'typescript', code: 'x' });
+        .send({ problemId: problem.id, language: 'javascript', code: 'x' });
       expect(res.status).toBe(401);
     });
 
-    // Today the foreign key error is returned as 400 with the Prisma error text.
-    it.fails(
-      'KNOWN BUG API-031: an unknown problem answers 404 without database details',
-      async () => {
-        const user = await createUser(prisma);
-        const res = await api()
-          .post('/api/submissions')
-          .set('Authorization', bearer(user))
-          .send({ problemId: MISSING_ID, language: 'typescript', code: 'x' });
-        expect(res.status).toBe(404);
-        expect(JSON.stringify(res.body)).not.toMatch(/prisma|foreign key/i);
-      }
-    );
+    it('an unknown problem answers 404 without database details', async () => {
+      const user = await createUser(prisma);
+      const res = await api()
+        .post('/api/submissions')
+        .set('Authorization', bearer(user))
+        .send({ problemId: MISSING_ID, language: 'javascript', code: 'x' });
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toMatch(/prisma|foreign key/i);
+    });
 
-    it.fails(
-      'KNOWN BUG API-031: the response uses public field names (id, status)',
-      async () => {
-        const user = await createUser(prisma);
-        const { res } = await submit(user);
-        expect(res.body).toMatchObject({
-          id: expect.any(String),
-          status: expect.any(String),
-        });
-        expect(Object.keys(res.body).some(key => key.startsWith('_'))).toBe(
-          false
-        );
-      }
-    );
+    it('the response uses public field names (id, status)', async () => {
+      const user = await createUser(prisma);
+      const { res } = await submit(user);
+      expect(res.body.data).toMatchObject({
+        submissionId: expect.any(String),
+        status: expect.any(String),
+      });
+      expect(Object.keys(res.body).some(key => key.startsWith('_'))).toBe(
+        false
+      );
+    });
   });
 
   describe('GET /api/submissions/:id', () => {
@@ -107,7 +99,7 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
       expect(idOf(res.body)).toBe(idOf(created.body));
     });
 
-    it("answers 403 for another user's submission", async () => {
+    it("answers 404 for another user's submission", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       const { res: created } = await submit(ana);
@@ -116,7 +108,7 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
         .get(`/api/submissions/${idOf(created.body)}`)
         .set('Authorization', bearer(bob));
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
       expect(JSON.stringify(res.body)).not.toContain('return 1;');
     });
 
@@ -146,10 +138,10 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
         .set('Authorization', bearer(user));
 
       expect(res.status).toBe(200);
-      expect(res.body).toHaveLength(2);
+      expect(res.body.data.items).toHaveLength(2);
     });
 
-    it("answers 403 for another user's list", async () => {
+    it("answers 404 for another user's list", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       await submit(ana);
@@ -158,7 +150,7 @@ describe('/api/submissions and /api/users/:id/submissions', () => {
         .get(`/api/users/${ana.id}/submissions`)
         .set('Authorization', bearer(bob));
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
     it('answers 400 for an invalid page and 401 without a token', async () => {

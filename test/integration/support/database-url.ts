@@ -1,22 +1,16 @@
-/**
- * The integration tests empty every table, so they refuse to run against a database
- * that does not look like a test database.
- */
+/** Integration tests truncate tables: only this disposable database is allowed. */
 export function integrationDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
+  const value = process.env.DATABASE_URL;
+  if (!value)
+    throw new Error('DATABASE_URL is required for integration tests.');
+  const url = new URL(value);
+  if (
+    !['localhost', '127.0.0.1', 'postgres'].includes(url.hostname) ||
+    url.pathname !== '/leetcode_test'
+  ) {
     throw new Error(
-      'DATABASE_URL is required for integration tests (npm run test:integration).'
+      'Integration tests require the disposable local leetcode_test database.'
     );
   }
-
-  const name = new URL(url).pathname.replace(/^\//, '');
-  if (!/test/i.test(name) && process.env.ALLOW_INTEGRATION_DB !== 'true') {
-    throw new Error(
-      `Refusing to run integration tests on database "${name}": its name must contain "test" ` +
-        '(or set ALLOW_INTEGRATION_DB=true).'
-    );
-  }
-
-  return url;
+  return value;
 }

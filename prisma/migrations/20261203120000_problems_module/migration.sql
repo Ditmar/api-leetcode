@@ -4,7 +4,7 @@
 
 -- Problem: display number, judge settings, draft flag
 ALTER TABLE "problems" ADD COLUMN "number" SERIAL NOT NULL;
-ALTER TABLE "problems" ADD COLUMN "function_name" TEXT;
+ALTER TABLE "problems" ADD COLUMN IF NOT EXISTS "function_name" TEXT;
 ALTER TABLE "problems" ADD COLUMN "output_tolerance" DOUBLE PRECISION;
 ALTER TABLE "problems" ADD COLUMN "ignore_order" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "problems" ADD COLUMN "is_published" BOOLEAN NOT NULL DEFAULT true;

@@ -65,7 +65,6 @@ describe.skipIf(!url)('queued submissions on PostgreSQL', () => {
           title: 'Fixture',
           description: 'Test fixture',
           difficulty: 'EASY',
-          tags: [],
           constraints: [],
         },
       });
@@ -187,6 +186,7 @@ describe.skipIf(!url)('queued submissions on PostgreSQL', () => {
           input: 'visible',
           expectedOutput: '1',
           isExample: true,
+          isHidden: false,
         },
         {
           id: hiddenId,
