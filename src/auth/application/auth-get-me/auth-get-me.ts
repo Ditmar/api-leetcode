@@ -1,11 +1,13 @@
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { AuthUserId } from '../../domain/auth-user-id';
 import { UserNotFoundError } from '../../domain/errors/auth-errors';
+import { DEFAULT_USER_ROLE } from '../auth-session';
 
 export interface GetMeResponse {
   id: string;
-  name: string;
+  username: string;
   email: string;
+  role: string;
   createdAt: string;
 }
 
@@ -21,8 +23,9 @@ export class AuthGetMe {
 
     return {
       id: user.id.getValue(),
-      name: user.name.getValue(),
+      username: user.name.getValue(),
       email: user.email.getValue(),
+      role: DEFAULT_USER_ROLE,
       createdAt: user.createdAt.getValue().toISOString(),
     };
   }
