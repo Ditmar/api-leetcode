@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.1](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-07)
+
+
+### Features
+
+* **logging:** add structured request logs (API-012) ([#138](https://github.com/Ditmar/api-leetcode/issues/138)) ([4d16b91](https://github.com/Ditmar/api-leetcode/commit/4d16b914a72ff33a528c324f649c9a7e01d1aba4))
+
 # [0.2.0-rc.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0...v0.2.0-rc.0) (2026-12-07)
 
 
