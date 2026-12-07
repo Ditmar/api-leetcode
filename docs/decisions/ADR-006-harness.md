@@ -2,6 +2,13 @@
 
 ## Decision
 
+We considered two interfaces. Option A accepts a complete stdin/stdout program:
+it needs less language-specific infrastructure but does not match the function
+starter shown in the SPA. Option B wraps the student's named function, reads a
+JSON argument list and emits JSON. We choose B for JavaScript and Python to
+match the existing product. Other languages are rejected until their interface
+is implemented; a full-program fallback is not enabled implicitly.
+
 JavaScript and Python submissions implement the named function in the starter
 code. A wrapper reads a JSON list of arguments from stdin, calls the function,
 and emits one JSON result between fresh, cryptographically random markers per
@@ -88,7 +95,7 @@ RUN_HARNESS_DOCKER_TESTS=1 HARNESS_TEST_DATABASE_URL=postgresql://test:test@127.
 ```
 
 CI provisions/migrates the isolated database, pulls those exact images and enables
-this path. The local integration passed all 134 tests across 17 files, including
+this path. The local integration passed all 139 tests across 18 files, including
 both stored cases for each of the three problems in both languages. Separate
 checks verify prints, fake markers, wrong answers, exceptions, syntax errors,
 infinite loops, bounded streaming output, non-root execution, a read-only root
@@ -102,11 +109,17 @@ It is test support only. Production still uses API-030's PistonCodeRunner and it
 configured runtime versions. This evidence proves actual isolated execution and
 the shared port integration; it does not verify the target Piston deployment.
 
-Remaining work is the API-043 durable worker integration, schema reconciliation
-with API-029, and checking configured Piston in the target environment. The API-030
-branch is included here for review; its own requested review changes still need
-maintainer resolution. Keep this PR Draft until those integration requirements
-are addressed. No queue/release gate or deployment setting was enabled.
+The durable worker and API-029 schema reconciliation are implemented and tested
+in companion PR #167. They are not part of this standalone branch: its reader
+still uses the additive function_input/function_expected columns. Review #166 as
+the harness component and coordinate its merge with #167; do not deploy the two
+unreconciled schemas independently. Checking configured Piston in the target
+environment remains pending. API-030 PR #120 is included through its original
+history and retains its separate requested-changes review status. None of these
+facts prevents reviewing the harness, but green checks alone do not make the
+combined delivery ready for deployment. No queue/release gate or deployment
+setting was enabled. See docs/api044-review.md for the acceptance evidence and
+integration boundaries.
 
 ## Diagnostics when execution fails
 
