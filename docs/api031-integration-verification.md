@@ -20,6 +20,23 @@ The SPA companion uses UUID routes and display numbers, the shared CodeMirror ed
 
 ## Reproduction
 
+### Swagger contract follow-up
+
+`/docs` reads the static `openapi.yaml`. Its API-031 operations now document
+durable `202/pending` acceptance, visible-example Run, owner-only result reads,
+paginated submit history (including the compatibility user route), rate limits,
+disabled-queue `503` and hidden-case pass/fail-only results. The old synchronous
+`201` response, underscore-prefixed submission entity and foreign-owner `403`
+have been removed from those operations. Other modules' OpenAPI contracts are
+outside this follow-up.
+
+The authenticated HTTP regression suite checks that the static document includes
+the actual Run/Submit response statuses, the owner-scoped `404` contracts and the
+paginated response schema. Validate the document as described in the README and
+run `npx vitest run test/submissions/queued-submissions.http.test.ts`.
+
+### Local integration reproduction
+
 Use the isolated PostgreSQL/RabbitMQ databases described in `submission-intake.md`. Run `npm test`, `npm run test:integration`, `npm run build`, `npx tsc --noEmit -p test/tsconfig.json` and `npm run test:config` with the documented disposable database URLs. Integration tests refuse any target other than local `leetcode_test`.
 
 For the browser fixture, build this API, use the disposable local `api031_worker_test` database on port 55431, and start `scripts/local-submission-browser.cjs` with NODE_ENV=test, CODE_EXECUTION_QUEUE_ENABLED=true, RUN_HARNESS_DOCKER_TESTS=1 and DATABASE_URL=postgresql://test:test@127.0.0.1:55431/api031_worker_test. It uses only the local broker on port 56731, creates a synthetic account and the three reserved harness fixtures, and listens on 127.0.0.1:3211. It refuses existing fixture IDs. Point the SPA's API_BASE_URL at http://127.0.0.1:3211 and run it locally. Stop with Ctrl+C in an interactive terminal, or create `tmp/api031-browser.stop`. The fixture drains execution and removes its account, problems and broker queues. Remove that stop marker before another run.

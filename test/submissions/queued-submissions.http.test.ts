@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import express from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -20,6 +22,18 @@ const payload = {
   language: 'python',
   code: 'def solve(x): return x',
 };
+// Swagger serves this static document, not the legacy TypeScript descriptors.
+const apiDocument = parse(readFileSync('openapi.yaml', 'utf8')) as {
+  paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
+};
+function documentedResponses(path: string, method: string) {
+  const operation = apiDocument.paths[path]?.[method];
+  expect(
+    operation,
+    `Missing OpenAPI operation: ${method} ${path}`
+  ).toBeDefined();
+  return operation!.responses;
+}
 function app() {
   const accept = vi.fn().mockResolvedValue('accepted');
   const reads: SubmissionReadStore = {
@@ -53,6 +67,12 @@ describe('authenticated queued submission routes', () => {
         .set('Authorization', `Bearer ${token}`)
         .send(payload);
       expect(response.status).toBe(202);
+      const responses = documentedResponses(
+        `/api/submissions${mode === 'run' ? '/run' : ''}`,
+        'post'
+      );
+      expect(responses).toHaveProperty(String(response.status));
+      expect(responses).not.toHaveProperty('201');
       expect(response.body.data).toEqual({
         submissionId: expect.any(String),
         status: 'pending',
@@ -79,6 +99,12 @@ describe('authenticated queued submission routes', () => {
       .get(`/api/submissions/${id}`)
       .set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(404);
+    expect(documentedResponses('/api/submissions/{id}', 'get')).toHaveProperty(
+      String(response.status)
+    );
+    expect(
+      documentedResponses('/api/users/{id}/submissions', 'get')
+    ).toHaveProperty('404');
     expect(reads.getOwned).toHaveBeenCalledWith(id, 'owner');
     expect(
       (
@@ -122,6 +148,15 @@ describe('authenticated queued submission routes', () => {
       limit: 5,
     });
     expect(response.body.meta).toMatchObject({ currentPage: 2, perPage: 5 });
+    expect(documentedResponses('/api/submissions', 'get')['200']).toMatchObject(
+      {
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/CodeSubmissionPage' },
+          },
+        },
+      }
+    );
     accept.mockResolvedValue('pending_limit');
     const limited = await request(server)
       .post('/api/submissions')
