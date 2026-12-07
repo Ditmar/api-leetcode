@@ -15,8 +15,18 @@ export class RabbitSubmissionBroker {
   ) {}
   private failed = false;
   private returned = new Set<string>();
-  static async connect(url: string, queue = 'leetcode.submissions.v1') {
-    if (!/^amqps?:\/\//.test(url) || !/^[a-zA-Z0-9._-]{1,100}$/.test(queue))
+  static async connect(
+    url: string,
+    queue = 'leetcode.submissions.v1',
+    concurrency = 1
+  ) {
+    if (
+      !/^amqps?:\/\//.test(url) ||
+      !/^[a-zA-Z0-9._-]{1,100}$/.test(queue) ||
+      !Number.isInteger(concurrency) ||
+      concurrency < 1 ||
+      concurrency > 10
+    )
       throw new Error('Invalid broker configuration');
     const connection = await amqp.connect(url, { timeout: 5000 });
     let publisher: ConfirmChannel | undefined;
@@ -40,7 +50,7 @@ export class RabbitSubmissionBroker {
           'x-dead-letter-routing-key': `${queue}.dead`,
         },
       });
-      await consumer.prefetch(1);
+      await consumer.prefetch(concurrency);
       const broker = new RabbitSubmissionBroker(
         connection,
         publisher,

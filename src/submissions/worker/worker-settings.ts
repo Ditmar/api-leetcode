@@ -11,4 +11,10 @@ export const workerSettingsSchema = z.object({
     .string()
     .regex(/^[a-zA-Z0-9._-]{1,100}$/)
     .default('leetcode.submissions.v1'),
+  SUBMISSION_WORKER_CONCURRENCY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .default(2),
 });

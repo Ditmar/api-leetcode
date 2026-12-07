@@ -34,4 +34,27 @@ describe('worker startup gate', () => {
       }).SUBMISSION_QUEUE_NAME
     ).toBe('leetcode.submissions.v1');
   });
+  it('defaults worker concurrency to 2 and rejects unsafe values', () => {
+    const base = {
+      CODE_EXECUTION_WORKER_ENABLED: 'true',
+      RABBITMQ_URL: 'amqp://broker',
+    };
+    expect(
+      workerSettingsSchema.parse(base).SUBMISSION_WORKER_CONCURRENCY
+    ).toBe(2);
+    expect(
+      workerSettingsSchema.parse({
+        ...base,
+        SUBMISSION_WORKER_CONCURRENCY: '4',
+      }).SUBMISSION_WORKER_CONCURRENCY
+    ).toBe(4);
+    for (const bad of ['0', '11', '1.5', 'abc']) {
+      expect(
+        workerSettingsSchema.safeParse({
+          ...base,
+          SUBMISSION_WORKER_CONCURRENCY: bad,
+        }).success
+      ).toBe(false);
+    }
+  });
 });

@@ -34,7 +34,8 @@ async function main() {
         await runner.validateRuntimes();
         broker = await RabbitSubmissionBroker.connect(
           parsed.data.RABBITMQ_URL,
-          parsed.data.SUBMISSION_QUEUE_NAME
+          parsed.data.SUBMISSION_QUEUE_NAME,
+          parsed.data.SUBMISSION_WORKER_CONCURRENCY
         );
         await broker.consume(processor);
         process.stdout.write('Submission worker connected\n');
