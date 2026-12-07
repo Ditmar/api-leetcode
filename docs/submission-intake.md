@@ -133,15 +133,18 @@ and the [amqplib channel API](https://amqp-node.github.io/amqplib/channel_api.ht
 - Marco's #164 uses in-process Python execution and legacy stdin/stdout fixtures.
   This implementation selects the durable queue path rather than registering that
   local worker. Its separate API-027 seed is not imported or overwritten.
-- API-029's current branch uses JSON input/expectedOutput, outputTolerance,
-  ignoreOrder, publication flags and relational tags. This branch preserves legacy
-  text plus additive functionInput/functionExpected and different comparison-field
-  names. Reconcile that schema deliberately before merging both; do not guess or
-  cast old problem data. Existing counter column names agree.
-- The current SPA submission service still types problemId as a number, expects
-  full fields for hidden tests and lacks a system_error enum member. It must use
-  UUIDs and the explicit redacted result union before the complete SPA flow can
-  be claimed. The public API contract is documented in OpenAPI.
-- Target-environment Piston, broker, migration and full SPA-to-worker checks remain
-  required before enabling intake. Local Docker evidence does not verify a live
-  Piston deployment. Keep the PR Draft while these cross-repository gaps remain.
+- API-029 (#83) is integrated with its original commits. Canonical problem fields
+  are JSON input/expectedOutput, outputTolerance, ignoreOrder, isPublished and
+  relational tags. UUIDs identify problems; number is only a display number.
+- The reconciliation migration preserves legacy text as JSON strings and promotes
+  only explicitly configured API-044 argument arrays. Old additive columns remain
+  for upgrade compatibility; all new seeds and worker reads use the canonical fields.
+  No JSON is guessed from old text. JSON null remains a valid expected return.
+- Only active, published problems can be queued. Run includes examples that are
+  explicitly non-hidden. Public reads never return private input or expected output.
+  Progress counts only final graded submissions, excluding runs and system errors.
+- The SPA companion adapts UUID navigation, the real editor, async results and
+  owner history. Local test evidence and its PR are recorded in the integration report.
+- Target-environment Piston, broker and migration checks remain required before
+  enabling intake. Local Docker evidence does not verify a live Piston deployment.
+  No production flag or deployment setting is changed by this integration.

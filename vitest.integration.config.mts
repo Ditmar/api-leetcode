@@ -28,6 +28,7 @@ export default defineConfig({
     hookTimeout: 30_000,
     env: {
       NODE_ENV: 'test',
+      CODE_EXECUTION_QUEUE_ENABLED: 'true',
       LOG_LEVEL: 'silent',
       // Many requests come from the same IP; the rate limits are tested elsewhere.
       RATE_LIMIT_MAX: '100000',

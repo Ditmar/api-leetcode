@@ -11,13 +11,19 @@ type Row = Prisma.ProblemSubmissionGetPayload<{
   include: {
     executionResult: true;
     problem: {
-      select: { testCases: { select: { id: true; isExample: true } } };
+      select: {
+        testCases: { select: { id: true; isExample: true; isHidden: true } };
+      };
     };
   };
 }>;
 const include = {
   executionResult: true,
-  problem: { select: { testCases: { select: { id: true, isExample: true } } } },
+  problem: {
+    select: {
+      testCases: { select: { id: true, isExample: true, isHidden: true } },
+    },
+  },
 } as const;
 
 export class PrismaQueuedSubmissionStore
@@ -43,7 +49,11 @@ export class PrismaQueuedSubmissionStore
         >`SELECT clock_timestamp() AS now`;
         if (!clock) throw new Error('Database clock unavailable');
         const problem = await tx.problem.findFirst({
-          where: { id: input.submission.problemId, isActive: true },
+          where: {
+            id: input.submission.problemId,
+            isActive: true,
+            isPublished: true,
+          },
           select: { id: true },
         });
         if (!problem) return 'problem_not_found';
@@ -129,7 +139,9 @@ export class PrismaQueuedSubmissionStore
 
   private toView(row: Row): SubmissionView {
     const visible = new Set(
-      row.problem.testCases.filter(test => test.isExample).map(test => test.id)
+      row.problem.testCases
+        .filter(test => test.isExample && !test.isHidden)
+        .map(test => test.id)
     );
     const raw = row.executionResult?.testCaseResults;
     const results: SubmissionView['testResults'] = [];

@@ -331,6 +331,63 @@ describe('/api/problems (API-029)', () => {
     });
   });
 
+  it('keeps runs, pending jobs and infrastructure failures out of progress and problem status', async () => {
+    const user = await createUser(prisma);
+    const problem = await createProblem(prisma);
+    await prisma.problemSubmission.createMany({
+      data: [
+        {
+          userId: user.id,
+          problemId: problem.id,
+          language: 'javascript',
+          code: 'x',
+          mode: 'run',
+          status: 'accepted',
+        },
+        {
+          userId: user.id,
+          problemId: problem.id,
+          language: 'javascript',
+          code: 'x',
+          mode: 'submit',
+          status: 'pending',
+        },
+        {
+          userId: user.id,
+          problemId: problem.id,
+          language: 'javascript',
+          code: 'x',
+          mode: 'submit',
+          status: 'system_error',
+        },
+      ],
+    });
+    const stats = await api()
+      .get('/api/problems/stats')
+      .set('Authorization', bearer(user));
+    expect(stats.body.data).toMatchObject({ solved: 0, attempted: 0 });
+    const detail = await api()
+      .get('/api/problems/' + problem.id)
+      .set('Authorization', bearer(user));
+    expect(detail.body.data.status).toBe('unsolved');
+    await createProblemSubmission(prisma, user.id, problem.id, 'wrong_answer');
+    expect(
+      (
+        await api()
+          .get('/api/problems/' + problem.id)
+          .set('Authorization', bearer(user))
+      ).body.data.status
+    ).toBe('attempted');
+    await createProblemSubmission(prisma, user.id, problem.id, 'accepted');
+    expect(
+      (
+        await api()
+          .get('/api/problems/' + problem.id)
+          .set('Authorization', bearer(user))
+      ).body.data.status
+    ).toBe('solved');
+  });
+
   describe('POST / (create)', () => {
     it('creates the problem with tags, judge settings, test cases and starter code (201)', async () => {
       const user = await createUser(prisma);
@@ -366,6 +423,42 @@ describe('/api/problems (API-029)', () => {
         [10, true],
       ]);
       expect(stored.starterCodes).toHaveLength(2);
+    });
+
+    it('stores canonical JSON null and the worker reads API-029 cases directly', async () => {
+      const user = await createUser(prisma);
+      const res = await api()
+        .post('/api/problems')
+        .set('Authorization', bearer(user))
+        .send({
+          ...newProblem(),
+          functionName: 'add',
+          outputTolerance: 0.01,
+          ignoreOrder: true,
+          testCases: [
+            { input: [null], expectedOutput: null, isExample: true, order: 1 },
+            { input: [2], expectedOutput: [2], order: 2 },
+          ],
+        });
+      expect(res.status).toBe(201);
+      const { PrismaHarnessProblemSource } = await import(
+        '../../src/code-harness/infrastructure/prisma-harness-problem.source'
+      );
+      const source = new PrismaHarnessProblemSource(prisma);
+      const run = await source.load(res.body.data.id, 'run');
+      expect(run?.cases).toHaveLength(1);
+      expect(run?.cases[0]).toMatchObject({
+        input: [null],
+        expectedOutput: null,
+        hidden: false,
+      });
+      expect(run?.rules).toEqual({ numberTolerance: 0.01, unordered: true });
+      expect(
+        (await source.load(res.body.data.id, 'submit'))?.cases
+      ).toHaveLength(2);
+      expectNoSecrets(
+        (await api().get('/api/problems/' + res.body.data.id)).body
+      );
     });
 
     it('a draft (isPublished: false) is not shown to students', async () => {

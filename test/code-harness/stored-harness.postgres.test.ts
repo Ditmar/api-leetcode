@@ -87,7 +87,6 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
         title: 'Fixture',
         description: 'Fixture',
         difficulty: 'EASY',
-        tags: [],
         constraints: [],
         functionName,
       },
@@ -199,6 +198,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
         input: 'not JSON stdin',
         expectedOutput: 'legacy output',
         isExample: true,
+        isHidden: false,
       },
     });
     await expect(source.load(id, 'submit')).rejects.toThrow('configuration');
@@ -214,8 +214,8 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
     await prisma.testCase.create({
       data: {
         problemId: id,
-        input: '[]',
-        expectedOutput: 'null',
+        input: [],
+        expectedOutput: Prisma.JsonNull,
         functionInput: [],
         functionExpected: Prisma.JsonNull,
       },
@@ -227,7 +227,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
       prisma.testCase.create({
         data: {
           problemId: id,
-          input: '[]',
+          input: [],
           expectedOutput: '1',
           functionInput: [],
         },
@@ -237,7 +237,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
       prisma.testCase.create({
         data: {
           problemId: id,
-          input: '[]',
+          input: [],
           expectedOutput: '1',
           functionExpected: 1,
         },
@@ -250,7 +250,7 @@ describe.skipIf(!url)('persisted function harness on PostgreSQL', () => {
     await prisma.testCase.create({
       data: {
         problemId: id,
-        input: '[]',
+        input: [],
         expectedOutput: secret,
         functionInput: [],
         functionExpected: secret,

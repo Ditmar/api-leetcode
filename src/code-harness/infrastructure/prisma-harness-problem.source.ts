@@ -16,21 +16,22 @@ export class PrismaHarnessProblemSource implements HarnessProblemSource {
     if (mode !== 'run' && mode !== 'submit')
       throw new Error('Invalid execution mode');
     const problem = await this.prisma.problem.findFirst({
-      where: { id: problemId, isActive: true },
+      where: { id: problemId, isActive: true, isPublished: true },
       select: {
         id: true,
         functionName: true,
-        numberTolerance: true,
-        unorderedOutput: true,
+        outputTolerance: true,
+        ignoreOrder: true,
         testCases: {
-          where: mode === 'run' ? { isExample: true } : {},
+          where: mode === 'run' ? { isExample: true, isHidden: false } : {},
           orderBy: [{ order: 'asc' }, { id: 'asc' }],
           take: 101,
           select: {
             id: true,
             isExample: true,
-            functionInput: true,
-            functionExpected: true,
+            isHidden: true,
+            input: true,
+            expectedOutput: true,
           },
         },
       },
@@ -45,28 +46,27 @@ export class PrismaHarnessProblemSource implements HarnessProblemSource {
     if (problem.testCases.length === 0 || problem.testCases.length > 100)
       throw new Error('Expected 1 to 100 configured cases');
     if (
-      !Number.isFinite(problem.numberTolerance) ||
-      problem.numberTolerance < 0
+      !Number.isFinite(problem.outputTolerance ?? 0) ||
+      (problem.outputTolerance ?? 0) < 0
     )
       throw new Error('Invalid problem comparison tolerance');
     const cases = problem.testCases.map(test => {
-      if (!Array.isArray(test.functionInput))
+      if (!Array.isArray(test.input))
         throw new Error('Function input must be an argument list');
-      // The DB constraint distinguishes SQL NULL (not configured) from JSON null
-      // (a valid expected value). Pair validity is enforced before this reader.
+      // Canonical JSONB supports JSON null as a valid expected value.
       return {
         id: test.id,
-        input: test.functionInput as Json[],
-        expectedOutput: test.functionExpected as Json,
-        hidden: !test.isExample,
+        input: test.input as Json[],
+        expectedOutput: test.expectedOutput as Json,
+        hidden: !test.isExample || test.isHidden,
       };
     });
     return {
       id: problem.id,
       functionName: problem.functionName,
       rules: {
-        numberTolerance: problem.numberTolerance,
-        unordered: problem.unorderedOutput,
+        numberTolerance: problem.outputTolerance ?? 0,
+        unordered: problem.ignoreOrder,
       },
       cases,
     };

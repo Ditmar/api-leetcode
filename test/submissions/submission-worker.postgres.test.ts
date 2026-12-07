@@ -91,22 +91,22 @@ describe.skipIf(!url)('durable submission worker on real PostgreSQL', () => {
         title: 'Double',
         description: 'Fixture',
         difficulty: 'EASY',
-        tags: [],
         constraints: [],
         functionName: 'double',
         testCases: {
           create: [
             {
-              input: '[2]',
-              expectedOutput: '4',
+              input: [2],
+              expectedOutput: 4,
               functionInput: [2],
               functionExpected: 4,
               isExample: true,
+              isHidden: false,
               order: 0,
             },
             {
-              input: '[3]',
-              expectedOutput: '6',
+              input: [3],
+              expectedOutput: 6,
               functionInput: [3],
               functionExpected: 6,
               isExample: false,
@@ -205,7 +205,7 @@ describe.skipIf(!url)('durable submission worker on real PostgreSQL', () => {
       await jobs.finish(claim, { ...accepted, status });
     }
     expect(
-      await new PrismaProblemRepository(db).findStatsByUser(user)
+      await new PrismaProblemRepository(db).findProgressByUser(user)
     ).toMatchObject({ solved: 1, attempted: 0 });
   });
 
