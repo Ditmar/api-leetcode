@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.2](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ci:** improve pipeline quality checks and Docker publishing ([#126](https://github.com/Ditmar/api-leetcode/issues/126)) ([ab59ce4](https://github.com/Ditmar/api-leetcode/commit/ab59ce4162be2bb1f9a7ad87d5761a6f145eddb0))
+
 # [0.2.0-rc.1](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-07)
 
 
