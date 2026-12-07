@@ -61,6 +61,25 @@ describe.skipIf(process.env.RUN_HARNESS_DOCKER_TESTS !== '1')(
       },
       15000
     );
+    it.each([
+      [
+        'javascript',
+        'function solve() { console.log("before crash"); throw new Error("failure"); }',
+      ],
+      [
+        'python',
+        'def solve():\n    print("before crash", flush=True)\n    raise ValueError("failure")',
+      ],
+    ] as const)(
+      '%s retains public diagnostics when student code crashes',
+      async (language, code) => {
+        const result = await grade(language, code);
+        expect(result.status).toBe('runtime_error');
+        expect(result.passed).toBe(0);
+        expect(result.results[0]?.stdout).toContain('before crash');
+      },
+      15000
+    );
     it('terminates infinite code and bounds a streaming output flood', async () => {
       expect(
         (await grade('javascript', 'function solve() { while(true) {} }'))
@@ -71,7 +90,9 @@ describe.skipIf(process.env.RUN_HARNESS_DOCKER_TESTS !== '1')(
         'def solve():\n    while True: print("x" * 4096, flush=True)'
       );
       expect(flood.status).toBe('runtime_error');
-      expect(flood.results[0]?.stdout).toBe('');
+      expect(
+        Buffer.byteLength(flood.results[0]?.stdout ?? '')
+      ).toBeLessThanOrEqual(4096);
     }, 30000);
     it('runs without root, a writable root filesystem or networking', async () => {
       const code =

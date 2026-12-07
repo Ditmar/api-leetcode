@@ -107,3 +107,12 @@ with API-029, and checking configured Piston in the target environment. The API-
 branch is included here for review; its own requested review changes still need
 maintainer resolution. Keep this PR Draft until those integration requirements
 are addressed. No queue/release gate or deployment setting was enabled.
+
+## Diagnostics when execution fails
+
+Visible cases retain up to 4 KiB of captured student stdout even if execution
+crashes, times out or exceeds the output limit. A partial final UTF-8 character
+is omitted. Verdicts remain based on execution and external comparison, never
+on diagnostic text. Hidden cases still return only pass/fail. Real isolated
+JavaScript/Python regressions cover printing before an exception; additional
+checks cover timeout/output failure, size bounds, valid UTF-8 and private redaction.
