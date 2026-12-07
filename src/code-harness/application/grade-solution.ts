@@ -12,6 +12,13 @@ import type {
 
 const MAX_OUTPUT_BYTES = 65536;
 const MAX_PRINT_BYTES = 4096;
+function boundedPrints(value: string): string {
+  // Omit a final partial UTF-8 character instead of returning a replacement glyph.
+  return new TextDecoder().decode(
+    Buffer.from(value).subarray(0, MAX_PRINT_BYTES),
+    { stream: true }
+  );
+}
 const priority: Record<Verdict, number> = {
   accepted: 0,
   wrong_answer: 1,
@@ -61,6 +68,7 @@ export class GradeSolution {
           stdin: program.stdin,
           maxOutputBytes: MAX_OUTPUT_BYTES,
         });
+        stdout = boundedPrints(output.stdout);
         if (output.timedOut) verdict = 'time_limit_exceeded';
         else if (output.compileError) verdict = 'compile_error';
         else if (
@@ -97,11 +105,7 @@ export class GradeSolution {
               const prints =
                 output.stdout.slice(0, start) +
                 output.stdout.slice(end + program.end.length);
-              // Streaming decode omits an incomplete final UTF-8 sequence.
-              stdout = new TextDecoder().decode(
-                Buffer.from(prints).subarray(0, MAX_PRINT_BYTES),
-                { stream: true }
-              );
+              stdout = boundedPrints(prints);
             } catch {
               verdict = 'runtime_error';
             }
