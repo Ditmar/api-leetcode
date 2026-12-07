@@ -1,35 +1,55 @@
 name: CI
 
 on:
+  push:
+    branches-ignore: [next, master]
   pull_request:
-    branches:
-      - next
-      - master
-
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ditmar/api-leetcode
 
 jobs:
-  validate:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
-      # `prisma generate` solo necesita que la variable exista; no se conecta.
+      # Prisma generates the client without connecting to a database.
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      - name: Prisma generate
-        run: npx prisma generate
-      - name: Run test
-        run: npm test
-      - name: Build app
-        run: npm run build
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
       - name: Test configuration validation
         run: node --test scripts/config.test.cjs
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev
+      - name: Read image metadata
+        if: github.event_name != 'push' || (github.ref != 'refs/heads/master' && github.ref != 'refs/heads/next')
+        id: metadata
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+        if: steps.metadata.outcome == 'success'
+      - name: Build development image
+        if: steps.metadata.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          push: false
+          tags: ${{ env.IMAGE }}:${{ steps.metadata.outputs.version }}-${{ steps.metadata.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
