@@ -168,7 +168,7 @@ Swagger UI is not registered when `config.app.nodeEnv` is set to `production`. T
 | Courses | `/api/courses` | Course retrieval and enrollment. |
 | Contests | `/api/contests` | Contest retrieval, creation, and registration. |
 | Tests | `/api/tests` | Test retrieval, session creation, and submission. |
-| Submissions | `/api/submissions`, `/api/users/{id}/submissions` | Solution submission and retrieval. |
+| Submissions | `/api/submissions`, `/api/submissions/run`, `/api/submissions/{id}`, `/api/users/{id}/submissions` | Durable Run/Submit intake (`202/pending`), owner-only results and paginated submit history. |
 
 For detailed endpoint contracts, refer to `openapi.yaml`.
 
@@ -589,7 +589,7 @@ DATABASE_URL=postgresql://leetcode:leetcode@localhost:5433/leetcode_test npm run
 | `contests.test.ts` | `/api/contests` (list, stats, detail, register, create) |
 | `submissions.test.ts` | `/api/submissions`, `/:id`, `/api/users/:id/submissions` |
 
-Every route has at least one success test and one failure test, and access control is checked (another user's session, submission or list → `403`).
+Every route has at least one success test and one failure test, and access control is checked. API-031 returns `404` for another user's submission or history so ownership is not disclosed; other modules retain their own access-error contracts.
 
 **Known bugs** are written as `it.fails('KNOWN BUG <ticket>: …')`: the test describes the correct behavior and is expected to fail today. When the ticket is fixed, Vitest reports it as passing unexpectedly → remove `.fails`.
 
