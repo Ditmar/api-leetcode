@@ -42,6 +42,10 @@ import { SubmissionsController } from './submissions/infrastructure/controllers/
 import { PrismaSubmissionRepository } from './submissions/infrastructure/persistence/prisma-submission.repository';
 import { DefaultExecutionWorker } from './submissions/infrastructure/services/default-execution-worker';
 
+import { UserService } from './user/application/user-service';
+import { UserController } from './user/infrastructure/controller/user.controller';
+import { UserPrismaRepository } from './user/infrastructure/repository/user-prisma.repository';
+
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
 import { GetTestsUseCase } from './tests/application/get-tests/GetTestsUseCase';
@@ -57,6 +61,7 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: SubmissionsController;
+  users: UserController;
 }
 
 /**
@@ -72,6 +77,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const contestRepository = new PrismaContestRepository(prisma);
   const problemRepository = new PrismaProblemRepository(prisma);
   const submissionRepository = new PrismaSubmissionRepository(prisma);
+  const userRepository = new UserPrismaRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -119,5 +125,6 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetSubmissionByIdUseCase(submissionRepository),
       new GetSubmissionsByUserUseCase(submissionRepository)
     ),
+    users: new UserController(new UserService(userRepository)),
   };
 };

@@ -9,6 +9,7 @@ import { createCourseRoutes } from './course/infrastructure/routes/course-routes
 import { createContestRoutes } from './contests/infrastructure/contests.router';
 import { createProblemsRouter } from './problems/infrastructure/problems.router';
 import { createSubmissionsRouter } from './submissions/infrastructure/submissions.router';
+import { createUserRoutes } from './user/infrastructure/routes/user.routes';
 import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
@@ -53,6 +54,7 @@ export const createApp = (deps: AppDependencies): Application => {
         auth: '/api/auth',
         tests: '/api/tests',
         courses: '/api/courses',
+        users: '/api/users',
       },
     });
   });
@@ -89,13 +91,14 @@ export const createApp = (deps: AppDependencies): Application => {
   });
 
   // API-006 (#60): legacy /api/user routes are disabled; code remains in Git history.
-  // Profile/statistics replacement: API-032 (https://github.com/Ditmar/api-leetcode/issues/86).
+  // API-032 profile endpoints only; statistics and badges remain pending API-031.
   app.use('/api/auth', createAuthRoutes(deps.controllers.auth));
   app.use('/api/tests', createTestRoutes(deps.controllers.tests));
   app.use('/api/courses', createCourseRoutes(deps.controllers.course));
   app.use('/api/contests', createContestRoutes(deps.controllers.contests));
   app.use('/api/problems', createProblemsRouter(deps.controllers.problems));
   app.use('/api', createSubmissionsRouter(deps.controllers.submissions));
+  app.use('/api/users', createUserRoutes(deps.controllers.users));
 
   app.use('*', (req: Request, res: Response) => {
     res.status(404).json({

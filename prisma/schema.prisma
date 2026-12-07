@@ -14,19 +14,25 @@ datasource db {
 // MODELO EXISTENTE - User
 // ============================================
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String
-  password  String
-  createdAt DateTime @default(now()) @map("created_at")
+  id                 String   @id @default(uuid())
+  email              String   @unique
+  username           String   @unique
+  name               String
+  password           String
+  bio                String?  @db.VarChar(256)
+  avatarUrl          String?  @map("avatar_url")
+  avatarData         Bytes?   @map("avatar_data")
+  avatarContentType  String?  @map("avatar_content_type")
+  preferences        Json     @default("{\"defaultLanguage\":\"javascript\",\"theme\":\"system\",\"editorFontSize\":14,\"editorTabSize\":2}")
+  createdAt          DateTime @default(now()) @map("created_at")
 
   // Relations
-  testSessions       TestSession[]
-  submissions        Submission[]
-  refreshTokens      RefreshToken[]
-  enrollments        Enrollment[]
+  testSessions         TestSession[]
+  submissions          Submission[]
+  refreshTokens        RefreshToken[]
+  enrollments          Enrollment[]
   contestRegistrations ContestRegistration[]
-  problemSubmissions ProblemSubmission[]
+  problemSubmissions   ProblemSubmission[]
 
   @@map("users")
 }

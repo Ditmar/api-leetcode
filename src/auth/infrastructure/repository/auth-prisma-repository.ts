@@ -15,6 +15,7 @@ export class AuthPrismaRepository implements AuthRepository {
     const createdUser = await this.prisma.user.create({
       data: {
         id: user.id.getValue(),
+        username: this.createUsername(user.id.getValue()),
         name: user.name.getValue(),
         email: user.email.getValue(),
         password: user.password.getValue(),
@@ -29,6 +30,10 @@ export class AuthPrismaRepository implements AuthRepository {
       createdUser.password,
       createdUser.createdAt
     );
+  }
+
+  private createUsername(id: string): string {
+    return `user_${id.replace(/-/g, '')}`;
   }
 
   async findByEmail(email: AuthUserEmail): Promise<AuthUser | null> {
