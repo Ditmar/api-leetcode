@@ -7,16 +7,18 @@ import { InvalidCredentialsError } from '../../domain/errors/auth-errors';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshToken } from '../../domain/refresh-token';
+import { getAccessTokenExpiresAt } from '../auth-session';
 
 export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
+  expiresAt: number;
   user: {
     id: string;
-    name: string;
+    username: string;
     email: string;
-    createdAt: string;
     role: 'user' | 'admin';
+    createdAt: string;
   };
 }
 
@@ -78,12 +80,13 @@ export class AuthLogin {
     return {
       accessToken,
       refreshToken: refreshTokenValue,
+      expiresAt: getAccessTokenExpiresAt(accessToken),
       user: {
         id: user.id.getValue(),
-        name: user.name.getValue(),
+        username: user.name.getValue(),
         email: user.email.getValue(),
-        createdAt: user.createdAt.getValue().toISOString(),
         role: user.role === 'ADMIN' ? 'admin' : 'user',
+        createdAt: user.createdAt.getValue().toISOString(),
       },
     };
   }

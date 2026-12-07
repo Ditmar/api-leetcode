@@ -15,7 +15,7 @@ prisma
     logger.info('Connected to PostgreSQL database');
   })
   .catch((error: Error) => {
-    logger.error(`Failed to connect to database: ${error.message}`);
+    logger.error({ err: error }, 'Failed to connect to database');
     process.exit(1);
   });
 

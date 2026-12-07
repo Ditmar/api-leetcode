@@ -4,7 +4,7 @@ import { UserNotFoundError } from '../../domain/errors/auth-errors';
 
 export interface GetMeResponse {
   id: string;
-  name: string;
+  username: string;
   email: string;
   role: 'user' | 'admin';
   createdAt: string;
@@ -22,7 +22,7 @@ export class AuthGetMe {
 
     return {
       id: user.id.getValue(),
-      name: user.name.getValue(),
+      username: user.name.getValue(),
       email: user.email.getValue(),
       role: user.role === 'ADMIN' ? 'admin' : 'user',
       createdAt: user.createdAt.getValue().toISOString(),

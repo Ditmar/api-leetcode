@@ -16,6 +16,7 @@ import { AuthLogin } from '../../application/auth-login/auth-login';
 import { AuthGetMe } from '../../application/auth-get-me/auth-get-me';
 import { AuthRefreshToken } from '../../application/auth-refresh-token/auth-refresh-token';
 import { AuthLogout } from '../../application/auth-logout/auth-logout';
+import { DEFAULT_USER_ROLE } from '../../application/auth-session';
 
 //  FIX: Use dependency injection instead of global singleton
 export class ExpressAuthController {
@@ -29,9 +30,10 @@ export class ExpressAuthController {
 
   async signup(req: Request, res: Response): Promise<void> {
     try {
-      const { name, email, password } = req.body;
+      const { username, name, email, password } = req.body;
+      const userName = username ?? name;
 
-      if (!name || !email || !password) {
+      if (!userName || !email || !password) {
         res.status(400).json({
           error: 'Missing required fields',
           message: 'Name, email and password are required',
@@ -39,13 +41,20 @@ export class ExpressAuthController {
         return;
       }
 
-      const user = await this.signupUseCase.execute(name, email, password);
+      const user = await this.signupUseCase.execute(userName, email, password);
 
       logger.info(`User registered successfully: ${user.email.getValue()}`);
 
       res.status(201).json({
-        message: 'User registered successfully',
-        user: user.toJSON(),
+        data: {
+          user: {
+            id: user.id.getValue(),
+            username: user.name.getValue(),
+            email: user.email.getValue(),
+            role: DEFAULT_USER_ROLE,
+            createdAt: user.createdAt.getValue().toISOString(),
+          },
+        },
       });
     } catch (error) {
       if (error instanceof UserAlreadyExistsError) {
@@ -80,7 +89,7 @@ export class ExpressAuthController {
       }
 
       //  FIX: All other errors are 500
-      logger.error({ message: 'Unexpected error in signup', error });
+      logger.error({ err: error }, 'Unexpected error in signup');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error creating user',
@@ -104,7 +113,7 @@ export class ExpressAuthController {
 
       logger.info(`User logged in successfully: ${email}`);
 
-      res.status(200).json(result);
+      res.status(200).json({ data: result });
     } catch (error) {
       if (error instanceof InvalidCredentialsError) {
         res.status(401).json({
@@ -128,7 +137,7 @@ export class ExpressAuthController {
       }
 
       //  FIX: Everything else is 500
-      logger.error({ message: 'Unexpected error in login', error });
+      logger.error({ err: error }, 'Unexpected error in login');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error logging in',
@@ -150,7 +159,7 @@ export class ExpressAuthController {
 
       const user = await this.getMeUseCase.execute(userId);
 
-      res.status(200).json(user);
+      res.status(200).json({ data: { user } });
     } catch (error) {
       if (error instanceof UserNotFoundError) {
         res.status(404).json({
@@ -160,7 +169,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in getMe', error });
+      logger.error({ err: error }, 'Unexpected error in getMe');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error getting user information',
@@ -184,7 +193,7 @@ export class ExpressAuthController {
 
       logger.info('Access token refreshed successfully');
 
-      res.status(200).json(result);
+      res.status(200).json({ data: result });
     } catch (error) {
       if (error instanceof RefreshTokenNotFoundError) {
         res.status(404).json({
@@ -210,7 +219,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in refreshToken', error });
+      logger.error({ err: error }, 'Unexpected error in refreshToken');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error refreshing token',
@@ -234,9 +243,7 @@ export class ExpressAuthController {
 
       logger.info('User logged out successfully');
 
-      res.status(200).json({
-        message: 'Logged out successfully',
-      });
+      res.status(204).send();
     } catch (error) {
       if (error instanceof RefreshTokenNotFoundError) {
         res.status(404).json({
@@ -246,7 +253,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in logout', error });
+      logger.error({ err: error }, 'Unexpected error in logout');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error logging out',

@@ -75,9 +75,9 @@ describe('API-026 authentication roles', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.role).toBe('admin');
+    expect(response.body.data.user.role).toBe('admin');
 
-    const payload = jwt.verify(response.body.accessToken, config.JWT.secret);
+    const payload = jwt.verify(response.body.data.accessToken, config.JWT.secret);
 
     expect(payload).toMatchObject({
       role: 'ADMIN',
@@ -93,12 +93,12 @@ describe('API-026 authentication roles', () => {
     expect(login.status).toBe(200);
 
     const response = await request(app).post('/api/auth/refresh').send({
-      refreshToken: login.body.refreshToken,
+      refreshToken: login.body.data.refreshToken,
     });
 
     expect(response.status).toBe(200);
 
-    const payload = jwt.verify(response.body.accessToken, config.JWT.secret);
+    const payload = jwt.verify(response.body.data.accessToken, config.JWT.secret);
 
     expect(payload).toMatchObject({
       role: 'ADMIN',
@@ -115,10 +115,10 @@ describe('API-026 authentication roles', () => {
 
     const response = await request(app)
       .get('/api/auth/me')
-      .set('Authorization', `Bearer ${login.body.accessToken}`);
+      .set('Authorization', `Bearer ${login.body.data.accessToken}`);
 
     expect(response.status).toBe(200);
-    expect(response.body.role).toBe('admin');
+    expect(response.body.data.user.role).toBe('admin');
   });
 
   it('devuelve el rol user en GET /auth/me', async () => {
@@ -137,9 +137,9 @@ describe('API-026 authentication roles', () => {
 
     const response = await request(app)
       .get('/api/auth/me')
-      .set('Authorization', `Bearer ${login.body.accessToken}`);
+      .set('Authorization', `Bearer ${login.body.data.accessToken}`);
 
     expect(response.status).toBe(200);
-    expect(response.body.role).toBe('user');
+    expect(response.body.data.user.role).toBe('user');
   });
 });
