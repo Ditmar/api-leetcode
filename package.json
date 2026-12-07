@@ -10,7 +10,7 @@
     "lint": "npx eslint \"src/**/*.ts\"",
     "lint:fix": "npx eslint \"src/**/*.ts\" --fix",
     "format": "npx prettier --write src/**/*.ts",
-    "prepare": "npx husky install",
+    "prepare": "husky",
     "test": "vitest run",
     "test:config": "npm run build && node --test scripts/config.test.cjs",
     "db:up": "docker compose -f ./local-database/database.yaml up -d",
