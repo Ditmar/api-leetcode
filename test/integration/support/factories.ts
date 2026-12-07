@@ -1,0 +1,183 @@
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
+import { config } from '@config';
+
+import type { Prisma, PrismaClient } from '@prisma/client';
+
+/**
+ * Factories: each test creates only the rows it needs (API-024 allows factories
+ * until the seed of API-027 exists). Every value can be overridden.
+ */
+
+export const DEFAULT_PASSWORD = 'Password123!';
+
+export interface TestUser {
+  id: string;
+  email: string;
+  name: string;
+  password: string;
+  /** Valid access token for `Authorization: Bearer <token>`. */
+  token: string;
+}
+
+export async function createUser(
+  prisma: PrismaClient,
+  overrides: Partial<{ email: string; name: string; password: string }> = {}
+): Promise<TestUser> {
+  const password = overrides.password ?? DEFAULT_PASSWORD;
+  const user = await prisma.user.create({
+    data: {
+      email: overrides.email ?? `user-${randomUUID()}@test.dev`,
+      name: overrides.name ?? 'Test User',
+      // Low cost: the hash format is the same, the tests are faster.
+      password: await bcrypt.hash(password, 4),
+    },
+  });
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    password,
+    token: signAccessToken(user.id, user.email),
+  };
+}
+
+/** Same payload and algorithm as `AuthLogin`. */
+export function signAccessToken(
+  id: string,
+  email: string,
+  options: jwt.SignOptions = {}
+): string {
+  return jwt.sign({ id, email }, config.JWT.secret, {
+    algorithm: 'HS256',
+    expiresIn: 3600,
+    ...options,
+  });
+}
+
+export const bearer = (user: Pick<TestUser, 'token'>) => `Bearer ${user.token}`;
+
+export function createCourse(
+  prisma: PrismaClient,
+  data: Partial<Prisma.CourseCreateInput> = {}
+) {
+  return prisma.course.create({
+    data: {
+      title: 'Algorithms 101',
+      description: 'Learn the basics of algorithms.',
+      numberOfLessons: 10,
+      ...data,
+    },
+  });
+}
+
+export function createCompany(prisma: PrismaClient, name = 'Acme') {
+  return prisma.company.create({ data: { name } });
+}
+
+/** A test with one MCQ question (correct answer "B") and one programming question. */
+export async function createTestWithQuestions(
+  prisma: PrismaClient,
+  data: Partial<Prisma.TestUncheckedCreateInput> = {}
+) {
+  const test = await prisma.test.create({
+    data: {
+      name: 'Frontend interview',
+      description: 'A short timed test.',
+      difficulty: 'EASY',
+      duration: 30,
+      ...data,
+    },
+  });
+
+  const mcq = await prisma.question.create({
+    data: {
+      testId: test.id,
+      type: 'MCQ',
+      text: 'What is 1 + 1?',
+      difficulty: 'EASY',
+      points: 2,
+      order: 1,
+      options: [
+        { id: 'A', text: '1' },
+        { id: 'B', text: '2' },
+      ],
+      correctAnswer: ['B'],
+    },
+  });
+
+  const programming = await prisma.question.create({
+    data: {
+      testId: test.id,
+      type: 'PROGRAMMING',
+      text: 'Return the sum of a and b.',
+      difficulty: 'EASY',
+      points: 3,
+      order: 2,
+      programmingData: {
+        starterCode: 'function sum(a, b) {}',
+        testCases: [{ input: '1 2', expectedOutput: '3' }],
+      },
+    },
+  });
+
+  return { test, mcq, programming };
+}
+
+export async function createProblem(
+  prisma: PrismaClient,
+  data: Partial<Prisma.ProblemCreateInput> = {}
+) {
+  const slug = data.slug ?? `two-sum-${randomUUID().slice(0, 8)}`;
+  return prisma.problem.create({
+    data: {
+      slug,
+      title: 'Two Sum',
+      description: 'Find two numbers that add up to a target.',
+      difficulty: 'EASY',
+      tags: ['Array', 'Hash Table'],
+      constraints: ['2 <= nums.length <= 10^4'],
+      ...data,
+      testCases: {
+        create: [
+          {
+            input: '[2,7,11,15]\n9',
+            expectedOutput: '[0,1]',
+            isExample: true,
+            order: 1,
+          },
+          {
+            input: '[3,3]\n6',
+            expectedOutput: '[0,1]',
+            isExample: false,
+            order: 2,
+          },
+        ],
+      },
+      starterCodes: {
+        create: [{ language: 'typescript', code: 'function twoSum() {}' }],
+      },
+    },
+  });
+}
+
+export function createContest(
+  prisma: PrismaClient,
+  data: Partial<Prisma.ContestCreateInput> = {}
+) {
+  const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  return prisma.contest.create({
+    data: {
+      title: 'Weekly Contest 1',
+      description: 'Four problems in 90 minutes.',
+      difficulty: 'MEDIUM',
+      status: 'upcoming',
+      startTime: start,
+      endTime: new Date(start.getTime() + 90 * 60 * 1000),
+      durationMins: 90,
+      ...data,
+    },
+  });
+}
