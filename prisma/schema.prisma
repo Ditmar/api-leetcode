@@ -304,22 +304,27 @@ model ContestRegistration {
 }
 
 // ============================================
-// Problem — a LeetCode-style coding problem
+// Problem — a LeetCode-style coding problem (API-029)
 // ============================================
 model Problem {
   id              String   @id @default(uuid())
+  number          Int      @unique @default(autoincrement()) // shown in the UI, used for ordering
   slug            String   @unique            // e.g. "two-sum"
   title           String
-  description     String   @db.Text
-  difficulty      String                      // 'EASY' | 'MEDIUM' | 'HARD'
-  tags            String[]                    // e.g. ["Array", "Hash Table"]
+  description     String   @db.Text           // Markdown
+  difficulty      String                      // 'EASY' | 'MEDIUM' | 'HARD' (JSON API: lowercase)
   constraints     String[] @db.Text           // list of constraint strings
-  isActive        Boolean  @default(true)     @map("is_active")
+  functionName    String?  @map("function_name")    // function the student writes (X-004 harness)
+  outputTolerance Float?   @map("output_tolerance") // optional number tolerance when comparing outputs
+  ignoreOrder     Boolean  @default(false)    @map("ignore_order") // "order does not matter" in outputs
+  isPublished     Boolean  @default(true)     @map("is_published") // drafts are hidden from students
+  isActive        Boolean  @default(true)     @map("is_active")    // false = soft deleted
   acceptedCount   Int      @default(0)        @map("accepted_count")
   submissionCount Int      @default(0)        @map("submission_count")
   createdAt       DateTime @default(now())    @map("created_at")
   updatedAt       DateTime @updatedAt         @map("updated_at")
 
+  tags               ProblemTag[]
   testCases          TestCase[]
   starterCodes       StarterCode[]
   problemSubmissions ProblemSubmission[]
@@ -331,15 +336,46 @@ model Problem {
 }
 
 // ============================================
+// Tag — a problem topic, e.g. "Array"
+// ============================================
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  problems ProblemTag[]
+
+  @@map("tags")
+}
+
+// ============================================
+// ProblemTag — many-to-many between Problem and Tag
+// ============================================
+model ProblemTag {
+  problemId String @map("problem_id")
+  tagId     String @map("tag_id")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([problemId, tagId])
+  @@index([tagId])
+  @@map("problem_tags")
+}
+
+// ============================================
 // TestCase — input/output pairs for a problem
+// input: JSON list of arguments; expectedOutput: JSON value (X-004).
+// Hidden test cases and expected outputs never leave the API (API-016).
 // ============================================
 model TestCase {
   id             String  @id @default(uuid())
   problemId      String  @map("problem_id")
-  input          String  @db.Text
-  expectedOutput String  @db.Text             @map("expected_output")
+  input          Json
+  expectedOutput Json                         @map("expected_output")
   explanation    String? @db.Text
   isExample      Boolean @default(false)      @map("is_example") // shown in problem description
+  isHidden       Boolean @default(true)       @map("is_hidden")  // only used by the judge
   order          Int     @default(0)
 
   problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
@@ -355,7 +391,7 @@ model TestCase {
 model StarterCode {
   id        String @id @default(uuid())
   problemId String @map("problem_id")
-  language  String // 'java' | 'typescript' | 'cpp'
+  language  String // 'javascript' | 'typescript' | 'python' | ...
   code      String @db.Text
 
   problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)

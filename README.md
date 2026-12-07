@@ -337,7 +337,7 @@ Tests use Vitest and Supertest for automated unit and HTTP route testing.
 ### Requirements
 
 - Node.js `>=22.20.0`
-- `npm install` (no database or Docker is needed for the current tests)
+- `npm install` (no database or Docker is needed for `npm test`; the integration tests need PostgreSQL, see below)
 
 ### Scripts
 
@@ -518,6 +518,51 @@ test/
 Follow the testing conventions already used by the repository.
 
 Tests should cover the relevant business rules, expected results, and error conditions.
+
+#### Integration tests (API-024)
+
+`test/integration/` calls the **real routes** (Supertest + `createApp` + `createContainer`) against a **real PostgreSQL**. They catch wrong status codes, wrong response shapes, missing migrations and access-control bugs.
+
+```bash
+# 1. A throwaway database (its name must contain "test": every file empties all tables)
+docker run -d --name leetcode-test-db -p 5433:5432 \
+  -e POSTGRES_USER=leetcode -e POSTGRES_PASSWORD=leetcode -e POSTGRES_DB=leetcode_test postgres:16
+
+# 2. Run them (the global setup runs `prisma migrate deploy` first)
+DATABASE_URL=postgresql://leetcode:leetcode@localhost:5433/leetcode_test npm run test:integration
+```
+
+- `npm test` does **not** run them (no database needed). CI runs them in the `integration` job with a Postgres service.
+- Data comes from factories (`test/integration/support/factories.ts`), not from the seed, so each test creates only what it needs. Tables are emptied before every test.
+- Rate limits are raised for this run (`RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`), because all requests come from one IP.
+- `SKIP_MIGRATE=true` skips the migration step when the schema is already applied.
+
+| File | Routes |
+| :-- | :-- |
+| `health.test.ts` | `/`, `/health`, `/health/live`, `/health/ready`, unknown routes |
+| `auth.test.ts` | `/api/auth/signup`, `login`, `me`, `refresh`, `logout` |
+| `courses.test.ts` | `/api/courses`, `/:id`, `/:id/enroll`, `/me/courses` |
+| `tests.test.ts` | `/api/tests`, `/:id`, `/:id/start`, `/:id/questions`, `/:id/submit` |
+| `problems.test.ts` | `/api/problems` (list, tags, stats, detail, slug, create, update, delete) |
+| `contests.test.ts` | `/api/contests` (list, stats, detail, register, create) |
+| `submissions.test.ts` | `/api/submissions`, `/:id`, `/api/users/:id/submissions` |
+
+Every route has at least one success test and one failure test, and access control is checked (another user's session, submission or list → `403`).
+
+**Known bugs** are written as `it.fails('KNOWN BUG <ticket>: …')`: the test describes the correct behavior and is expected to fail today. When the ticket is fixed, Vitest reports it as passing unexpectedly → remove `.fails`.
+
+| Test | Today | Ticket |
+| :-- | :-- | :-- |
+| A refresh token cannot be used twice | `200` | API-009 |
+| Enrolling in an unknown course → `404` | `500` | API-013 |
+| Submitting a test twice → `409` without DB details | `400` + Prisma text | API-014 |
+| `x-user-id` alone is not a login | `201` | API-001 |
+| A normal user cannot create problems | `201` | API-026 |
+| Empty contest body → `400` without DB details | `500` + Prisma text | API-008 |
+| Unknown problem in a submission → `404` | `400` + Prisma text | API-031 |
+| Submission JSON uses `id`, `status` (not `_id`) | `_id`, `_status`… | API-031 |
+
+## 🤝 Contributing
 
 ### 7. Run project checks
 
@@ -729,6 +774,27 @@ These instructions describe the deployment procedure supported by the repository
 ## License
 
 ISC, as declared in `package.json`.
+
+## Problems module (API-029)
+
+`/api/problems` follows the ADR-003 contract: success `{ data, meta? }`, errors `{ code, message, details? }`, lowercase `difficulty` (`easy | medium | hard`; queries and bodies accept any case).
+
+| Route | Auth | Notes |
+| :-- | :-- | :-- |
+| `GET /api/problems` | optional | `search`, `difficulty`, `tag`, `status`, `page`, `pageSize` (1–100). Ordered by `number`. |
+| `GET /api/problems/tags` | public | Tags of visible problems, sorted. |
+| `GET /api/problems/stats` | optional | `total` + `byDifficulty` for everyone; `solved`, `attempted`, `unsolved` when logged in. |
+| `GET /api/problems/:id` · `/slug/:slug` | optional | Detail with `examples` and `starterCodes`. |
+| `POST` · `PATCH /:id` · `DELETE /:id` | required | Create (409 `PROBLEM_SLUG_TAKEN`), update, soft delete. Roles come with API-026. |
+
+- **Optional auth:** without `Authorization` the request is anonymous. If a token is sent it must be valid (401 otherwise), so the BFF can refresh instead of silently showing the anonymous view.
+- **Status** (`solved`, `attempted`, `unsolved`) comes from `problem_submissions` of the logged-in user. Anonymous users have nothing solved or attempted.
+- **Visible problems** are active (not soft-deleted) and published. Drafts (`isPublished: false`) and deleted problems answer `404 PROBLEM_NOT_FOUND`.
+- **Never sent to the client (API-016):** `expectedOutput`, hidden test cases, test cases that are not examples, `outputTolerance`, `ignoreOrder`. Response DTOs are white lists.
+- **Judge data (X-004):** `functionName`, test case `input` as a JSON list of arguments, `expectedOutput` as JSON, optional `outputTolerance` and `ignoreOrder`.
+- **Migration** `20261203120000_problems_module` keeps existing rows: problems get a `number` by creation date, `problems.tags` (TEXT[]) moves to `tags` + `problem_tags`, test case input/output become JSON strings, and non-example test cases become hidden.
+- Documented in `openapi.yaml` and in Swagger (`/api-docs`).
+- Example data for problems belongs to the seed (API-027).
 
 ## Architecture
 

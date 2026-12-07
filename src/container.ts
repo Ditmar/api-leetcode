@@ -26,6 +26,7 @@ import { CoursePrismaRepository } from './course/infrastructure/repository/cours
 import { EnrollmentPrismaRepository } from './course/infrastructure/repository/enrollment-prisma-repository';
 
 import { CreateProblemUseCase } from './problems/application/use-cases/create-problem.use-case';
+import { DeleteProblemUseCase } from './problems/application/use-cases/delete-problem.use-case';
 import { GetProblemByIdUseCase } from './problems/application/use-cases/get-problem-by-id.use-case';
 import { GetProblemBySlugUseCase } from './problems/application/use-cases/get-problem-by-slug.use-case';
 import { GetProblemsUseCase } from './problems/application/use-cases/get-problems.use-case';
@@ -109,7 +110,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetStatsUseCase(problemRepository),
       new CreateProblemUseCase(problemRepository),
       new UpdateProblemUseCase(problemRepository),
-      problemRepository
+      new DeleteProblemUseCase(problemRepository)
     ),
     submissions: new SubmissionsController(
       new CreateSubmissionUseCase(
