@@ -53,7 +53,7 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *         name: page
    *         schema: { type: integer, default: 1 }
    *       - in: query
-   *         name: limit
+   *         name: pageSize
    *         schema: { type: integer, default: 10 }
    *       - in: query
    *         name: status

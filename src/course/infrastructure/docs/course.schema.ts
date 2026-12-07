@@ -21,6 +21,7 @@ export const courseSchemas = {
         type: 'array',
         items: { $ref: '#/components/schemas/CourseResponse' },
       },
+      meta: { $ref: '#/components/schemas/PageMetadata' },
       pagination: { $ref: '#/components/schemas/PaginationMeta' },
     },
   },

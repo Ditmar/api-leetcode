@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { sendPaginatedData } from '../../../share/infrastructure/http-response';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
 import { StartTestUseCase } from '../../application/start-test/StartTestUseCase';
@@ -25,6 +26,7 @@ export class TestController {
     try {
       const {
         page = 1,
+        pageSize,
         limit = 10,
         search,
         companyId,
@@ -53,17 +55,14 @@ export class TestController {
 
       const result = await this.getTestsUseCase.execute({
         page: Number(page),
-        limit: Number(limit),
+        limit: Number(pageSize ?? limit),
         search: search as string | undefined,
         companyId: companyId as string | undefined,
         difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
         orderBy: orderBy as string | undefined,
       });
 
-      res.status(200).json({
-        success: true,
-        ...result,
-      });
+      sendPaginatedData(res, result.data, result.pagination);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';

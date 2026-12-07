@@ -91,11 +91,14 @@ export class SubmissionsController {
       }
 
       const page = this.parsePositiveInteger(req.query.page, 1);
-      const limit = this.parsePositiveInteger(req.query.limit, 20);
+      const limit = this.parsePositiveInteger(
+        req.query.pageSize ?? req.query.limit,
+        20
+      );
       if (page === null || limit === null) {
         res
           .status(400)
-          .json({ message: 'page and limit must be positive integers' });
+          .json({ message: 'page and pageSize must be positive integers' });
         return;
       }
 

@@ -33,6 +33,16 @@ const options: swaggerJsdoc.Options = {
         },
       },
       schemas: {
+        PageMetadata: {
+          type: 'object',
+          required: ['page', 'pageSize', 'total', 'totalPages'],
+          properties: {
+            page: { type: 'integer' },
+            pageSize: { type: 'integer' },
+            total: { type: 'integer' },
+            totalPages: { type: 'integer' },
+          },
+        },
         ...authSchemas,
         ...problemSchemas,
         ...contestSchemas,

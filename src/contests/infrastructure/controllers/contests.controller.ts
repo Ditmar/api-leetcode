@@ -23,7 +23,12 @@ export class ContestsController {
 
   async getContests(req: Request, res: Response): Promise<void> {
     try {
-      const { status, skip = 0, take = 10 } = req.query;
+      const { status, page, pageSize, skip = 0, take = 10 } = req.query;
+      const size = Number(pageSize ?? take);
+      const offset =
+        page !== undefined || pageSize !== undefined
+          ? (Number(page ?? 1) - 1) * size
+          : Number(skip);
       const validStatus = ['upcoming', 'active', 'past'] as const;
       const statusValue =
         typeof status === 'string' &&
@@ -33,8 +38,8 @@ export class ContestsController {
 
       const contests = await this.getContestsUseCase.execute({
         status: statusValue,
-        skip: Number(skip),
-        take: Number(take),
+        skip: offset,
+        take: size,
       });
 
       const dto = contests.map(c => this.mapToResponseDTO(c));
