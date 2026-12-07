@@ -11,5 +11,22 @@ services:
       - '5432:5432'
     volumes:
       - db-data:/var/lib/postgresql/data
+  rabbitmq:
+    container_name: leetcode-rabbitmq
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: leetcode
+      RABBITMQ_DEFAULT_PASS: leetcode
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   db-data:
+  rabbit-data:
