@@ -53,7 +53,7 @@ export class ExpressCourseController {
       const result = await this.getAllUseCase.execute(parsedParams);
       res.status(200).json({ success: true, ...result });
     } catch (_error: unknown) {
-      logger.error({ error: _error }, 'Error in getCourses');
+      logger.error({ err: _error }, 'Error in getCourses');
       res.status(500).json({
         success: false,
         error: 'Internal server error',
@@ -84,7 +84,7 @@ export class ExpressCourseController {
         res.status(404).json({ success: false, error: error.message });
         return;
       }
-      logger.error('Error in getCourseById');
+      logger.error({ err: error }, 'Error in getCourseById');
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }
@@ -131,7 +131,7 @@ export class ExpressCourseController {
         res.status(404).json({ success: false, error: error.message });
         return;
       }
-      logger.error('Error in enrollInCourse');
+      logger.error({ err: error }, 'Error in enrollInCourse');
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }
@@ -149,7 +149,7 @@ export class ExpressCourseController {
       const courses = await this.getByUserUseCase.execute(userId);
       res.status(200).json({ success: true, data: courses });
     } catch (_error) {
-      logger.error({ error: _error }, 'Error in getEnrolledCourses');
+      logger.error({ err: _error }, 'Error in getEnrolledCourses');
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }

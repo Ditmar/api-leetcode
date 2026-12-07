@@ -89,7 +89,7 @@ export class ExpressAuthController {
       }
 
       //  FIX: All other errors are 500
-      logger.error({ message: 'Unexpected error in signup', error });
+      logger.error({ err: error }, 'Unexpected error in signup');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error creating user',
@@ -137,7 +137,7 @@ export class ExpressAuthController {
       }
 
       //  FIX: Everything else is 500
-      logger.error({ message: 'Unexpected error in login', error });
+      logger.error({ err: error }, 'Unexpected error in login');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error logging in',
@@ -169,7 +169,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in getMe', error });
+      logger.error({ err: error }, 'Unexpected error in getMe');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error getting user information',
@@ -219,7 +219,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in refreshToken', error });
+      logger.error({ err: error }, 'Unexpected error in refreshToken');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error refreshing token',
@@ -253,7 +253,7 @@ export class ExpressAuthController {
         return;
       }
 
-      logger.error({ message: 'Unexpected error in logout', error });
+      logger.error({ err: error }, 'Unexpected error in logout');
       res.status(500).json({
         error: 'Internal server error',
         message: 'Error logging out',
