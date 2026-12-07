@@ -5,6 +5,18 @@ branches and reconciles their session, selection and execution contracts for
 Ditmar/leetcode-spa#401. It is a companion to SPA PR #498, not a replacement for
 reviewing the original dependency PRs.
 
+## Catalog company filter
+
+GET /api/tests adds a companies array with id/name for every company with an active
+test, ordered by name then id. This metadata is independent of pagination, search,
+difficulty and the selected company. Companies with only inactive tests or no tests
+are excluded. It does not include exam answers or additional company fields.
+The SPA uses these choices directly, so a company on another page remains selectable.
+A real PostgreSQL/HTTP regression checks an off-page company, duplicate membership,
+inactive/empty companies, a filtered catalog and an empty search result. Existing
+clients may ignore the additive companies field; deploy this API contract before
+the updated SPA.
+
 ## Contract and persistence
 
 Authenticated start is atomic per test/user using a transaction and advisory lock.

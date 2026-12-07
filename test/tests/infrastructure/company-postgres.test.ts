@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import 'reflect-metadata';
 import express from 'express';
 import jwt from 'jsonwebtoken';
@@ -26,6 +27,85 @@ describe.skipIf(!enabled)('company exam real PostgreSQL', () => {
     app.use('/api/tests', createTestRoutes(createContainer(db).tests));
   const token = (userId: string) =>
     `Bearer ${jwt.sign({ id: userId }, config.JWT.secret, { expiresIn: 600 })}`;
+
+  it('returns complete company choices independently of catalog pages and filters', async () => {
+    const ids: string[] = Array.from({ length: 4 }, () => randomUUID());
+    const prefix = 'catalog-' + randomUUID();
+    try {
+      await db.company.createMany({
+        data: ids.map((id, index) => ({ id, name: prefix + ' ' + index })),
+      });
+      await db.test.createMany({
+        data: [
+          {
+            name: prefix + ' A',
+            description: 'Catalog fixture',
+            companyId: ids[0]!,
+            difficulty: 'EASY',
+            duration: 10,
+          },
+          {
+            name: prefix + ' B',
+            description: 'Catalog fixture',
+            companyId: ids[0]!,
+            difficulty: 'EASY',
+            duration: 10,
+          },
+          {
+            name: prefix + ' Z',
+            description: 'Catalog fixture',
+            companyId: ids[1]!,
+            difficulty: 'HARD',
+            duration: 10,
+          },
+          {
+            name: prefix + ' hidden',
+            description: 'Catalog fixture',
+            companyId: ids[2]!,
+            difficulty: 'EASY',
+            duration: 10,
+            isActive: false,
+          },
+        ],
+      });
+      const first = await request(app)
+        .get('/api/tests')
+        .query({ search: prefix, limit: 1, page: 1, orderBy: 'name' })
+        .expect(200);
+      expect(first.body.data).toHaveLength(1);
+      expect(first.body.data[0].company.id).toBe(ids[0]);
+      const choices = first.body.companies.filter((company: { id: string }) =>
+        ids.includes(company.id)
+      );
+      expect(choices).toEqual([
+        { id: ids[0], name: prefix + ' 0' },
+        { id: ids[1], name: prefix + ' 1' },
+      ]);
+      const filtered = await request(app)
+        .get('/api/tests')
+        .query({ companyId: ids[1], difficulty: 'HARD', limit: 1 })
+        .expect(200);
+      expect(filtered.body.data[0].company.id).toBe(ids[1]);
+      expect(
+        filtered.body.companies.filter((company: { id: string }) =>
+          ids.includes(company.id)
+        )
+      ).toEqual(choices);
+      const empty = await request(app)
+        .get('/api/tests')
+        .query({ search: prefix + ' no match' })
+        .expect(200);
+      expect(empty.body.data).toEqual([]);
+      expect(
+        empty.body.companies.filter((company: { id: string }) =>
+          ids.includes(company.id)
+        )
+      ).toEqual(choices);
+    } finally {
+      await db.test.deleteMany({ where: { companyId: { in: ids } } });
+      await db.company.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
 
   it('starts once across concurrent requests, saves/restores arrays and submits idempotently with ownership checks', async () => {
     const f = await createCompanyFixture(db);
