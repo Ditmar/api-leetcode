@@ -1,4 +1,5 @@
-import { isAppError } from '../../../share/domain/errors';
+﻿import { isAppError } from '../../../share/domain/errors';
+import logger from '@logger';
 import logger from '@logger';
 import { Request, Response } from 'express';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
