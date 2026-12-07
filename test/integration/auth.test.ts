@@ -9,7 +9,8 @@ import { useIntegrationContext } from './support/test-context';
 
 const userShape = {
   id: expect.any(String),
-  name: expect.any(String),
+  username: expect.any(String),
+  role: expect.any(String),
   email: expect.any(String),
   createdAt: expect.any(String),
 };
@@ -28,8 +29,7 @@ describe('/api/auth', () => {
 
       expect(res.status).toBe(201);
       expect(res.body).toEqual({
-        message: 'User registered successfully',
-        user: userShape,
+        data: { user: userShape },
       });
       expect(JSON.stringify(res.body)).not.toContain('Password123!');
 
@@ -75,9 +75,12 @@ describe('/api/auth', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
-        accessToken: expect.any(String),
-        refreshToken: expect.any(String),
-        user: { ...userShape, id: user.id, email: 'ana@test.dev' },
+        data: {
+          accessToken: expect.any(String),
+          refreshToken: expect.any(String),
+          expiresAt: expect.any(Number),
+          user: { ...userShape, id: user.id, email: 'ana@test.dev' },
+        },
       });
       expect(
         await prisma.refreshToken.count({ where: { userId: user.id } })
@@ -110,9 +113,7 @@ describe('/api/auth', () => {
         .set('Authorization', bearer(user));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
-        ...userShape,
-        id: user.id,
-        email: user.email,
+        data: { user: { ...userShape, id: user.id, email: user.email } },
       });
     });
 
@@ -121,9 +122,9 @@ describe('/api/auth', () => {
       const { body } = await login(user.email);
       const res = await api()
         .get('/api/auth/me')
-        .set('Authorization', `Bearer ${body.accessToken}`);
+        .set('Authorization', `Bearer ${body.data.accessToken}`);
       expect(res.status).toBe(200);
-      expect(res.body.id).toBe(user.id);
+      expect(res.body.data.user.id).toBe(user.id);
     });
 
     it.each([
@@ -167,9 +168,9 @@ describe('/api/auth', () => {
       const { body } = await login(user.email);
       const res = await api()
         .post('/api/auth/refresh')
-        .send({ refreshToken: body.refreshToken });
+        .send({ refreshToken: body.data.refreshToken });
       expect(res.status).toBe(200);
-      expect(res.body.accessToken).toEqual(expect.any(String));
+      expect(res.body.data.accessToken).toEqual(expect.any(String));
     });
 
     it('answers 400 without a refresh token', async () => {
@@ -189,10 +190,10 @@ describe('/api/auth', () => {
       const { body } = await login(user.email);
       await api()
         .post('/api/auth/logout')
-        .send({ refreshToken: body.refreshToken });
+        .send({ refreshToken: body.data.refreshToken });
       const res = await api()
         .post('/api/auth/refresh')
-        .send({ refreshToken: body.refreshToken });
+        .send({ refreshToken: body.data.refreshToken });
       expect(res.status).toBe(401);
     });
 
@@ -205,23 +206,24 @@ describe('/api/auth', () => {
         const { body } = await login(user.email);
         await api()
           .post('/api/auth/refresh')
-          .send({ refreshToken: body.refreshToken });
+          .send({ refreshToken: body.data.refreshToken });
         const second = await api()
           .post('/api/auth/refresh')
-          .send({ refreshToken: body.refreshToken });
+          .send({ refreshToken: body.data.refreshToken });
         expect(second.status).toBe(401);
       }
     );
   });
 
   describe('POST /logout', () => {
-    it('revokes the refresh token (200)', async () => {
+    it('revokes the refresh token (204)', async () => {
       const user = await createUser(prisma);
       const { body } = await login(user.email);
       const res = await api()
         .post('/api/auth/logout')
-        .send({ refreshToken: body.refreshToken });
-      expect(res.status).toBe(200);
+        .send({ refreshToken: body.data.refreshToken });
+      expect(res.status).toBe(204);
+      expect(res.text).toBe('');
       const stored = await prisma.refreshToken.findFirstOrThrow({
         where: { userId: user.id },
       });
