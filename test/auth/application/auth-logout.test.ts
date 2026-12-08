@@ -1,4 +1,3 @@
-
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AuthLogout } from '../../../src/auth/application/auth-logout/auth-logout';
 import { InMemoryRefreshTokenRepository } from '../helpers/in-memory-refresh-token-repository';
@@ -41,9 +40,9 @@ describe('AuthLogout', () => {
   });
 
   it('rechaza el cierre de sesión con un refresh token inexistente', async () => {
-    await expect(
-      logout.execute('token-inexistente')
-    ).rejects.toThrow(RefreshTokenNotFoundError);
+    await expect(logout.execute('token-inexistente')).rejects.toThrow(
+      RefreshTokenNotFoundError
+    );
   });
 
   it('revoca todos los refresh tokens del usuario', async () => {
@@ -51,21 +50,11 @@ describe('AuthLogout', () => {
     const token2 = 'refresh-user-2';
 
     await refreshRepository.create(
-      new RefreshToken(
-        uuidv4(),
-        token1,
-        userId,
-        new Date(Date.now() + 60000)
-      )
+      new RefreshToken(uuidv4(), token1, userId, new Date(Date.now() + 60000))
     );
 
     await refreshRepository.create(
-      new RefreshToken(
-        uuidv4(),
-        token2,
-        userId,
-        new Date(Date.now() + 60000)
-      )
+      new RefreshToken(uuidv4(), token2, userId, new Date(Date.now() + 60000))
     );
 
     await logout.executeAll(userId);
@@ -87,12 +76,7 @@ describe('AuthLogout', () => {
     const otherToken = 'refresh-other-user';
 
     await refreshRepository.create(
-      new RefreshToken(
-        uuidv4(),
-        ownToken,
-        userId,
-        new Date(Date.now() + 60000)
-      )
+      new RefreshToken(uuidv4(), ownToken, userId, new Date(Date.now() + 60000))
     );
 
     await refreshRepository.create(
