@@ -12,6 +12,7 @@ import { createSubmissionsRouter } from './submissions/infrastructure/submission
 import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { createRequestLogger } from './share/infrastructure/middleware/request-logger.middleware';
 import type { Controllers } from './container';
 
 export interface AppDependencies {
@@ -26,11 +27,17 @@ export interface AppDependencies {
  */
 export const createApp = (deps: AppDependencies): Application => {
   const app: Application = express();
+  app.use(createRequestLogger(logger));
 
   // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
   app.set('trust proxy', config.security.trustProxy);
   app.use(helmet());
-  app.use(cors({ origin: config.security.corsOrigin }));
+  app.use(
+    cors({
+      origin: config.security.corsOrigin,
+      exposedHeaders: ['X-Request-Id'],
+    })
+  );
   app.use(globalLimiter);
   app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 

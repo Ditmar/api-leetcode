@@ -1,5 +1,31 @@
 # Changelog
 
+# [0.2.0-rc.2](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ci:** improve pipeline quality checks and Docker publishing ([#126](https://github.com/Ditmar/api-leetcode/issues/126)) ([ab59ce4](https://github.com/Ditmar/api-leetcode/commit/ab59ce4162be2bb1f9a7ad87d5761a6f145eddb0))
+
+# [0.2.0-rc.1](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-07)
+
+
+### Features
+
+* **logging:** add structured request logs (API-012) ([#138](https://github.com/Ditmar/api-leetcode/issues/138)) ([4d16b91](https://github.com/Ditmar/api-leetcode/commit/4d16b914a72ff33a528c324f649c9a7e01d1aba4))
+
+# [0.2.0-rc.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0...v0.2.0-rc.0) (2026-12-07)
+
+
+### Features
+
+* **auth:** accept username in signup and return it in the response ([97187a0](https://github.com/Ditmar/api-leetcode/commit/97187a09b77a0cadda9722ff3c199824bb851fd6)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return expiresAt and user in refresh response ([f30bf47](https://github.com/Ditmar/api-leetcode/commit/f30bf47aa1bc15ffa3b9642db9ee7cc67440aa54)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return signup in the data envelope and logout as 204 ([898de17](https://github.com/Ditmar/api-leetcode/commit/898de17491d0c740fea00647f85ea16c40f3a960)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return username and role in the me response ([f586d47](https://github.com/Ditmar/api-leetcode/commit/f586d47adda632a39a840607a54f0ededf0df08f)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return username, role and expiresAt in login response ([03a527e](https://github.com/Ditmar/api-leetcode/commit/03a527e682debbf619edd08d799eb2927b258e95)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** wrap login, refresh and me responses in a data envelope ([42616da](https://github.com/Ditmar/api-leetcode/commit/42616daccdc4b34d14e3444cf384b53280a1410c)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+
 # [0.1.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0-rc.0...v0.1.0) (2026-12-03)
 
 

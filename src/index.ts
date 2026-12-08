@@ -26,14 +26,14 @@ const server = app.listen(config.app.port, () => {
   logger.info(`Server is running on port ${config.app.port}`);
 
   if (config.app.nodeEnv !== 'production') {
-    logger.info(`Swagger is running on port ${config.app.port}/api-docs`);
+    logger.info(`Swagger is running on port ${config.app.port}/docs`);
   }
 
   logger.info(`Environment: ${config.app.nodeEnv}`);
 });
 
 server.on('error', (err: Error) => {
-  logger.error(`Failed to start server: ${err.message}`);
+  logger.error({ err }, 'Failed to start server');
   process.exit(1);
 });
 
@@ -55,7 +55,7 @@ const shutdown = (signal: string): void => {
   // Stop accepting requests and wait for active requests
   server.close(async (error?: Error) => {
     if (error) {
-      logger.error(`HTTP server close error: ${error.message}`);
+      logger.error({ err: error }, 'HTTP server close error');
     }
 
     try {
@@ -68,7 +68,7 @@ const shutdown = (signal: string): void => {
       process.exit(error ? 1 : 0);
     } catch (err) {
       clearTimeout(timeout);
-      logger.error(`Prisma shutdown error: ${String(err)}`);
+      logger.error({ err }, 'Prisma shutdown error');
       process.exit(1);
     }
   });

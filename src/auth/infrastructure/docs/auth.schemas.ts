@@ -1,9 +1,9 @@
 export const authSchemas = {
   SignupRequest: {
     type: 'object',
-    required: ['name', 'email', 'password'],
+    required: ['username', 'email', 'password'],
     properties: {
-      name: {
+      username: {
         type: 'string',
         example: 'Juan Perez',
       },
@@ -47,31 +47,95 @@ export const authSchemas = {
   LoginResponse: {
     type: 'object',
     properties: {
-      accessToken: {
-        type: 'string',
-        example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-      },
-      refreshToken: {
-        type: 'string',
-        example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+      data: {
+        type: 'object',
+        properties: {
+          accessToken: {
+            type: 'string',
+            example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+          },
+          refreshToken: {
+            type: 'string',
+            example: '550e8400-e29b-41d4-a716-446655440000',
+          },
+          expiresAt: {
+            type: 'number',
+            description: 'Unix time in milliseconds',
+            example: 1792147200000,
+          },
+          user: { $ref: '#/components/schemas/AuthUser' },
+        },
       },
     },
   },
 
-  UserResponse: {
+  RefreshResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          accessToken: {
+            type: 'string',
+            example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+          },
+          expiresAt: {
+            type: 'number',
+            description: 'Unix time in milliseconds',
+            example: 1792147200000,
+          },
+          user: { $ref: '#/components/schemas/AuthUser' },
+        },
+      },
+    },
+  },
+
+  AuthUser: {
     type: 'object',
     properties: {
       id: {
         type: 'string',
-        example: 'clz123456789',
+        example: '550e8400-e29b-41d4-a716-446655440000',
       },
-      name: {
+      username: {
         type: 'string',
-        example: 'Juan Perez',
+        example: 'juanperez',
       },
       email: {
         type: 'string',
         example: 'juan@gmail.com',
+      },
+      role: {
+        type: 'string',
+        example: 'user',
+      },
+      createdAt: {
+        type: 'string',
+        example: '2026-11-30T12:00:00.000Z',
+      },
+    },
+  },
+
+  MeResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          user: { $ref: '#/components/schemas/AuthUser' },
+        },
+      },
+    },
+  },
+
+  SignupResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          user: { $ref: '#/components/schemas/AuthUser' },
+        },
       },
     },
   },
