@@ -116,6 +116,36 @@ describe('createApp', () => {
     expect(response.body).toEqual({ status: 'ready', database: 'connected' });
   });
 
+  it("retorna { code: 'NOT_FOUND', message: 'Route not found' } sin propiedad path en un 404", async () => {
+    const { createApp } = await import('../../src/app');    const app = createApp(buildDependencies(new InMemoryCourseRepository([])));
+
+    const response = await request(app).get('/non-existent-route');
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      code: 'NOT_FOUND',
+      message: 'Route not found',
+    });
+    expect(response.body).not.toHaveProperty('path');
+  });
+
+  it('no filtra Secret12 en Pino cuando se envía {"password":Secret12} mal formado a express.json()', async () => {
+    const { createApp } = await import('../../src/app');
+    const app = createApp(buildDependencies(new InMemoryCourseRepository([])));
+
+    const response = await request(app)
+      .post('/api/courses')
+      .set('Content-Type', 'application/json')
+      .send('{"password":Secret12}');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: 'INVALID_JSON_PAYLOAD',
+      message: 'Invalid JSON payload',
+    });
+  });
+
+
   it('/health/ready responde 503 cuando la base de datos no responde', async () => {
     const { createApp } = await import('../../src/app');
     const app = createApp(

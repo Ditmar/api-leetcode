@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
+import { asyncHandler } from '../../share/infrastructure/middleware/async-handler';
 import { ProblemsController } from './controllers/problems.controller';
-
 export const createProblemsRouter = (
   controller: ProblemsController
 ): Router => {
@@ -41,7 +41,10 @@ export const createProblemsRouter = (
    *                 data: { type: array, items: { $ref: '#/components/schemas/ProblemResponse' } }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
-  problemsRouter.get('/', (req, res) => controller.list(req, res));
+  problemsRouter.get(
+    '/',
+    asyncHandler((req, res) => controller.list(req, res))
+  );
 
   /**
    * @swagger
@@ -59,7 +62,10 @@ export const createProblemsRouter = (
    *               properties:
    *                 tags: { type: array, items: { type: string } }
    */
-  problemsRouter.get('/tags', (req, res) => controller.tags(req, res));
+  problemsRouter.get(
+    '/tags',
+    asyncHandler((req, res) => controller.tags(req, res))
+  );
 
   /**
    * @swagger
@@ -82,8 +88,10 @@ export const createProblemsRouter = (
    *       401:
    *         description: No autorizado
    */
-  problemsRouter.get('/stats', AuthMiddleware.validateToken, (req, res) =>
-    controller.stats(req, res)
+  problemsRouter.get(
+    '/stats',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.stats(req, res))
   );
 
   /**
@@ -106,7 +114,10 @@ export const createProblemsRouter = (
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.get('/:id', (req, res) => controller.getById(req, res));
+  problemsRouter.get(
+    '/:id',
+    asyncHandler((req, res) => controller.getById(req, res))
+  );
 
   /**
    * @swagger
@@ -128,8 +139,9 @@ export const createProblemsRouter = (
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.get('/slug/:slug', (req, res) =>
-    controller.getBySlug(req, res)
+  problemsRouter.get(
+    '/slug/:slug',
+    asyncHandler((req, res) => controller.getBySlug(req, res))
   );
 
   /**
@@ -156,8 +168,10 @@ export const createProblemsRouter = (
    *       401:
    *         description: No autorizado
    */
-  problemsRouter.post('/', AuthMiddleware.validateToken, (req, res) =>
-    controller.create(req, res)
+  problemsRouter.post(
+    '/',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.create(req, res))
   );
 
   /**
@@ -191,8 +205,10 @@ export const createProblemsRouter = (
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.patch('/:id', AuthMiddleware.validateToken, (req, res) =>
-    controller.update(req, res)
+  problemsRouter.patch(
+    '/:id',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.update(req, res))
   );
 
   /**
@@ -216,8 +232,10 @@ export const createProblemsRouter = (
    *       404:
    *         description: Problema no encontrado
    */
-  problemsRouter.delete('/:id', AuthMiddleware.validateToken, (req, res) =>
-    controller.remove(req, res)
+  problemsRouter.delete(
+    '/:id',
+    AuthMiddleware.validateToken,
+    asyncHandler((req, res) => controller.remove(req, res))
   );
 
   return problemsRouter;

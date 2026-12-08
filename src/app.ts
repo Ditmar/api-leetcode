@@ -109,7 +109,6 @@ export const createApp = (deps: AppDependencies): Application => {
     res.status(404).json({
       code: 'NOT_FOUND',
       message: 'Route not found',
-      path: req.originalUrl,
     });
   });
   app.use(errorHandler);

@@ -148,7 +148,11 @@ export const errorHandler = (
 
   let safeError: Error;
 
-  if (error instanceof Error) {
+  if (isBodyParseError(error)) {
+    safeError = new Error('Malformed JSON payload');
+    safeError.name = error instanceof Error ? error.name : 'SyntaxError';
+    safeError.stack = 'Malformed JSON payload';
+  } else if (error instanceof Error) {
     safeError = new Error(error.message);
     safeError.name = error.name;
     safeError.stack = error.stack;
