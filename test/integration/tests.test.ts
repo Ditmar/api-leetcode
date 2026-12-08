@@ -301,33 +301,28 @@ describe('/api/tests', () => {
       expect(res.status).toBe(403);
     });
 
-    // Today the second submit fails on the answers unique key and returns 400 with the
-    // Prisma error text. API-014 (#68) makes submit one transaction and answers 409.
-    it.fails(
-      'KNOWN BUG API-014: submitting twice answers 409 without database details',
-      async () => {
-        const user = await createUser(prisma);
-        const started = await startSession(user);
-        const body = {
-          sessionId: started.sessionId,
-          answers: correctAnswers(started),
-        };
-        await api()
-          .post(`/api/tests/${started.test.id}/submit`)
-          .set(authAs(user))
-          .send(body);
+    it('submitting twice answers 409 without database details', async () => {
+      const user = await createUser(prisma);
+      const started = await startSession(user);
+      const body = {
+        sessionId: started.sessionId,
+        answers: correctAnswers(started),
+      };
+      await api()
+        .post(`/api/tests/${started.test.id}/submit`)
+        .set(authAs(user))
+        .send(body);
 
-        const res = await api()
-          .post(`/api/tests/${started.test.id}/submit`)
-          .set(authAs(user))
-          .send(body);
+      const res = await api()
+        .post(`/api/tests/${started.test.id}/submit`)
+        .set(authAs(user))
+        .send(body);
 
-        expect(res.status).toBe(409);
-        expect(JSON.stringify(res.body)).not.toMatch(
-          /prisma|Unique constraint/i
-        );
-      }
-    );
+      expect(res.status).toBe(409);
+      expect(JSON.stringify(res.body)).not.toMatch(
+        /prisma|Unique constraint/i
+      );
+    });
 
     it('submitting twice never creates a second submission', async () => {
       const user = await createUser(prisma);

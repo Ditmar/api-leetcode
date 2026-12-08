@@ -63,7 +63,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    * @swagger
    * /api/tests/{id}/start:
    *   post:
-   *     summary: Iniciar un test
+   *     summary: Iniciar un test (reutiliza sesión activa no expirada si existe)
    *     tags: [Tests]
    *     security:
    *       - bearerAuth: []
@@ -78,6 +78,8 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         content:
    *           application/json:
    *             schema: { $ref: '#/components/schemas/StartTestResponse' }
+   *       400:
+   *         description: Test inactivo o sin preguntas
    *       401:
    *         description: No autorizado
    *       404:

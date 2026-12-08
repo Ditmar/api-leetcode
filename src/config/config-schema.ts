@@ -181,6 +181,12 @@ export const configSchema = z
         slowQueryMs: z.coerce.number().int().positive().default(1000),
       })
       .prefault({}),
+    // API-014: pass mark ratio for test submissions (0 to 1, default 0.7).
+    tests: z
+      .object({
+        passMark: z.coerce.number().min(0).max(1).default(0.7),
+      })
+      .prefault({}),
   })
   .superRefine((config, ctx) => {
     const isProduction = config.app.nodeEnv === 'production';
