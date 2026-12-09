@@ -24,11 +24,30 @@ export class ContestsController {
   async getContests(req: Request, res: Response): Promise<void> {
     try {
       const { status, page, pageSize, skip = 0, take = 10 } = req.query;
-      const size = Number(pageSize ?? take);
-      const offset =
-        page !== undefined || pageSize !== undefined
-          ? (Number(page ?? 1) - 1) * size
-          : Number(skip);
+      const usesPagePagination = page !== undefined || pageSize !== undefined;
+      let offset = Number(skip);
+      let size = Number(take);
+
+      if (usesPagePagination) {
+        const pageNumber = page === undefined ? 1 : this.parsePageValue(page);
+        size = pageSize === undefined ? size : this.parsePageValue(pageSize);
+        offset = (pageNumber - 1) * size;
+
+        if (
+          !Number.isSafeInteger(pageNumber) ||
+          pageNumber < 1 ||
+          !Number.isSafeInteger(size) ||
+          size < 1 ||
+          !Number.isSafeInteger(offset)
+        ) {
+          res.status(400).json({
+            success: false,
+            error:
+              'page and pageSize must be positive integers within the supported range',
+          });
+          return;
+        }
+      }
       const validStatus = ['upcoming', 'active', 'past'] as const;
       const statusValue =
         typeof status === 'string' &&
@@ -53,6 +72,12 @@ export class ContestsController {
         error: error instanceof Error ? error.message : 'Internal server error',
       });
     }
+  }
+
+  private parsePageValue(value: unknown): number {
+    return typeof value === 'string' && /^\d+$/.test(value)
+      ? Number(value)
+      : NaN;
   }
 
   async getContestStats(req: Request, res: Response): Promise<void> {
