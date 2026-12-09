@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.5](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.4...v0.2.0-rc.5) (2026-12-09)
+
+
+### Features
+
+* **monitoring:** add error tracking and slow request and query logging (API-041) ([#137](https://github.com/Ditmar/api-leetcode/issues/137)) ([a3b2546](https://github.com/Ditmar/api-leetcode/commit/a3b2546d80ebadf7a8dc17b0e628bfdaaa85510b))
+
 # [0.2.0-rc.4](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.3...v0.2.0-rc.4) (2026-12-09)
 
 
