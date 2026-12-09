@@ -38,14 +38,14 @@ describe('request logging', () => {
     expect(failure.headers['x-request-id']).toMatch(/^[a-f0-9-]{36}$/);
     expect(lines).toHaveLength(2);
     expect(lines.join('')).not.toMatch(/secret-/);
-    expect(JSON.parse(lines[0])).toMatchObject({
+    expect(JSON.parse(lines[0]!)).toMatchObject({
       reqId: 'request-123',
       method: 'POST',
       path: '/api/auth/login',
       status: 201,
       responseTime: expect.any(Number),
     });
-    expect(JSON.parse(lines[1])).toMatchObject({
+    expect(JSON.parse(lines[1]!)).toMatchObject({
       reqId: failure.headers['x-request-id'],
       method: 'GET',
       path: '/failure',
