@@ -1,53 +1,65 @@
-/* eslint-env jest */
 import { EventEmitter } from 'events';
 import * as childProcess from 'child_process';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   DockerCodeRunner,
   UnsupportedLanguageError,
 } from './docker-code-runner';
 import { DockerRunner } from './docker.runner';
 
-jest.mock('child_process');
-jest.mock('fs', () => {
-  const actual = jest.requireActual('fs');
+vi.mock('child_process');
+vi.mock('fs', async () => {
+  const actual = await vi.importActual<typeof import('fs')>('fs');
   return {
     ...actual,
     promises: {
-      mkdtemp: jest.fn().mockResolvedValue('/tmp/mock-sandbox-dir'),
-      writeFile: jest.fn().mockResolvedValue(undefined),
-      rm: jest.fn().mockResolvedValue(undefined),
+      mkdtemp: vi.fn().mockResolvedValue('/tmp/mock-sandbox-dir'),
+      writeFile: vi.fn().mockResolvedValue(undefined),
+      rm: vi.fn().mockResolvedValue(undefined),
     },
   };
 });
-jest.mock('fs/promises', () => ({
-  mkdtemp: jest.fn().mockResolvedValue('/tmp/mock-sandbox-dir'),
-  writeFile: jest.fn().mockResolvedValue(undefined),
-  rm: jest.fn().mockResolvedValue(undefined),
+vi.mock('fs/promises', () => ({
+  mkdtemp: vi.fn().mockResolvedValue('/tmp/mock-sandbox-dir'),
+  writeFile: vi.fn().mockResolvedValue(undefined),
+  rm: vi.fn().mockResolvedValue(undefined),
 }));
 
-function createMockChildProcess(onReady?: (proc: any) => void) {
-  const proc = new EventEmitter() as any;
+interface MockChildProcess extends EventEmitter {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+  stdin: {
+    write: Mock;
+    end: Mock;
+  };
+  kill: Mock;
+}
+
+function createMockChildProcess(
+  onReady?: (proc: MockChildProcess) => void
+): MockChildProcess {
+  const proc = new EventEmitter() as MockChildProcess;
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
   proc.stdin = {
-    write: jest.fn(),
-    end: jest.fn(() => {
+    write: vi.fn(),
+    end: vi.fn(() => {
       if (onReady) {
         queueMicrotask(() => onReady(proc));
       }
     }),
   };
-  proc.kill = jest.fn(() => {
+  proc.kill = vi.fn(() => {
     queueMicrotask(() => proc.emit('close', null));
   });
   return proc;
 }
 
 describe('DockerCodeRunner & Sandbox Security', () => {
-  const mockedSpawn = childProcess.spawn as jest.Mock;
+  const mockedSpawn = childProcess.spawn as unknown as Mock;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('Language routing and execution', () => {
@@ -71,8 +83,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
       expect(result.testCaseResults[0]?.status).toBe('success');
       expect(result.testCaseResults[0]?.actualOutput.trim()).toBe('42');
 
-      const [cmd, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [cmd, args] = lastCall as [string, string[]];
       expect(cmd).toBe('docker');
       expect(args).toContain('executor-python:latest');
       expect(args).toContain('--network');
@@ -99,8 +112,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
       expect(result.testCaseResults[0]?.passed).toBe(true);
       expect(result.testCaseResults[0]?.status).toBe('success');
 
-      const [, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [, args] = lastCall as [string, string[]];
       expect(args).toContain('executor-javascript:latest');
       expect(args).toEqual(expect.arrayContaining(['--user', 'node']));
     });
@@ -127,8 +141,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
       expect(result.compileError).toContain('broken_syntax');
       expect(result.testCaseResults).toHaveLength(0);
 
-      const [, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [, args] = lastCall as [string, string[]];
       expect(args).toContain('executor-cpp:latest');
     });
 
@@ -163,7 +178,7 @@ describe('DockerCodeRunner & Sandbox Security', () => {
       expect(runProc.kill).toHaveBeenCalledWith('SIGKILL');
 
       expect(mockedSpawn.mock.calls.length).toBeGreaterThanOrEqual(2);
-      const [rmCmd, rmArgs] = mockedSpawn.mock.calls[1];
+      const [rmCmd, rmArgs] = mockedSpawn.mock.calls[1] as [string, string[]];
       expect(rmCmd).toBe('docker');
       expect(rmArgs[0]).toBe('rm');
       expect(rmArgs[1]).toBe('-f');
@@ -188,8 +203,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
         code: 'import urllib.request; urllib.request.urlopen("http://example.com")',
       });
 
-      const [, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [, args] = lastCall as [string, string[]];
       const netIdx = args.indexOf('--network');
       expect(netIdx).toBeGreaterThan(-1);
       expect(args[netIdx + 1]).toBe('none');
@@ -214,8 +230,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
         code: 'require("fs").writeFileSync("/workspace/hack.txt", "pwned")',
       });
 
-      const [, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [, args] = lastCall as [string, string[]];
       expect(args).toContain('--read-only');
       expect(args).toContain('/tmp:rw,noexec,nosuid,size=64m');
       expect(args.some((a: string) => a.endsWith(':/workspace:ro'))).toBe(true);
@@ -239,8 +256,9 @@ describe('DockerCodeRunner & Sandbox Security', () => {
         memoryMb: 128,
       });
 
-      const [, args] =
+      const lastCall =
         mockedSpawn.mock.calls[mockedSpawn.mock.calls.length - 1];
+      const [, args] = lastCall as [string, string[]];
       expect(args).toEqual(expect.arrayContaining(['--pids-limit', '64']));
       expect(args).toEqual(expect.arrayContaining(['--memory', '128m']));
       expect(args).toEqual(expect.arrayContaining(['--memory-swap', '128m']));
