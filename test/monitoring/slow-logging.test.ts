@@ -21,7 +21,7 @@ describe('API-041 slow request logging', () => {
     });
 
     await new Promise<void>(resolve => {
-      server = app.listen(0, resolve);
+      server = app.listen(0, () => resolve());
     });
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
