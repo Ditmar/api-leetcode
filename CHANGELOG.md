@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.4](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.3...v0.2.0-rc.4) (2026-12-09)
+
+
+### Features
+
+* **course:** add lessons and progress to courses (API-036) ([#169](https://github.com/Ditmar/api-leetcode/issues/169)) ([4379ee4](https://github.com/Ditmar/api-leetcode/commit/4379ee4c945d85f6e6769c69e053df89b2731844))
+
 # [0.2.0-rc.3](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.2...v0.2.0-rc.3) (2026-12-09)
 
 
