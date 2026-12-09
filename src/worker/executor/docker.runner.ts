@@ -1,95 +1,131 @@
 import { spawn } from 'child_process';
+import { randomUUID } from 'crypto';
 
-export interface DockerRunInput {
+export interface DockerRunnerInput {
   image: string;
   command: string[];
   tmpDir: string;
   timeoutMs: number;
   memoryMb: number;
-  stdin: string;
-  networkDisabled: boolean;
-  readOnly: boolean;
-  pidsLimit: number;
-  user: string;
-  dropPrivileges: boolean;
-  cpus: number;
+  stdin?: string;
+  networkDisabled?: boolean;
+  readOnly?: boolean;
+  pidsLimit?: number;
+  user?: string;
+  dropPrivileges?: boolean;
+  cpus?: number | string;
 }
 
-export interface DockerRunOutput {
+export interface DockerRunnerOutput {
   stdout: string;
   stderr: string;
   exitCode: number;
-  timeoutTriggered?: boolean;
+  timeoutTriggered: boolean;
+  executionTimeMs?: number;
 }
 
+export type DockerRunInput = DockerRunnerInput;
+export type DockerRunOutput = DockerRunnerOutput;
+
 export class DockerRunner {
-  async run(input: DockerRunInput): Promise<DockerRunOutput> {
-    const {
-      image,
-      command,
-      tmpDir,
-      timeoutMs,
-      memoryMb,
-      stdin,
-      networkDisabled,
-      readOnly,
-      pidsLimit,
-      user,
-      dropPrivileges,
-      cpus,
-    } = input;
+  async run(input: DockerRunnerInput): Promise<DockerRunnerOutput> {
+    const startTime = Date.now();
+    const containerName = `leetcode-sandbox-${randomUUID()}`;
 
-    const dockerArgs = ['run', '--rm', '-i'];
+    const dockerArgs: string[] = ['run', '--rm', '--name', containerName, '-i'];
 
-    // Apply rigorous security controls
-    if (networkDisabled) dockerArgs.push('--network', 'none');
-    if (readOnly) dockerArgs.push('--read-only');
-    if (dropPrivileges) dockerArgs.push('--security-opt=no-new-privileges');
-    if (pidsLimit > 0) dockerArgs.push('--pids-limit', pidsLimit.toString());
-    if (user) dockerArgs.push('--user', user);
-    if (memoryMb > 0) dockerArgs.push('--memory', `${memoryMb}m`);
-    if (cpus > 0) dockerArgs.push('--cpus', cpus.toString());
+    if (input.networkDisabled !== false) {
+      dockerArgs.push('--network', 'none');
+    }
 
-    dockerArgs.push('-v', `${tmpDir}:/workspace`, '-w', '/workspace');
+    if (input.readOnly !== false) {
+      dockerArgs.push(
+        '--read-only',
+        '--tmpfs',
+        '/tmp:rw,noexec,nosuid,size=64m'
+      );
+    }
 
-    dockerArgs.push(image, ...command);
+    dockerArgs.push('--memory', `${input.memoryMb}m`);
+    dockerArgs.push('--memory-swap', `${input.memoryMb}m`);
+    dockerArgs.push('--cpus', String(input.cpus ?? 0.5));
+    dockerArgs.push('--pids-limit', String(input.pidsLimit ?? 64));
 
-    return new Promise((resolve, reject) => {
+    if (input.dropPrivileges !== false) {
+      dockerArgs.push('--cap-drop=ALL');
+      dockerArgs.push('--security-opt=no-new-privileges');
+    }
+
+    if (input.user) {
+      dockerArgs.push('--user', input.user);
+    }
+
+    dockerArgs.push('-v', `${input.tmpDir}:/workspace:ro`);
+    dockerArgs.push('-w', '/workspace');
+    dockerArgs.push(input.image);
+    dockerArgs.push(...input.command);
+
+    return new Promise<DockerRunnerOutput>(resolve => {
       const child = spawn('docker', dockerArgs);
 
       let stdout = '';
       let stderr = '';
       let timeoutTriggered = false;
+      let settled = false;
+
+      const cleanupContainer = () => {
+        const killer = spawn('docker', ['rm', '-f', containerName]);
+        killer.on('error', () => {
+          // Ignore cleanup error if container was already auto-removed by --rm
+        });
+      };
 
       const timer = setTimeout(() => {
         timeoutTriggered = true;
         child.kill('SIGKILL');
-      }, timeoutMs);
+        cleanupContainer();
+      }, input.timeoutMs);
 
-      child.stdout.on('data', data => {
-        stdout += data.toString();
-      });
-      child.stderr.on('data', data => {
-        stderr += data.toString();
-      });
-
-      if (stdin) {
-        child.stdin.write(stdin);
-        child.stdin.end();
+      if (input.stdin) {
+        child.stdin.write(input.stdin);
       }
+      child.stdin.end();
+
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+      });
+
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
 
       child.on('error', err => {
         clearTimeout(timer);
-        reject(err);
+        cleanupContainer();
+        if (settled) return;
+        settled = true;
+        resolve({
+          stdout,
+          stderr: stderr || err.message,
+          exitCode: 1,
+          timeoutTriggered,
+          executionTimeMs: Date.now() - startTime,
+        });
       });
 
       child.on('close', code => {
         clearTimeout(timer);
+        if (timeoutTriggered) {
+          cleanupContainer();
+        }
+        if (settled) return;
+        settled = true;
         resolve({
           stdout,
           stderr,
-          exitCode: code ?? 128,
+          exitCode: code ?? (timeoutTriggered ? 137 : 1),
           timeoutTriggered,
+          executionTimeMs: Date.now() - startTime,
         });
       });
     });
