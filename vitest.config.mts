@@ -19,6 +19,8 @@ export default defineConfig({
       'src/**/*.test.ts',
       'worker/**/*.spec.ts',
     ],
+
+    exclude: ['test/integration/**', 'node_modules/**'],
     env: { NODE_ENV: 'test' },
     coverage: {
       provider: 'v8',

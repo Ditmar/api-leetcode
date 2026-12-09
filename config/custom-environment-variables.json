@@ -1,4 +1,5 @@
 {
+  "execution": { "queueEnabled": "CODE_EXECUTION_QUEUE_ENABLED" },
   "app": {
     "port": "PORT",
     "nodeEnv": "NODE_ENV",
