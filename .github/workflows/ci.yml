@@ -66,6 +66,10 @@ jobs:
           for test_database_url in "$SUBMISSION_TEST_DATABASE_URL" "$HARNESS_TEST_DATABASE_URL" "$SUBMISSION_WORKER_TEST_DATABASE_URL"; do
             DATABASE_URL="$test_database_url" npx prisma migrate deploy
           done
+      - name: Exercise worker with a non-UTC database session
+        run: >-
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1
+          -c "ALTER DATABASE api031_worker_test SET timezone TO 'America/La_Paz'"
       - name: Prepare pinned isolated test runtimes
         run: |
           docker pull node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694

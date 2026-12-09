@@ -208,12 +208,12 @@ model Submission {
 // MODELO - Course
 // ============================================
 model Course {
-  id              String   @id @default(uuid())
-  title           String
-  description     String   @db.Text
-  isActive        Boolean  @default(true) @map("is_active")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   enrollments Enrollment[]
   lessons     Lesson[]
@@ -478,12 +478,12 @@ model SubmissionOutbox {
   submissionId  String            @unique @map("submission_id")
   mode          String
   attempt       Int               @default(0)
-  requestedAt   DateTime          @default(now()) @map("requested_at")
-  publishedAt   DateTime?         @map("published_at")
+  requestedAt   DateTime          @default(now()) @map("requested_at") @db.Timestamptz(3)
+  publishedAt   DateTime?         @map("published_at") @db.Timestamptz(3)
   claimToken    String?           @map("claim_token")
-  leaseUntil    DateTime?         @map("lease_until")
-  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at")
-  completedAt   DateTime?         @map("completed_at")
+  leaseUntil    DateTime?         @map("lease_until") @db.Timestamptz(3)
+  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  completedAt   DateTime?         @map("completed_at") @db.Timestamptz(3)
   submission    ProblemSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 
   @@index([completedAt, nextAttemptAt, leaseUntil])

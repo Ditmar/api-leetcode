@@ -67,7 +67,6 @@ export function createCourse(
     data: {
       title: 'Algorithms 101',
       description: 'Learn the basics of algorithms.',
-      numberOfLessons: 10,
       ...data,
     },
   });

@@ -41,7 +41,13 @@ const accepted: GradingResult = {
 };
 
 describe.skipIf(!url)('durable submission worker on real PostgreSQL', () => {
-  const db = new PrismaClient({ datasources: { db: { url } } });
+  const db = new PrismaClient({
+    datasources: {
+      db: {
+        url: url ?? 'postgresql://test:test@127.0.0.1:55431/api031_worker_test',
+      },
+    },
+  });
   const jobs = new PrismaSubmissionJobs(db);
   const store = new PrismaQueuedSubmissionStore(db, true);
   const problemId = randomUUID();
@@ -121,6 +127,32 @@ describe.skipIf(!url)('durable submission worker on real PostgreSQL', () => {
     await db.user.deleteMany({ where: { id: { in: users } } });
     await db.problem.deleteMany({ where: { id: problemId } });
     await db.$disconnect();
+  });
+
+  it('preserves outbox deadlines across session time zones', async () => {
+    const job = await enqueue(await fixtureUser());
+    try {
+      for (const zone of ['UTC', 'America/La_Paz', 'Asia/Tokyo']) {
+        await db.$transaction(async tx => {
+          await tx.$queryRaw`SELECT set_config('TimeZone', ${zone}, true)`;
+          await tx.$executeRaw`UPDATE submission_outbox SET next_attempt_at=clock_timestamp()+INTERVAL '30 seconds' WHERE job_id=${job.jobId}`;
+          const row = await tx.submissionOutbox.findUniqueOrThrow({
+            where: { jobId: job.jobId },
+          });
+          const [clock] = await tx.$queryRaw<
+            Array<{ now: Date }>
+          >`SELECT clock_timestamp() AS now`;
+          const remaining = row.nextAttemptAt.getTime() - clock!.now.getTime();
+          expect(remaining).toBeGreaterThan(25000);
+          expect(remaining).toBeLessThanOrEqual(30000);
+        });
+      }
+    } finally {
+      await db.submissionOutbox.update({
+        where: { jobId: job.jobId },
+        data: { completedAt: new Date() },
+      });
+    }
   });
 
   it('fences a crashed worker and commits result/counters once across duplicate deliveries', async () => {

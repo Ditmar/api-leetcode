@@ -148,3 +148,14 @@ and the [amqplib channel API](https://amqp-node.github.io/amqplib/channel_api.ht
 - Target-environment Piston, broker and migration checks remain required before
   enabling intake. Local Docker evidence does not verify a live Piston deployment.
   No production flag or deployment setting is changed by this integration.
+
+## Worker time zones
+
+Outbox scheduling, lease, publication and completion dates use PostgreSQL
+TIMESTAMPTZ(3), so Prisma dates and raw database clocks represent the same instant
+regardless of the connection time zone. The additive migration interprets legacy
+outbox timestamps as UTC, matching Prisma's existing representation. Existing
+queues previously written with mixed time zones need maintainer reconciliation
+before deployment; an ambiguous legacy timestamp cannot be reconstructed safely.
+CI runs the real worker suite with America/La_Paz and checks deadline round trips
+in UTC, America/La_Paz and Asia/Tokyo. Production execution flags remain disabled.
