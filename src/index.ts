@@ -9,6 +9,12 @@ import { createContainer } from './container';
 import { createApp } from './app';
 import { PistonCodeRunner } from './infrastructure/code-runner/piston-code-runner';
 import { validatePistonAtStartup } from './startup/piston-startup';
+import {
+  flushSentry,
+  initSentry,
+} from './share/infrastructure/monitoring/sentry';
+
+initSentry();
 
 const app = createApp({
   controllers: createContainer(prisma),
@@ -89,6 +95,7 @@ const shutdown = (signal: string): void => {
 
     try {
       await prisma.$disconnect();
+      await flushSentry();
 
       clearTimeout(timeout);
       logger.info('Server closed: HTTP server and Prisma disconnected');

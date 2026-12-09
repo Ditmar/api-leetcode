@@ -316,6 +316,34 @@ Errors: `400` for an invalid ID, `401` without a token, `403` when the user is n
 - `numberOfLessons` is not a column anymore: it is the real count of the course lessons, so it always matches them. A course without lessons has `numberOfLessons: 0`.
 - Example data: `npm run db:seed:lessons` creates one course with four lessons. It can run many times. In production it only runs with `ALLOW_SEED=true`.
 
+## 📈 Monitoring
+
+When production fails, look in this order:
+
+1. **Sentry** (error tracking): every server error (HTTP 5xx) appears with the `request_id` tag. Use the request ID to find the same request in the logs. The API returns it in the `X-Request-Id` response header: it keeps the one the client sends (letters, numbers, `.`, `_` and `-`, up to 128 characters) or creates a new one.
+2. **Logs**: search for `Slow request` (requests of `SLOW_REQUEST_MS` or more) and `Slow database query` (queries of `SLOW_QUERY_MS` or more). Both default to 1000 ms.
+3. **Health endpoints**: `/health/live` and `/health/ready`.
+
+### Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SENTRY_DSN` | empty | Sentry project DSN. Empty turns error tracking off. |
+| `SLOW_REQUEST_MS` | `1000` | Requests that take this long or more are logged as `Slow request`. |
+| `SLOW_QUERY_MS` | `1000` | Database queries that take this long or more are logged as `Slow database query`. |
+
+Only server errors (HTTP 5xx) are sent to Sentry. Before sending, the API removes request bodies, headers, cookies, query strings, users, breadcrumbs and the source lines of stack frames, and it filters keys such as `password`, `token`, `secret`, `authorization`, `cookie` and `code`. Slow query logs never include query parameters.
+
+### Alerts
+
+| Alert | Signal | Rule |
+| --- | --- | --- |
+| API down | `GET /health/live` | The check fails or does not answer 200 for 2 minutes. |
+| Error rate high | Sentry | More than 10 server errors in 5 minutes. |
+| Database not ready | `GET /health/ready` | It answers 503 for 2 minutes. |
+
+These rules are defined here. They are created in Sentry and in the hosting uptime monitor, and the runbook (`CD-015`) says who receives them.
+
 
 ## 🛡️ Git Hooks
 
