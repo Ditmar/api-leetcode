@@ -16,6 +16,7 @@
     "test:config": "npm run build && node --test scripts/config.test.cjs",
     "db:up": "docker compose -f ./local-database/database.yaml up -d",
     "prisma:migrate": "npx prisma migrate dev",
+    "db:seed:lessons": "ts-node prisma/seed-lessons.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "release": "release-it",

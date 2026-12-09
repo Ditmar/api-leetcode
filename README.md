@@ -302,6 +302,21 @@ Returns HTTP 503 when the database is unavailable:
 ```
 
 
+### Course lessons and progress
+
+| Method | Route | Access | What it does |
+| --- | --- | --- | --- |
+| `GET` | `/api/courses/:id/lessons` | Token | An enrolled user gets every lesson in order. A user who is not enrolled gets only the first lesson (it is free). Each lesson has `completed` for the current user, and `meta` has `enrolled` and `totalLessons`. |
+| `POST` | `/api/courses/:id/lessons/:lessonId/complete` | Token, enrolled | Marks the lesson as completed and returns the new progress. Completing the same lesson twice does not change the progress. |
+| `GET` | `/api/courses/me/courses` | Token | Each course has `numberOfLessons`, `completedLessons` and `progressPercentage`. |
+
+Errors: `400` for an invalid ID, `401` without a token, `403` when the user is not enrolled, `404` when the course (or the lesson in that course) does not exist or the course is inactive.
+
+- `progressPercentage` is `completed lessons / lessons * 100`, rounded. It is `0` when the course has no lessons.
+- `numberOfLessons` is not a column anymore: it is the real count of the course lessons, so it always matches them. A course without lessons has `numberOfLessons: 0`.
+- Example data: `npm run db:seed:lessons` creates one course with four lessons. It can run many times. In production it only runs with `ALLOW_SEED=true`.
+
+
 ## 🛡️ Git Hooks
 
 This project uses Husky to automatically run:
