@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.3](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.2...v0.2.0-rc.3) (2026-12-09)
+
+
+### Features
+
+* **API-044:** add function harness and external result comparison ([#166](https://github.com/Ditmar/api-leetcode/issues/166)) ([afc2cd3](https://github.com/Ditmar/api-leetcode/commit/afc2cd3132498d6573087dec612bf0afda3b7e57)), closes [#84](https://github.com/Ditmar/api-leetcode/issues/84) [#116](https://github.com/Ditmar/api-leetcode/issues/116)
+
 # [0.2.0-rc.2](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-07)
 
 
