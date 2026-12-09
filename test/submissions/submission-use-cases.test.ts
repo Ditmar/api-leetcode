@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest';
-import { CreateSubmissionUseCase } from '../application/use-cases/create-submission.use-case';
-import { GetSubmissionByIdUseCase } from '../application/use-cases/get-submission-by-id.use-case';
-import { Submission } from '../domain/entities/submission.entity';
-import type { SubmissionRepository } from '../domain/repositories/submission.repository';
-import { SubmissionsController } from '../infrastructure/controllers/submissions.controller';
-import { DefaultExecutionWorker } from '../infrastructure/services/default-execution-worker';
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { CreateSubmissionUseCase } from '../../src/submissions/application/use-cases/create-submission.use-case';
+import { GetSubmissionByIdUseCase } from '../../src/submissions/application/use-cases/get-submission-by-id.use-case';
+import { Submission } from '../../src/submissions/domain/entities/submission.entity';
+import type { SubmissionRepository } from '../../src/submissions/domain/repositories/submission.repository';
+import { SubmissionsController } from '../../src/submissions/infrastructure/controllers/submissions.controller';
+import { DefaultExecutionWorker } from '../../src/submissions/infrastructure/services/default-execution-worker';
 
 class InMemorySubmissionRepository implements SubmissionRepository {
   private readonly submissions = new Map<string, Submission>();
@@ -26,6 +27,7 @@ class InMemorySubmissionRepository implements SubmissionRepository {
     const filtered = Array.from(this.submissions.values()).filter(
       submission => submission.getUserId() === userId
     );
+
     const start = (page - 1) * limit;
     return filtered.slice(start, start + limit);
   }
@@ -36,8 +38,9 @@ class InMemorySubmissionRepository implements SubmissionRepository {
   }
 }
 
-it('DefaultExecutionWorker should reject empty code submissions', async () => {
+test('DefaultExecutionWorker should reject empty code submissions', async () => {
   const worker = new DefaultExecutionWorker();
+
   const submission = new Submission(
     'submission-empty',
     'problem-1',
@@ -52,11 +55,36 @@ it('DefaultExecutionWorker should reject empty code submissions', async () => {
 
   const processed = await worker.process(submission);
 
-  expect(processed.getStatus()).toBe('rejected');
+  assert.equal(processed.getStatus(), 'rejected');
+  assert.equal(processed.getRuntime(), null);
+  assert.equal(processed.getMemory(), null);
 });
 
-it('CreateSubmissionUseCase should persist and process a submission', async () => {
+test('DefaultExecutionWorker must not accept unevaluated code', async () => {
+  const worker = new DefaultExecutionWorker();
+
+  const submission = new Submission(
+    'submission-unevaluated',
+    'problem-1',
+    'user-1',
+    'typescript',
+    'const answer = 42;',
+    'pending',
+    null,
+    null,
+    new Date()
+  );
+
+  const processed = await worker.process(submission);
+
+  assert.equal(processed.getStatus(), 'pending');
+  assert.equal(processed.getRuntime(), null);
+  assert.equal(processed.getMemory(), null);
+});
+
+test('CreateSubmissionUseCase should persist and process a submission', async () => {
   const repository = new InMemorySubmissionRepository();
+
   const useCase = new CreateSubmissionUseCase(repository, {
     process: async submission =>
       new Submission(
@@ -79,28 +107,32 @@ it('CreateSubmissionUseCase should persist and process a submission', async () =
     userId: 'user-1',
   });
 
-  expect(created.getStatus()).toBe('accepted');
-  expect(created.getProblemId()).toBe('problem-1');
-  expect(created.getUserId()).toBe('user-1');
+  assert.equal(created.getStatus(), 'accepted');
+  assert.equal(created.getProblemId(), 'problem-1');
+  assert.equal(created.getUserId(), 'user-1');
 });
 
-it('CreateSubmissionUseCase should require userId', async () => {
+test('CreateSubmissionUseCase should require userId', async () => {
   const repository = new InMemorySubmissionRepository();
+
   const useCase = new CreateSubmissionUseCase(repository, {
     process: async submission => submission,
   });
 
-  await expect(() =>
-    useCase.execute({
-      problemId: 'problem-1',
-      language: 'typescript',
-      code: 'const answer = 42;',
-    } as never)
-  ).rejects.toThrow(/userId is required/);
+  await assert.rejects(
+    () =>
+      useCase.execute({
+        problemId: 'problem-1',
+        language: 'typescript',
+        code: 'const answer = 42;',
+      } as never),
+    /userId is required/
+  );
 });
 
-it('GetSubmissionByIdUseCase should return an existing submission', async () => {
+test('GetSubmissionByIdUseCase should return an existing submission', async () => {
   const repository = new InMemorySubmissionRepository();
+
   const submission = new Submission(
     'submission-1',
     'problem-1',
@@ -112,16 +144,17 @@ it('GetSubmissionByIdUseCase should return an existing submission', async () => 
     null,
     new Date('2026-01-01T00:00:00.000Z')
   );
+
   await repository.create(submission);
 
   const useCase = new GetSubmissionByIdUseCase(repository);
   const result = await useCase.execute('submission-1');
 
-  expect(result?.getId()).toBe('submission-1');
-  expect(result?.getStatus()).toBe('pending');
+  assert.equal(result?.getId(), 'submission-1');
+  assert.equal(result?.getStatus(), 'pending');
 });
 
-it('SubmissionsController should reject invalid submission payloads', async () => {
+test('SubmissionsController should reject invalid submission payloads', async () => {
   const controller = new SubmissionsController(
     {
       execute: async () => {
@@ -135,10 +168,12 @@ it('SubmissionsController should reject invalid submission payloads', async () =
   const res = {
     statusCode: 200,
     body: undefined as { message?: string } | undefined,
+
     status(code: number) {
       this.statusCode = code;
       return this;
     },
+
     json(payload: { message?: string }) {
       this.body = payload;
       return this;
@@ -147,18 +182,22 @@ it('SubmissionsController should reject invalid submission payloads', async () =
 
   await controller.create(
     {
-      body: { problemId: 'problem-1', language: 'cobol', code: '   ' },
+      body: {
+        problemId: 'problem-1',
+        language: 'cobol',
+        code: '   ',
+      },
       userId: 'user-1',
     } as never,
     res as never
   );
 
-  expect(res.statusCode).toBe(400);
-  expect(typeof res.body?.message).toBe('string');
-  expect(res.body!.message!.length).toBeGreaterThan(0);
+  assert.equal(res.statusCode, 400);
+  assert.equal(typeof res.body?.message, 'string');
+  assert.ok(res.body!.message!.length > 0);
 });
 
-it('SubmissionsController should forbid access to another user submission', async () => {
+test('SubmissionsController should forbid access to another user submission', async () => {
   const controller = new SubmissionsController(
     { execute: async () => null } as never,
     {
@@ -181,10 +220,12 @@ it('SubmissionsController should forbid access to another user submission', asyn
   const res = {
     statusCode: 200,
     body: undefined as { message?: string } | undefined,
+
     status(code: number) {
       this.statusCode = code;
       return this;
     },
+
     json(payload: { message?: string }) {
       this.body = payload;
       return this;
@@ -199,11 +240,11 @@ it('SubmissionsController should forbid access to another user submission', asyn
     res as never
   );
 
-  expect(res.statusCode).toBe(403);
-  expect(res.body?.message).toBe('Forbidden');
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body?.message, 'Forbidden');
 });
 
-it('SubmissionsController should forbid access to another user history', async () => {
+test('SubmissionsController should forbid access to another user history', async () => {
   const controller = new SubmissionsController(
     { execute: async () => null } as never,
     { execute: async () => null } as never,
@@ -213,10 +254,12 @@ it('SubmissionsController should forbid access to another user history', async (
   const res = {
     statusCode: 200,
     body: undefined as { message?: string } | undefined,
+
     status(code: number) {
       this.statusCode = code;
       return this;
     },
+
     json(payload: { message?: string }) {
       this.body = payload;
       return this;
@@ -232,6 +275,6 @@ it('SubmissionsController should forbid access to another user history', async (
     res as never
   );
 
-  expect(res.statusCode).toBe(403);
-  expect(res.body?.message).toBe('Forbidden');
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body?.message, 'Forbidden');
 });

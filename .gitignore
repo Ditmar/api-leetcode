@@ -16,6 +16,10 @@ build/
 .env.test.local
 .env.production.local
 
+# Archivos locales con posibles credenciales
+.env.production
+.env.demo
+
 # Logs
 logs
 *.log
