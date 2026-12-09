@@ -26,6 +26,7 @@ import { CoursePrismaRepository } from './course/infrastructure/repository/cours
 import { EnrollmentPrismaRepository } from './course/infrastructure/repository/enrollment-prisma-repository';
 
 import { CreateProblemUseCase } from './problems/application/use-cases/create-problem.use-case';
+import { DeleteProblemUseCase } from './problems/application/use-cases/delete-problem.use-case';
 import { GetProblemByIdUseCase } from './problems/application/use-cases/get-problem-by-id.use-case';
 import { GetProblemBySlugUseCase } from './problems/application/use-cases/get-problem-by-slug.use-case';
 import { GetProblemsUseCase } from './problems/application/use-cases/get-problems.use-case';
@@ -35,12 +36,10 @@ import { UpdateProblemUseCase } from './problems/application/use-cases/update-pr
 import { ProblemsController } from './problems/infrastructure/controllers/problems.controller';
 import { PrismaProblemRepository } from './problems/infrastructure/persistence/prisma-problem.repository';
 
-import { CreateSubmissionUseCase } from './submissions/application/use-cases/create-submission.use-case';
-import { GetSubmissionByIdUseCase } from './submissions/application/use-cases/get-submission-by-id.use-case';
-import { GetSubmissionsByUserUseCase } from './submissions/application/use-cases/get-submissions-by-user.use-case';
-import { SubmissionsController } from './submissions/infrastructure/controllers/submissions.controller';
-import { PrismaSubmissionRepository } from './submissions/infrastructure/persistence/prisma-submission.repository';
-import { DefaultExecutionWorker } from './submissions/infrastructure/services/default-execution-worker';
+import { config } from '@config';
+import { QueueSubmission } from './submissions/application/queue-submission';
+import { QueuedSubmissionsController } from './submissions/infrastructure/controllers/queued-submissions.controller';
+import { PrismaQueuedSubmissionStore } from './submissions/infrastructure/persistence/prisma-queued-submission.store';
 
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
@@ -56,7 +55,7 @@ export interface Controllers {
   tests: TestController;
   contests: ContestsController;
   problems: ProblemsController;
-  submissions: SubmissionsController;
+  submissions: QueuedSubmissionsController;
 }
 
 /**
@@ -71,7 +70,10 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const enrollmentRepository = new EnrollmentPrismaRepository(prisma);
   const contestRepository = new PrismaContestRepository(prisma);
   const problemRepository = new PrismaProblemRepository(prisma);
-  const submissionRepository = new PrismaSubmissionRepository(prisma);
+  const submissionStore = new PrismaQueuedSubmissionStore(
+    prisma,
+    config.execution.queueEnabled
+  );
 
   return {
     auth: new ExpressAuthController(
@@ -109,15 +111,11 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetStatsUseCase(problemRepository),
       new CreateProblemUseCase(problemRepository),
       new UpdateProblemUseCase(problemRepository),
-      problemRepository
+      new DeleteProblemUseCase(problemRepository)
     ),
-    submissions: new SubmissionsController(
-      new CreateSubmissionUseCase(
-        submissionRepository,
-        new DefaultExecutionWorker()
-      ),
-      new GetSubmissionByIdUseCase(submissionRepository),
-      new GetSubmissionsByUserUseCase(submissionRepository)
+    submissions: new QueuedSubmissionsController(
+      new QueueSubmission(submissionStore),
+      submissionStore
     ),
   };
 };
