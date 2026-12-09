@@ -19,7 +19,7 @@ function startup(
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
-      /^(NODE_ENV|ENV|NODE_CONFIG.*|SUPPRESS_.*|JWT_.*|DATABASE_URL|PORT|LOG_LEVEL)$/i.test(
+      /^(NODE_ENV|ENV|NODE_CONFIG.*|SUPPRESS_.*|JWT_.*|DATABASE_URL|PORT|LOG_LEVEL|CODE_EXECUTION_QUEUE_ENABLED)$/i.test(
         key
       )
     ) {
@@ -111,4 +111,22 @@ test('test mode works with the fake test configuration only', () => {
     'test'
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test('code execution intake is disabled by default and explicitly configurable', () => {
+  const code =
+    "process.stdout.write(JSON.stringify(require('./dist/config/config.js').config.execution.queueEnabled))";
+  const disabled = startup({}, 'production', code);
+  assert.equal(disabled.status, 0, disabled.stderr);
+  assert.equal(disabled.stdout, 'false');
+  const enabled = startup(
+    { CODE_EXECUTION_QUEUE_ENABLED: 'true' },
+    'production',
+    code
+  );
+  assert.equal(enabled.status, 0, enabled.stderr);
+  assert.equal(enabled.stdout, 'true');
+  const invalid = startup({ CODE_EXECUTION_QUEUE_ENABLED: 'yes' });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /execution.queueEnabled/);
 });

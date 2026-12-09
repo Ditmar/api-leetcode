@@ -42,10 +42,4 @@ export class AuthUser {
       createdAt: this.createdAt.getValue().toISOString(),
     };
   }
-
-  public print(): void {
-    console.log(
-      `AuthUser [ID: ${this.id.getValue()}, Name: ${this.name.getValue()}, Email: ${this.email.getValue()}, Created At: ${this.createdAt.getValue().toISOString()}]`
-    );
-  }
 }

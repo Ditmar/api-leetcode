@@ -6,6 +6,8 @@ import {
 } from '../../domain/repository/course-repository';
 import { Course } from '../../domain/course';
 
+const withLessonCount = { _count: { select: { lessons: true } } } as const;
+
 export class CoursePrismaRepository implements CourseRepository {
   constructor(private prisma: PrismaClient) {}
 
@@ -27,7 +29,7 @@ export class CoursePrismaRepository implements CourseRepository {
           orderBy = { title: 'asc' };
           break;
         case 'numberOfLessons':
-          orderBy = { numberOfLessons: 'asc' };
+          orderBy = { lessons: { _count: 'asc' } };
           break;
         default:
           orderBy = { createdAt: 'desc' };
@@ -40,6 +42,7 @@ export class CoursePrismaRepository implements CourseRepository {
         skip,
         take: params.limit,
         orderBy,
+        include: withLessonCount,
       }),
       this.prisma.course.count({ where }),
     ]);
@@ -52,7 +55,7 @@ export class CoursePrismaRepository implements CourseRepository {
           c.id,
           c.title,
           c.description,
-          c.numberOfLessons,
+          c._count.lessons,
           c.isActive,
           c.createdAt,
           c.updatedAt
@@ -66,13 +69,16 @@ export class CoursePrismaRepository implements CourseRepository {
   }
 
   async getById(id: string): Promise<Course | null> {
-    const course = await this.prisma.course.findUnique({ where: { id } });
+    const course = await this.prisma.course.findUnique({
+      where: { id },
+      include: withLessonCount,
+    });
     if (!course) return null;
     return Course.create(
       course.id,
       course.title,
       course.description,
-      course.numberOfLessons,
+      course._count.lessons,
       course.isActive,
       course.createdAt,
       course.updatedAt
@@ -83,13 +89,14 @@ export class CoursePrismaRepository implements CourseRepository {
     if (ids.length === 0) return [];
     const courses = await this.prisma.course.findMany({
       where: { id: { in: ids } },
+      include: withLessonCount,
     });
     return courses.map(c =>
       Course.create(
         c.id,
         c.title,
         c.description,
-        c.numberOfLessons,
+        c._count.lessons,
         c.isActive,
         c.createdAt,
         c.updatedAt
@@ -103,17 +110,17 @@ export class CoursePrismaRepository implements CourseRepository {
         id: course.getIdValue(),
         title: course.getTitleValue(),
         description: course.getDescriptionValue(),
-        numberOfLessons: course.getNumberOfLessonsValue(),
         isActive: course.getIsActive(),
         createdAt: course.getCreatedAt(),
         updatedAt: course.getUpdatedAt(),
       },
+      include: withLessonCount,
     });
     return Course.create(
       created.id,
       created.title,
       created.description,
-      created.numberOfLessons,
+      created._count.lessons,
       created.isActive,
       created.createdAt,
       created.updatedAt

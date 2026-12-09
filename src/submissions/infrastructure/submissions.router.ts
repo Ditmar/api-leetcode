@@ -1,16 +1,26 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
-import { SubmissionsController } from './controllers/submissions.controller';
+import { QueuedSubmissionsController } from './controllers/queued-submissions.controller';
 
 export const createSubmissionsRouter = (
-  controller: SubmissionsController
+  controller: QueuedSubmissionsController
 ): Router => {
   const submissionsRouter = Router();
 
   submissionsRouter.post(
     '/submissions',
     AuthMiddleware.validateToken,
-    (req, res) => controller.create(req, res)
+    (req, res) => controller.create(req, res, 'submit')
+  );
+  submissionsRouter.post(
+    '/submissions/run',
+    AuthMiddleware.validateToken,
+    (req, res) => controller.create(req, res, 'run')
+  );
+  submissionsRouter.get(
+    '/submissions',
+    AuthMiddleware.validateToken,
+    (req, res) => controller.list(req, res)
   );
   submissionsRouter.get(
     '/submissions/:id',
