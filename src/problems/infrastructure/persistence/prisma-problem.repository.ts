@@ -18,6 +18,13 @@ import type { DifficultyValue } from '../../domain/value-objects/difficulty.vo';
 import type { ProblemStatus } from '../../domain/value-objects/problem-status.vo';
 
 const ACCEPTED = 'accepted';
+const FINAL_VERDICTS = [
+  'accepted',
+  'wrong_answer',
+  'runtime_error',
+  'compile_error',
+  'time_limit_exceeded',
+];
 
 /** Students only see active, published problems. */
 const VISIBLE: Prisma.ProblemWhereInput = { isActive: true, isPublished: true };
@@ -148,7 +155,12 @@ export class PrismaProblemRepository extends ProblemRepository {
 
     const submissions = await this.prisma.problemSubmission.groupBy({
       by: ['problemId', 'status'],
-      where: { userId, problemId: { in: problemIds } },
+      where: {
+        userId,
+        mode: 'submit',
+        status: { in: FINAL_VERDICTS },
+        problemId: { in: problemIds },
+      },
     });
     for (const { problemId, status } of submissions) {
       if (status === ACCEPTED) {
@@ -257,16 +269,17 @@ function statusWhere(
   status: ProblemStatus,
   userId: string
 ): Prisma.ProblemWhereInput {
-  const accepted = { userId, status: ACCEPTED };
+  const judged = { userId, mode: 'submit', status: { in: FINAL_VERDICTS } };
+  const accepted = { userId, mode: 'submit', status: ACCEPTED };
   switch (status) {
     case 'solved':
       return { problemSubmissions: { some: accepted } };
     case 'attempted':
       return {
-        problemSubmissions: { some: { userId }, none: accepted },
+        problemSubmissions: { some: judged, none: accepted },
       };
     case 'unsolved':
-      return { problemSubmissions: { none: { userId } } };
+      return { problemSubmissions: { none: judged } };
   }
 }
 
