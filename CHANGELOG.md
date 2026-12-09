@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.6](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.5...v0.2.0-rc.6) (2026-12-09)
+
+
+### Features
+
+* **API-031:** integrate durable queued grading and private results ([#167](https://github.com/Ditmar/api-leetcode/issues/167)) ([7cb5282](https://github.com/Ditmar/api-leetcode/commit/7cb5282a6856865504413b3415c20bd779dce902))
+
 # [0.2.0-rc.5](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.4...v0.2.0-rc.5) (2026-12-09)
 
 
