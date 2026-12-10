@@ -15,6 +15,8 @@ export class InMemoryContestRepository
 
   public lastCreatedProblemIds: string[] | undefined;
 
+  private registrations = new Map<string, Set<string>>();
+
   async getAll(
     params: GetContestsParams
   ): Promise<Contest[]> {
@@ -68,5 +70,38 @@ export class InMemoryContestRepository
 
       totalRegistrations: this.totalRegistrations,
     };
+  }
+
+  async isRegistered(
+    contestId: string,
+    userId: string
+  ): Promise<boolean> {
+    return this.registrations.get(contestId)?.has(userId) ?? false;
+  }
+
+  async register(
+    contestId: string,
+    userId: string
+  ): Promise<void> {
+    let users = this.registrations.get(contestId);
+
+    if (!users) {
+      users = new Set<string>();
+      this.registrations.set(contestId, users);
+    }
+
+    if (!users.has(userId)) {
+      users.add(userId);
+      this.totalRegistrations++;
+    }
+  }
+
+  async unregister(
+    contestId: string,
+    userId: string
+  ): Promise<void> {
+    if (this.registrations.get(contestId)?.delete(userId)) {
+      this.totalRegistrations--;
+    }
   }
 }

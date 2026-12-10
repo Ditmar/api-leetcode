@@ -4,7 +4,11 @@ import { Problem } from '../../../src/problems/domain/entities/problem.entity';
 import {
   ProblemRepository,
   type ProblemFilters,
+  type ProblemCounts,
+  type UserProblemProgress,
 } from '../../../src/problems/domain/repositories/problem.repository';
+
+import type { ProblemStatus } from '../../../src/problems/domain/value-objects/problem-status.vo';
 
 export class InMemoryProblemRepository
   extends ProblemRepository {
@@ -135,5 +139,44 @@ export class InMemoryProblemRepository
     total: number;
   }> {
     return { ...this.stats };
+  }
+
+  async countVisible(): Promise<ProblemCounts> {
+    const byDifficulty = {
+      EASY: 0,
+      MEDIUM: 0,
+      HARD: 0,
+    };
+
+    const visible = this.problems.filter(
+      problem => problem.isVisibleToStudents
+    );
+
+    for (const problem of visible) {
+      byDifficulty[problem.difficulty]++;
+    }
+
+    return {
+      total: visible.length,
+      byDifficulty,
+    };
+  }
+
+  async findProgressByUser(
+    _userId: string
+  ): Promise<UserProblemProgress> {
+    return {
+      solved: this.stats.solved,
+      attempted: this.stats.attempted,
+    };
+  }
+
+  async findStatusesByUser(
+    _userId: string,
+    problemIds: string[]
+  ): Promise<Map<string, ProblemStatus>> {
+    return new Map<string, ProblemStatus>(
+      problemIds.map(id => [id, 'unsolved'])
+    );
   }
 }
