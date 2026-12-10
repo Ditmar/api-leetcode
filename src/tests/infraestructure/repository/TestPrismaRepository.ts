@@ -520,14 +520,15 @@ export class TestPrismaRepository implements TestRepository {
   ): Promise<SessionWithRelations | null> {
     const session = await this.prisma.testSession.findUnique({
       where: { id: sessionId },
-      include: {
-        test: true,
-        submission: { select: { id: true } },
-        user: {
+      select: {
+        id: true,
+        userId: true,
+        testId: true,
+        isActive: true,
+        expiresAt: true,
+        submission: {
           select: {
             id: true,
-            email: true,
-            name: true,
           },
         },
       },
@@ -537,13 +538,10 @@ export class TestPrismaRepository implements TestRepository {
 
     return {
       id: session.id,
-      testId: session.testId,
       userId: session.userId,
-      startedAt: session.startedAt,
+      testId: session.testId,
       expiresAt: session.expiresAt,
       isActive: session.isActive && !session.submission,
-      test: session.test,
-      user: session.user,
     };
   }
 }

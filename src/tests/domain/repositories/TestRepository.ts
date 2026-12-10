@@ -46,14 +46,11 @@ export interface WritableSession {
   ): Promise<Submission>;
 }
 
-export interface SessionWithRelations extends TestSession {
-  test?: Test;
-  user?: {
-    id: string;
-    email: string;
-    name: string;
-  };
-}
+export interface SessionWithRelations
+  extends Pick<
+    TestSession,
+    'id' | 'userId' | 'testId' | 'isActive' | 'expiresAt'
+  > {}
 
 export interface TestHistoryEntry {
   id: string;
