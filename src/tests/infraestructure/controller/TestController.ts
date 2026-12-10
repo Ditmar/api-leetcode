@@ -18,12 +18,36 @@ const answerBatch = z.object({
   sessionId: z.string().regex(uuidPattern),
   answers: z
     .array(
-      z.object({
-        questionId: z.string().regex(uuidPattern),
-        selectedOption: z.string().max(500).optional(),
-        code: z.string().max(50000).optional(),
-        language: z.string().max(50).optional(),
-      })
+      z
+        .object({
+          questionId: z.string().regex(uuidPattern),
+          selectedOption: z
+            .string()
+            .max(500)
+            .refine(option => Boolean(option.trim()))
+            .optional(),
+          selectedOptions: z
+            .array(
+              z
+                .string()
+                .max(500)
+                .refine(option => Boolean(option.trim()))
+            )
+            .optional(),
+          code: z.string().max(50000).optional(),
+          language: z.string().max(50).optional(),
+        })
+        .refine(
+          answer =>
+            answer.selectedOption === undefined ||
+            answer.selectedOptions === undefined
+        )
+        .transform(({ selectedOption, selectedOptions, ...answer }) => ({
+          ...answer,
+          selectedOptions:
+            selectedOptions ??
+            (selectedOption === undefined ? [] : [selectedOption]),
+        }))
     )
     .max(100),
 });

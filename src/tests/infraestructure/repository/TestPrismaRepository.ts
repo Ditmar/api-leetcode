@@ -33,7 +33,7 @@ export class TestPrismaRepository implements TestRepository {
           where: { question: { testId } },
           select: {
             questionId: true,
-            selectedOption: true,
+            selectedOptions: true,
             code: true,
             language: true,
           },
@@ -91,7 +91,7 @@ export class TestPrismaRepository implements TestRepository {
               where: { sessionId, question: { testId } },
               select: {
                 questionId: true,
-                selectedOption: true,
+                selectedOptions: true,
                 code: true,
                 language: true,
               },
@@ -102,7 +102,7 @@ export class TestPrismaRepository implements TestRepository {
             assertNotExpired();
             for (const answer of answers) {
               const values = {
-                selectedOption: answer.selectedOption ?? null,
+                selectedOptions: answer.selectedOptions,
                 code: answer.code ?? null,
                 language: answer.language ?? null,
                 isCorrect: answer.isCorrect ?? null,
@@ -146,13 +146,13 @@ export class TestPrismaRepository implements TestRepository {
 
   private toAnswerInput(answer: {
     questionId: string;
-    selectedOption: string | null;
+    selectedOptions: string[];
     code: string | null;
     language: string | null;
   }): AnswerInput {
     return {
       questionId: answer.questionId,
-      selectedOption: answer.selectedOption ?? undefined,
+      selectedOptions: answer.selectedOptions,
       code: answer.code ?? undefined,
       language: answer.language ?? undefined,
     };
@@ -191,7 +191,7 @@ export class TestPrismaRepository implements TestRepository {
             answers: {
               select: {
                 questionId: true,
-                selectedOption: true,
+                selectedOptions: true,
                 code: true,
                 language: true,
                 isCorrect: true,
@@ -414,6 +414,7 @@ export class TestPrismaRepository implements TestRepository {
         points: q.points,
         timeLimit: q.timeLimit,
         options: q.options as Record<string, unknown> | null,
+        selectionMode: q.selectionMode,
         correctAnswer: q.correctAnswer as string[] | null,
         programmingPublic: programming?.publicData ?? null,
         programmingPrivate: programming?.privateData ?? null,

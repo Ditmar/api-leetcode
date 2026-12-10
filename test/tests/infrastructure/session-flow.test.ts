@@ -43,6 +43,7 @@ const questions = [questionId, secondQuestion].map(id => ({
   type: 'MCQ',
   text: 'Choose B',
   points: 5,
+  selectionMode: 'SINGLE',
   correctAnswer: ['B'],
   options: [
     { id: 'A', text: 'A' },
@@ -54,7 +55,7 @@ const bearer = (id = userId) =>
   `Bearer ${jwt.sign({ id }, config.JWT.secret, { expiresIn: 60 })}`;
 const batch = (selectedOption = 'B') => ({
   sessionId,
-  answers: [{ questionId, selectedOption }],
+  answers: [{ questionId, selectedOptions: [selectedOption] }],
 });
 
 interface SessionRow {
@@ -68,7 +69,7 @@ interface SessionRow {
 
 interface AnswerRow {
   questionId: string;
-  selectedOption: string | null;
+  selectedOptions: string[];
   code: string | null;
   language: string | null;
   isCorrect: boolean | null;
@@ -217,7 +218,7 @@ describe('Company test session flow', () => {
       sessionId,
       startedAt: startedAt.toISOString(),
       expiresAt: started.body.data.expiresAt,
-      answers: [{ questionId, selectedOption: 'A' }],
+      answers: [{ questionId, selectedOptions: ['A'] }],
     });
     expect(recovered.body.data.remainingTime).toBeGreaterThan(0);
     expect(recovered.body.data.remainingTime).toBeLessThanOrEqual(600);
@@ -226,7 +227,7 @@ describe('Company test session flow', () => {
     await save().expect(200);
     const updated = await recover().expect(200);
     expect(updated.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
 
     const submitted = await submit({ sessionId, answers: [] }).expect(201);
@@ -250,7 +251,7 @@ describe('Company test session flow', () => {
       .expect(200);
     expect(result.body.data.questions[0]).toMatchObject({
       correctAnswer: ['B'],
-      answer: { selectedOption: 'B', isCorrect: true, points: 5 },
+      answer: { selectedOptions: ['B'], isCorrect: true, points: 5 },
     });
     const history = await request(app)
       .get('/api/tests/me/history')
@@ -259,6 +260,29 @@ describe('Company test session flow', () => {
     expect(history.body.data).toMatchObject([
       { submissionId, score: 5, maxScore: 10 },
     ]);
+  });
+
+  it('recovers and grades multiple selections without awarding partial points', async () => {
+    db.question.findMany.mockResolvedValue(
+      questions.map(q => ({
+        ...q,
+        selectionMode: 'MULTIPLE',
+        correctAnswer: ['A', 'B'],
+      }))
+    );
+    await start();
+    await save(batch('A')).expect(200);
+    const recovered = await recover().expect(200);
+    expect(recovered.body.data.answers).toEqual([
+      { questionId, selectedOptions: ['A'] },
+    ]);
+    const submitted = await submit({
+      sessionId,
+      answers: [{ questionId: secondQuestion, selectedOptions: ['B', 'A'] }],
+    }).expect(201);
+    expect(submitted.body.data.score).toBe(5);
+    expect(answers.get(questionId)).toMatchObject({ points: 0 });
+    expect(answers.get(secondQuestion)).toMatchObject({ points: 5 });
   });
 
   it('rejects foreign users and header-only requests, including delivery', async () => {
@@ -329,8 +353,8 @@ describe('Company test session flow', () => {
       await save({
         sessionId,
         answers: [
-          { questionId, selectedOption: 'A' },
-          { questionId: id, selectedOption: 'B' },
+          { questionId, selectedOptions: ['A'] },
+          { questionId: id, selectedOptions: ['B'] },
         ],
       }).expect(400);
     }
@@ -348,13 +372,13 @@ describe('Company test session flow', () => {
     await save({
       sessionId,
       answers: [
-        { questionId, selectedOption: 'A' },
-        { questionId: secondQuestion, selectedOption: 'A' },
+        { questionId, selectedOptions: ['A'] },
+        { questionId: secondQuestion, selectedOptions: ['A'] },
       ],
     }).expect(500);
     const recovered = await recover().expect(200);
     expect(recovered.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
     const submitted = await submit(batch('A')).expect(201);
     expect(submitted.body.data.score).toBe(0);
@@ -367,7 +391,7 @@ describe('Company test session flow', () => {
     await submit(batch('A')).expect(500);
     const recovered = await recover().expect(200);
     expect(recovered.body.data.answers).toEqual([
-      { questionId, selectedOption: 'B' },
+      { questionId, selectedOptions: ['B'] },
     ]);
     expect(submission).toBeUndefined();
     await submit({ sessionId, answers: [] }).expect(201);

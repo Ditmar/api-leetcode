@@ -30,7 +30,7 @@ export class GetTestResultUseCase {
           points: question.points,
           answer: answer
             ? {
-                selectedOption: answer.selectedOption,
+                selectedOptions: answer.selectedOptions,
                 code: answer.code,
                 language: answer.language,
                 isCorrect: answer.isCorrect,

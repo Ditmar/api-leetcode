@@ -1,4 +1,5 @@
 import { ConflictError } from '../../../share/domain/errors';
+import { gradeSelection } from '../../domain/grade-selection';
 import { TestSessionError } from '../../domain/entities/TestSessionError';
 import {
   AnswerInput,
@@ -43,12 +44,13 @@ export class SubmitTestUseCase {
 
         for (const question of questions) {
           const answer = byQuestion.get(question.id);
-          const isCorrect = Boolean(
-            answer &&
-              question.type === 'MCQ' &&
-              Array.isArray(question.correctAnswer) &&
-              question.correctAnswer.includes(answer.selectedOption ?? '')
-          );
+          const { selectedOptions, isCorrect } =
+            answer && question.type === 'MCQ'
+              ? gradeSelection(question, answer.selectedOptions)
+              : {
+                  selectedOptions: answer?.selectedOptions ?? [],
+                  isCorrect: false,
+                };
           const points = isCorrect ? question.points : 0;
           maxScore += question.points;
           score += points;
@@ -60,7 +62,14 @@ export class SubmitTestUseCase {
             points,
             maxPoints: question.points,
           });
-          if (answer) gradedAnswers.push({ ...answer, isCorrect, points });
+          if (answer) {
+            gradedAnswers.push({
+              ...answer,
+              selectedOptions,
+              isCorrect,
+              points,
+            });
+          }
         }
 
         const breakdown = {

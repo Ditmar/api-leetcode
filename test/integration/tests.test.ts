@@ -33,9 +33,10 @@ describe('/api/tests', () => {
     mcq: { id: string };
     programming: { id: string };
   }) => [
-    { questionId: ids.mcq.id, selectedOption: 'B' },
+    { questionId: ids.mcq.id, selectedOptions: ['B'] },
     {
       questionId: ids.programming.id,
+      selectedOptions: [],
       code: 'return a + b',
       language: 'javascript',
     },

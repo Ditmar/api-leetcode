@@ -53,6 +53,33 @@ export const testSchemas = {
       expiresAt: { type: 'string', format: 'date-time' },
     },
   },
+  PublicQuestion: {
+    type: 'object',
+    required: ['id', 'type', 'text', 'difficulty', 'points', 'order'],
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+      type: { type: 'string', enum: ['MCQ', 'PROGRAMMING'] },
+      text: { type: 'string' },
+      difficulty: { type: 'string' },
+      points: { type: 'integer' },
+      timeLimit: { type: 'integer', nullable: true },
+      order: { type: 'integer' },
+      selectionMode: {
+        type: 'string',
+        enum: ['SINGLE', 'MULTIPLE'],
+        description: 'Present on multiple-choice questions.',
+      },
+      options: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'text'],
+          properties: { id: { type: 'string' }, text: { type: 'string' } },
+        },
+      },
+      programmingData: { type: 'object' },
+    },
+  },
   SubmitTestRequest: {
     type: 'object',
     required: ['sessionId', 'answers'],
@@ -64,9 +91,24 @@ export const testSchemas = {
         items: {
           type: 'object',
           required: ['questionId'],
+          not: { required: ['selectedOption', 'selectedOptions'] },
           properties: {
             questionId: { type: 'string', format: 'uuid' },
-            selectedOption: { type: 'string', maxLength: 500 },
+            selectedOptions: {
+              type: 'array',
+              uniqueItems: true,
+              items: { type: 'string', minLength: 1, maxLength: 500 },
+              example: ['A', 'C'],
+              description:
+                'Option IDs are trimmed. ASCII letters are uppercased and other characters are compared exactly. An empty array scores zero. SINGLE accepts at most one ID. Unknown or duplicate normalized IDs return 400.',
+            },
+            selectedOption: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 500,
+              deprecated: true,
+              description: 'Legacy representation of a one-element selection.',
+            },
             code: { type: 'string', maxLength: 50000 },
             language: { type: 'string', maxLength: 50 },
           },
@@ -77,9 +119,26 @@ export const testSchemas = {
   SubmitTestResponse: {
     type: 'object',
     properties: {
-      score: { type: 'number' },
-      passed: { type: 'boolean' },
-      feedback: { type: 'string' },
+      success: { type: 'boolean', example: true },
+      data: {
+        type: 'object',
+        properties: {
+          submissionId: { type: 'string', format: 'uuid' },
+          score: { type: 'number' },
+          maxScore: { type: 'number' },
+          percentage: { type: 'number', nullable: true },
+          passed: { type: 'boolean' },
+          breakdown: {
+            type: 'object',
+            properties: {
+              correct: { type: 'integer' },
+              incorrect: { type: 'integer' },
+              total: { type: 'integer' },
+            },
+          },
+          submittedAt: { type: 'string', format: 'date-time' },
+        },
+      },
     },
   },
 };

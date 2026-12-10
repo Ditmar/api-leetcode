@@ -22,7 +22,7 @@ export interface GetTestsResult {
 
 export interface AnswerInput {
   questionId: string;
-  selectedOption?: string;
+  selectedOptions: string[];
   code?: string;
   language?: string;
 }
@@ -57,7 +57,7 @@ export interface TestHistoryEntry {
 
 export interface SubmittedAnswer {
   questionId: string;
-  selectedOption: string | null;
+  selectedOptions: string[];
   code: string | null;
   language: string | null;
   isCorrect: boolean | null;
