@@ -112,7 +112,7 @@ describe('/api/tests', () => {
         id: test.id,
         totalQuestions: 2,
         maxScore: 5,
-        questionsByType: { MCQ: 1, PROGRAMMING: 1 },
+        questionsByType: { mcq: 1, programming: 1 },
       });
       expect(JSON.stringify(res.body)).not.toContain('correctAnswer');
     });
