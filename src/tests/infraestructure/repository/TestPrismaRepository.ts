@@ -1,3 +1,4 @@
+import { ConflictError, ValidationError } from '../../../share/domain/errors';
 import { PrismaClient, Prisma } from '@prisma/client';
 import {
   TestRepository,
@@ -254,7 +255,7 @@ export class TestPrismaRepository implements TestRepository {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-          throw new Error('Submission already exists for this session');
+          throw new ConflictError('Submission already exists for this session');
         }
       }
       throw error;
@@ -268,18 +269,31 @@ export class TestPrismaRepository implements TestRepository {
     code?: string;
     language?: string;
   }): Promise<Answer> {
-    const answer = await this.prisma.answer.create({
-      data: {
-        sessionId: data.sessionId,
-        questionId: data.questionId,
-        selectedOption: data.selectedOption,
-        code: data.code,
-        language: data.language,
-      },
-      include: {
-        question: true,
-      },
-    });
+    let answer;
+    try {
+      answer = await this.prisma.answer.create({
+        data: {
+          sessionId: data.sessionId,
+          questionId: data.questionId,
+          selectedOption: data.selectedOption,
+          code: data.code,
+          language: data.language,
+        },
+        include: {
+          question: true,
+        },
+      });
+    } catch (error) {
+      // Keeps the 400 that a second submit answered before, without the Prisma text.
+      // API-014 (#68) turns this into a 409.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ValidationError('Answer already exists for this question');
+      }
+      throw error;
+    }
 
     return {
       id: answer.id,

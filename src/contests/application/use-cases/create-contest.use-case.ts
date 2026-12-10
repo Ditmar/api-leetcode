@@ -1,3 +1,4 @@
+import { ValidationError } from '../../../share/domain/errors';
 import { Contest } from '../../domain/entities/contest.entity';
 import { ContestRepository } from '../../domain/repositories/contest.repository';
 import { CreateContestDTO } from '../dtos/create-contest.dto';
@@ -5,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 const MAX_CONTEST_DURATION_MINS = 10080;
 
-class ContestValidationError extends Error {
+class ContestValidationError extends ValidationError {
   constructor(message: string) {
     super(message);
     this.name = 'ContestValidationError';
