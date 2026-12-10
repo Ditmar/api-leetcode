@@ -31,6 +31,7 @@ const buildApp = async () => {
       new GetExploreMetadataUseCase(repository),
       new UpdateTopicProgressUseCase(repository)
     ),
+    admin: unused<Controllers['admin']>(),
   };
   const deps: AppDependencies = { controllers, checkDatabase: async () => {} };
   const { createApp } = await import('../../src/app');

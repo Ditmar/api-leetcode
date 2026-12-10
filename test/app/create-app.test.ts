@@ -63,6 +63,7 @@ const buildDependencies = (
     contests: unused<Controllers['contests']>(),
     problems: unused<Controllers['problems']>(),
     explore: unused<Controllers['explore']>(),
+    admin: unused<Controllers['admin']>(),
     submissions: unused<Controllers['submissions']>(),
     course: new ExpressCourseController(
       new CourseGetAll(courseRepository),

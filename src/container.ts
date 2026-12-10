@@ -9,6 +9,14 @@ import { ExpressAuthController } from './auth/infrastructure/controller/express-
 import { AuthPrismaRepository } from './auth/infrastructure/repository/auth-prisma-repository';
 import { RefreshTokenPrismaRepository } from './auth/infrastructure/repository/refresh-token-prisma-repository';
 
+import { ManageCompanies } from './admin/application/manage-companies';
+import { ManageCourses } from './admin/application/manage-courses';
+import { ManageTags } from './admin/application/manage-tags';
+import { AdminController } from './admin/infrastructure/controllers/admin.controller';
+import { PrismaCompanyAdminRepository } from './admin/infrastructure/persistence/prisma-company-admin.repository';
+import { PrismaCourseAdminRepository } from './admin/infrastructure/persistence/prisma-course-admin.repository';
+import { PrismaTagAdminRepository } from './admin/infrastructure/persistence/prisma-tag-admin.repository';
+
 import { CreateContestUseCase } from './contests/application/use-cases/create-contest.use-case';
 import { GetContestByIdUseCase } from './contests/application/use-cases/get-contest-by-id.use-case';
 import { GetContestStatsUseCase } from './contests/application/use-cases/get-contest-stats.use-case';
@@ -72,6 +80,7 @@ export interface Controllers {
   problems: ProblemsController;
   submissions: QueuedSubmissionsController;
   explore: ExploreController;
+  admin: AdminController;
 }
 
 /**
@@ -159,6 +168,11 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetTopicByIdUseCase(topicRepository),
       new GetExploreMetadataUseCase(topicRepository),
       new UpdateTopicProgressUseCase(topicRepository)
+    ),
+    admin: new AdminController(
+      new ManageTags(new PrismaTagAdminRepository(prisma)),
+      new ManageCompanies(new PrismaCompanyAdminRepository(prisma)),
+      new ManageCourses(new PrismaCourseAdminRepository(prisma))
     ),
   };
 };
