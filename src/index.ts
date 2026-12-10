@@ -1,4 +1,3 @@
-
 import 'reflect-metadata';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -64,9 +63,12 @@ const startServer = async (): Promise<void> => {
 
     void cleanupExpiredRefreshTokens();
 
-    refreshTokenCleanupInterval = setInterval(() => {
-      void cleanupExpiredRefreshTokens();
-    }, 60 * 60 * 1000);
+    refreshTokenCleanupInterval = setInterval(
+      () => {
+        void cleanupExpiredRefreshTokens();
+      },
+      60 * 60 * 1000
+    );
   });
 
   server.on('error', (err: Error) => {

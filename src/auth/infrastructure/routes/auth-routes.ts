@@ -122,9 +122,7 @@ export const createAuthRoutes = (
    *       401:
    *         description: No autorizado
    */
-  authRoutes.post('/logout', (req, res) =>
-    authController.logout(req, res)
-  );
+  authRoutes.post('/logout', (req, res) => authController.logout(req, res));
 
   /**
    * @swagger

@@ -178,11 +178,12 @@ describe('/api/auth', () => {
       expect(res.status).toBe(400);
     });
 
-    it('rejects an unknown refresh token (404 today; 401 after API-009)', async () => {
+    it('rejects an unknown refresh token', async () => {
       const res = await api()
         .post('/api/auth/refresh')
         .send({ refreshToken: 'unknown' });
-      expect([401, 404]).toContain(res.status);
+
+      expect(res.status).toBe(401);
     });
 
     it('rejects a refresh token after logout', async () => {
@@ -197,22 +198,20 @@ describe('/api/auth', () => {
       expect(res.status).toBe(401);
     });
 
-    // API-009 (#63): rotation. Fails today (the same token works twice); remove `.fails`
-    // when API-009 is merged.
-    it.fails(
-      'KNOWN BUG API-009: a refresh token cannot be used twice',
-      async () => {
-        const user = await createUser(prisma);
-        const { body } = await login(user.email);
-        await api()
-          .post('/api/auth/refresh')
-          .send({ refreshToken: body.data.refreshToken });
-        const second = await api()
-          .post('/api/auth/refresh')
-          .send({ refreshToken: body.data.refreshToken });
-        expect(second.status).toBe(401);
-      }
-    );
+    it('a refresh token cannot be used twice', async () => {
+      const user = await createUser(prisma);
+      const { body } = await login(user.email);
+
+      await api()
+        .post('/api/auth/refresh')
+        .send({ refreshToken: body.data.refreshToken });
+
+      const second = await api()
+        .post('/api/auth/refresh')
+        .send({ refreshToken: body.data.refreshToken });
+
+      expect(second.status).toBe(401);
+    });
   });
 
   describe('POST /logout', () => {
@@ -235,11 +234,12 @@ describe('/api/auth', () => {
       expect(res.status).toBe(400);
     });
 
-    it('does not fail with 5xx for an unknown token (404 today; 204 after API-009)', async () => {
+    it('returns 204 when logging out with an unknown token', async () => {
       const res = await api()
         .post('/api/auth/logout')
         .send({ refreshToken: 'unknown' });
-      expect([204, 404]).toContain(res.status);
+
+      expect(res.status).toBe(204);
     });
   });
 });
