@@ -1,5 +1,17 @@
 # Changelog
 
+# [0.2.0-rc.14](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.13...v0.2.0-rc.14) (2026-12-10)
+
+
+### Bug Fixes
+
+* **tests:** grade multiple-choice answers by exact selection ([#69](https://github.com/Ditmar/api-leetcode/issues/69)) ([#158](https://github.com/Ditmar/api-leetcode/issues/158)) ([8d6fd33](https://github.com/Ditmar/api-leetcode/commit/8d6fd33041aa6693eb986243ab56ac5cf9bd69f2))
+
+
+### Features
+
+* **API-033:** add test sessions, autosave, results and history ([#144](https://github.com/Ditmar/api-leetcode/issues/144)) ([ea76540](https://github.com/Ditmar/api-leetcode/commit/ea76540551ef9b4448890c5594046a7860db4039))
+
 # [0.2.0-rc.13](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.12...v0.2.0-rc.13) (2026-12-10)
 
 
