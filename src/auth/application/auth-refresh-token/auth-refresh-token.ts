@@ -58,7 +58,7 @@ export class AuthRefreshToken {
     const newRefreshTokenValue = uuidv4();
 
     const newRefreshTokenExpiresAt = new Date(
-      Date.now() + config.JWT.refreshTokenExpiresIn
+      Date.now() + config.JWT.refreshTtlSeconds * 1000
     );
 
     const newRefreshToken = new RefreshToken(
