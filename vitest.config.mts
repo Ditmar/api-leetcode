@@ -1,3 +1,4 @@
+
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 
@@ -24,7 +25,16 @@ export default defineConfig({
     env: { NODE_ENV: 'test' },
     coverage: {
       provider: 'v8',
-      include: ['src/auth/**/*.ts'],
+      include: [
+        'src/**/application/**/*.ts',
+        'src/**/domain/**/*.ts',
+      ],
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80,
+      },
     },
   },
 });
