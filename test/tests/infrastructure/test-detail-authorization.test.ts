@@ -146,11 +146,12 @@ describe('GET /api/tests/:id - Authorization', () => {
     expect(response.body.error).toBe('Test not found');
   });
 
-  it('rechaza un token inválido', async () => {
+  it('ignora un token inválido al consultar un test público', async () => {
     const response = await request(buildApp())
       .get(`/api/tests/${INACTIVE_TEST_ID}`)
       .set('Authorization', 'Bearer token-invalido');
 
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('Test not found');
   });
 });
