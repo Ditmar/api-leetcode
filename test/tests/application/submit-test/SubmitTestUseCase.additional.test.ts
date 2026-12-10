@@ -48,35 +48,28 @@ describe('SubmitTestUseCase additional scenarios', () => {
     vi.useRealTimers();
   });
 
-  it('assigns zero points when no answers are submitted', async () => {
-    const result = await useCase.execute(
-      TEST_ID,
-      SESSION_ID,
-      [],
-      USER_ID
-    );
-
-    expect(result.score).toBe(0);
-    expect(result.maxScore).toBe(10);
-    expect(result.percentage).toBe(0);
-    expect(result.passed).toBe(false);
-
-    expect(result.breakdown).toEqual({
-      correct: 0,
-      incorrect: 1,
-      total: 1,
-    });
+  it('rejects a submission when no answers are submitted', async () => {
+    await expect(
+      useCase.execute(
+        TEST_ID,
+        SESSION_ID,
+        [],
+        USER_ID
+      )
+    ).rejects.toThrow('At least one answer is required');
 
     expect(repository.answers).toHaveLength(0);
+    expect(repository.submissions).toHaveLength(0);
   });
 
-  it('assigns zero points when the selected option is missing', async () => {
+  it('assigns zero points when no option is selected', async () => {
     const result = await useCase.execute(
       TEST_ID,
       SESSION_ID,
       [
         {
           questionId: 'question-1',
+          selectedOptions: [],
         },
       ],
       USER_ID
@@ -87,24 +80,23 @@ describe('SubmitTestUseCase additional scenarios', () => {
     expect(result.breakdown.incorrect).toBe(1);
   });
 
-  it('assigns zero points when the selected option is empty', async () => {
-    const result = await useCase.execute(
-      TEST_ID,
-      SESSION_ID,
-      [
-        {
-          questionId: 'question-1',
-          selectedOption: '',
-        },
-      ],
-      USER_ID
-    );
-
-    expect(result.score).toBe(0);
-    expect(result.breakdown.incorrect).toBe(1);
+  it('rejects an empty option identifier', async () => {
+    await expect(
+      useCase.execute(
+        TEST_ID,
+        SESSION_ID,
+        [
+          {
+            questionId: 'question-1',
+            selectedOptions: [''],
+          },
+        ],
+        USER_ID
+      )
+    ).rejects.toThrow('Option identifiers cannot be blank');
   });
 
-  it('handles a multiple-choice question without a correct answer', async () => {
+  it('rejects a multiple-choice question without a correct answer', async () => {
     repository.questions = [
       createQuestion({
         correctAnswer: null,
@@ -112,20 +104,21 @@ describe('SubmitTestUseCase additional scenarios', () => {
       }),
     ];
 
-    const result = await useCase.execute(
-      TEST_ID,
-      SESSION_ID,
-      [
-        {
-          questionId: 'question-1',
-          selectedOption: 'B',
-        },
-      ],
-      USER_ID
+    await expect(
+      useCase.execute(
+        TEST_ID,
+        SESSION_ID,
+        [
+          {
+            questionId: 'question-1',
+            selectedOptions: ['B'],
+          },
+        ],
+        USER_ID
+      )
+    ).rejects.toThrow(
+      'Invalid multiple-choice question configuration'
     );
-
-    expect(result.score).toBe(0);
-    expect(result.breakdown.incorrect).toBe(1);
   });
 
   it('persists programming answers without awarding unverified points', async () => {
@@ -143,6 +136,7 @@ describe('SubmitTestUseCase additional scenarios', () => {
       [
         {
           questionId: 'question-1',
+          selectedOptions: [],
           code: 'return 4;',
           language: 'javascript',
         },
@@ -163,21 +157,23 @@ describe('SubmitTestUseCase additional scenarios', () => {
     });
   });
 
-  it('does not award points for an unknown question identifier', async () => {
-    const result = await useCase.execute(
-      TEST_ID,
-      SESSION_ID,
-      [
-        {
-          questionId: 'unknown-question',
-          selectedOption: 'B',
-        },
-      ],
-      USER_ID
+  it('rejects an unknown question identifier', async () => {
+    await expect(
+      useCase.execute(
+        TEST_ID,
+        SESSION_ID,
+        [
+          {
+            questionId: 'unknown-question',
+            selectedOptions: ['B'],
+          },
+        ],
+        USER_ID
+      )
+    ).rejects.toThrow(
+      'Answers must reference distinct questions from this test'
     );
 
-    expect(result.score).toBe(0);
-    expect(result.breakdown.incorrect).toBe(1);
     expect(repository.answers).toHaveLength(0);
   });
 
@@ -188,16 +184,6 @@ describe('SubmitTestUseCase additional scenarios', () => {
       }),
     ];
 
-    const saveAnswerSpy = vi.spyOn(
-      repository,
-      'saveAnswer'
-    );
-
-    const createSubmissionSpy = vi.spyOn(
-      repository,
-      'createSubmission'
-    );
-
     await expect(
       useCase.execute(
         TEST_ID,
@@ -205,17 +191,14 @@ describe('SubmitTestUseCase additional scenarios', () => {
         [
           {
             questionId: 'question-1',
-            selectedOption: 'B',
+            selectedOptions: ['B'],
           },
         ],
         USER_ID
       )
-    ).rejects.toThrow('Session is not active');
+    ).rejects.toThrow('Session is already closed');
 
-    expect(saveAnswerSpy).not.toHaveBeenCalled();
-
-    expect(
-      createSubmissionSpy
-    ).not.toHaveBeenCalled();
+    expect(repository.answers).toHaveLength(0);
+    expect(repository.submissions).toHaveLength(0);
   });
 });

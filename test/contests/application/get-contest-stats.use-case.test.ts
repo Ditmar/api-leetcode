@@ -4,6 +4,7 @@ import {
   it,
   expect,
   beforeEach,
+  afterEach,
   vi,
 } from 'vitest';
 
@@ -18,8 +19,15 @@ describe('GetContestStatsUseCase', () => {
   let useCase: GetContestStatsUseCase;
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00.000Z'));
+
     repository = new InMemoryContestRepository();
     useCase = new GetContestStatsUseCase(repository);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('returns zero statistics when no contests exist', async () => {
@@ -36,6 +44,8 @@ describe('GetContestStatsUseCase', () => {
       createContest({
         id: 'contest-1',
         status: 'active',
+        startTime: new Date('2026-01-01T11:00:00.000Z'),
+        endTime: new Date('2026-01-01T13:00:00.000Z'),
       }),
       createContest({
         id: 'contest-2',
@@ -44,6 +54,8 @@ describe('GetContestStatsUseCase', () => {
       createContest({
         id: 'contest-3',
         status: 'past',
+        startTime: new Date('2025-12-31T12:00:00.000Z'),
+        endTime: new Date('2025-12-31T14:00:00.000Z'),
       }),
       createContest({
         id: 'contest-4',

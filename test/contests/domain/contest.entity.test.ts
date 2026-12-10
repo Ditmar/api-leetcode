@@ -1,6 +1,12 @@
 
-import { describe, it, expect } from 'vitest';
-
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi,
+} from 'vitest';
 import { Contest } from '../../../src/contests/domain/entities/contest.entity';
 
 import {
@@ -12,6 +18,14 @@ import {
 } from '../helpers/contest-fixtures';
 
 describe('Contest', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CREATED_AT);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('creates a contest with valid information', () => {
     const contest = createContest();
 

@@ -13,10 +13,12 @@ import { Course } from '../../../src/course/domain/course';
 
 import { InMemoryCourseRepository } from '../helpers/in-memory-course.repository';
 import { InMemoryEnrollmentRepository } from '../helpers/in-memory-enrollment.repository';
+import { InMemoryLessonRepository } from '../helpers/in-memory-repositories';
 
 describe('CourseGetByUser', () => {
   let courseRepository: InMemoryCourseRepository;
   let enrollmentRepository: InMemoryEnrollmentRepository;
+  let lessonRepository: InMemoryLessonRepository;
   let useCase: CourseGetByUser;
 
   const date = new Date('2026-01-01T12:00:00.000Z');
@@ -27,10 +29,12 @@ describe('CourseGetByUser', () => {
 
     courseRepository = new InMemoryCourseRepository();
     enrollmentRepository = new InMemoryEnrollmentRepository();
+    lessonRepository = new InMemoryLessonRepository([]);
 
     useCase = new CourseGetByUser(
       enrollmentRepository,
-      courseRepository
+      courseRepository,
+      lessonRepository
     );
 
     courseRepository.addCourse(
@@ -76,6 +80,8 @@ describe('CourseGetByUser', () => {
         title: 'Python',
         description: 'Introduction to Python',
         numberOfLessons: 10,
+        completedLessons: 0,
+        progressPercentage: 0,
         enrolledAt: date.toISOString(),
       },
     ]);

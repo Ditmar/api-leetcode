@@ -4,6 +4,7 @@ import {
   it,
   expect,
   beforeEach,
+  afterEach,
   vi,
 } from 'vitest';
 
@@ -17,7 +18,11 @@ describe('GetContestsUseCase', () => {
   let repository: InMemoryContestRepository;
   let useCase: GetContestsUseCase;
 
+
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00.000Z'));
+
     repository = new InMemoryContestRepository();
     useCase = new GetContestsUseCase(repository);
 
@@ -29,13 +34,22 @@ describe('GetContestsUseCase', () => {
       createContest({
         id: 'contest-2',
         status: 'active',
+        startTime: new Date('2026-01-01T11:00:00.000Z'),
+        endTime: new Date('2026-01-01T13:00:00.000Z'),
       }),
       createContest({
         id: 'contest-3',
         status: 'past',
+        startTime: new Date('2025-12-31T12:00:00.000Z'),
+        endTime: new Date('2025-12-31T14:00:00.000Z'),
       })
     );
   });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
 
   it('returns all available contests', async () => {
     const result = await useCase.execute({});

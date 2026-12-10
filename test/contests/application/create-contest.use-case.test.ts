@@ -1,5 +1,12 @@
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi,
+} from 'vitest';
 import { validate as uuidValidate } from 'uuid';
 
 import { CreateContestUseCase } from '../../../src/contests/application/use-cases/create-contest.use-case';
@@ -18,7 +25,11 @@ describe('CreateContestUseCase', () => {
   let useCase: CreateContestUseCase;
   let dto: CreateContestDTO;
 
+
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00.000Z'));
+
     repository = new InMemoryContestRepository();
     useCase = new CreateContestUseCase(repository);
 
@@ -35,6 +46,11 @@ describe('CreateContestUseCase', () => {
       ],
     };
   });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
 
   it('creates a contest successfully', async () => {
     const contest = await useCase.execute(dto);

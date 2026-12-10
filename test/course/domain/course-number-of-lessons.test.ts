@@ -9,19 +9,25 @@ describe('CourseNumberOfLessons', () => {
     expect(lessons.getValue()).toBe(10);
   });
 
-  it('accepts the minimum value of one lesson', () => {
+  it('accepts one lesson', () => {
     const lessons = new CourseNumberOfLessons(1);
 
     expect(lessons.getValue()).toBe(1);
   });
 
-  it.each([0, -1, 2.5, NaN, Infinity])(
+  it('accepts the minimum value of zero lessons', () => {
+    const lessons = new CourseNumberOfLessons(0);
+
+    expect(lessons.getValue()).toBe(0);
+  });
+
+  it.each([-1, 2.5, NaN, Infinity])(
     'rejects an invalid number of lessons: %s',
     value => {
       expect(
         () => new CourseNumberOfLessons(value)
       ).toThrow(
-        'Number of lessons must be a positive integer'
+        'Number of lessons must be a non-negative integer'
       );
     }
   );

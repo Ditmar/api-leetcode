@@ -34,7 +34,7 @@ describe('GetProblemByIdUseCase', () => {
       id: PROBLEM_ID,
       slug: 'two-sum',
       title: 'Two Sum',
-      difficulty: 'EASY',
+      difficulty: 'easy',
     });
   });
 
