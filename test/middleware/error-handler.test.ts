@@ -81,7 +81,7 @@ describe('API error handling', () => {
       message: 'Invalid JSON payload',
     });
 
-    const loggedContext = loggerError.mock.calls.at(-1)?.[0];
+    const loggedContext = loggerError.mock.calls[loggerError.mock.calls.length - 1]?.[0];
     expect(JSON.stringify(loggedContext)).not.toContain('SuperSecret123');
     expect(JSON.stringify(loggedContext)).not.toContain('body');
   });

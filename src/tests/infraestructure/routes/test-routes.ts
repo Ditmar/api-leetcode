@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { TestController } from '../controller/TestController';
-import { AuthMiddleware } from '../../../auth/infrastructure/middleware/auth-middleware';
+import { authMiddleware } from '../../../share/infrastructure/middleware/auth.middleware';
 import { asyncHandler } from '../../../share/infrastructure/middleware/async-handler';
 
 export const createTestRoutes = (controller: TestController): Router => {
@@ -92,7 +92,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    */
   router.post(
     '/:id/start',
-    AuthMiddleware.validateToken,
+    authMiddleware,
     asyncHandler((req, res) => controller.startTest(req, res))
   );
 
@@ -125,7 +125,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    */
   router.get(
     '/:id/questions',
-    AuthMiddleware.validateToken,
+    authMiddleware,
     asyncHandler((req, res) => controller.getQuestions(req, res))
   );
 
@@ -160,7 +160,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    */
   router.post(
     '/:id/submit',
-    AuthMiddleware.validateToken,
+    authMiddleware,
     asyncHandler((req, res) => controller.submitTest(req, res))
   );
 
