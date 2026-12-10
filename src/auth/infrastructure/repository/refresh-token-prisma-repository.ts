@@ -12,17 +12,35 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
     this.prisma = prisma;
   }
 
+  /**
+   * Serializes every refresh-token mutation for the same user.
+   * The lock is held until the surrounding transaction commits.
+   */
+  private async lockUser(
+    tx: Prisma.TransactionClient,
+    userId: string
+  ): Promise<void> {
+    await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM users WHERE id = ${userId} FOR UPDATE
+    `;
+  }
+
   async create(refreshToken: RefreshToken): Promise<RefreshToken> {
-    await this.prisma.refreshToken.create({
-      data: {
-        id: refreshToken.id.getValue(),
-        token: hashRefreshToken(refreshToken.token.getValue()),
-        userId: refreshToken.userId.getValue(),
-        expiresAt: refreshToken.expiresAt.getValue(),
-        createdAt: refreshToken.createdAt.getValue(),
-        isRevoked: refreshToken.isRevoked.getValue(),
-      },
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, refreshToken.userId.getValue());
+
+      await tx.refreshToken.create({
+        data: {
+          id: refreshToken.id.getValue(),
+          token: hashRefreshToken(refreshToken.token.getValue()),
+          userId: refreshToken.userId.getValue(),
+          expiresAt: refreshToken.expiresAt.getValue(),
+          createdAt: refreshToken.createdAt.getValue(),
+          isRevoked: refreshToken.isRevoked.getValue(),
+        },
+      });
     });
+
     return refreshToken;
   }
 
@@ -56,14 +74,7 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
     });
 
     return tokens.map(
-      (token: {
-        id: string;
-        token: string;
-        userId: string;
-        expiresAt: Date;
-        createdAt: Date;
-        isRevoked: boolean;
-      }) =>
+      token =>
         new RefreshToken(
           token.id,
           token.token,
@@ -76,27 +87,62 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
   }
 
   async revoke(token: RefreshTokenToken): Promise<void> {
-    await this.prisma.refreshToken.update({
+    const existing = await this.prisma.refreshToken.findUnique({
       where: {
         token: hashRefreshToken(token.getValue()),
       },
-      data: {
-        isRevoked: true,
-      },
-    });
-  }
-  async revokeIfActive(token: RefreshTokenToken): Promise<boolean> {
-    const result = await this.prisma.refreshToken.updateMany({
-      where: {
-        token: hashRefreshToken(token.getValue()),
-        isRevoked: false,
-      },
-      data: {
-        isRevoked: true,
+      select: {
+        userId: true,
       },
     });
 
-    return result.count === 1;
+    if (!existing) {
+      throw new Error('Refresh token not found');
+    }
+
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, existing.userId);
+
+      await tx.refreshToken.update({
+        where: {
+          token: hashRefreshToken(token.getValue()),
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
+    });
+  }
+
+  async revokeIfActive(token: RefreshTokenToken): Promise<boolean> {
+    const existing = await this.prisma.refreshToken.findUnique({
+      where: {
+        token: hashRefreshToken(token.getValue()),
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    if (!existing) {
+      return false;
+    }
+
+    return this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, existing.userId);
+
+      const result = await tx.refreshToken.updateMany({
+        where: {
+          token: hashRefreshToken(token.getValue()),
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
+
+      return result.count === 1;
+    });
   }
 
   async rotate(
@@ -104,14 +150,18 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
     newRefreshToken: RefreshToken
   ): Promise<boolean> {
     const maxRetries = 3;
+    const userId = newRefreshToken.userId.getValue();
 
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
         return await this.prisma.$transaction(
           async tx => {
+            await this.lockUser(tx, userId);
+
             const result = await tx.refreshToken.updateMany({
               where: {
                 token: hashRefreshToken(oldToken.getValue()),
+                userId,
                 isRevoked: false,
               },
               data: {
@@ -122,13 +172,14 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
             if (result.count !== 1) {
               await tx.refreshToken.updateMany({
                 where: {
-                  userId: newRefreshToken.userId.getValue(),
+                  userId,
                   isRevoked: false,
                 },
                 data: {
                   isRevoked: true,
                 },
               });
+
               return false;
             }
 
@@ -136,7 +187,7 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
               data: {
                 id: newRefreshToken.id.getValue(),
                 token: hashRefreshToken(newRefreshToken.token.getValue()),
-                userId: newRefreshToken.userId.getValue(),
+                userId,
                 expiresAt: newRefreshToken.expiresAt.getValue(),
                 createdAt: newRefreshToken.createdAt.getValue(),
                 isRevoked: newRefreshToken.isRevoked.getValue(),
@@ -146,7 +197,7 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
             return true;
           },
           {
-            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
           }
         );
       } catch (error) {
@@ -166,14 +217,18 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
   }
 
   async revokeAllByUserId(userId: AuthUserId): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: {
-        userId: userId.getValue(),
-        isRevoked: false,
-      },
-      data: {
-        isRevoked: true,
-      },
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, userId.getValue());
+
+      await tx.refreshToken.updateMany({
+        where: {
+          userId: userId.getValue(),
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
     });
   }
 
