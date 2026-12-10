@@ -1,5 +1,107 @@
 # Changelog
 
+# [0.2.0-rc.15](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.14...v0.2.0-rc.15) (2026-12-10)
+
+# [0.2.0-rc.14](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.13...v0.2.0-rc.14) (2026-12-10)
+
+
+### Bug Fixes
+
+* **tests:** grade multiple-choice answers by exact selection ([#69](https://github.com/Ditmar/api-leetcode/issues/69)) ([#158](https://github.com/Ditmar/api-leetcode/issues/158)) ([8d6fd33](https://github.com/Ditmar/api-leetcode/commit/8d6fd33041aa6693eb986243ab56ac5cf9bd69f2))
+
+
+### Features
+
+* **API-033:** add test sessions, autosave, results and history ([#144](https://github.com/Ditmar/api-leetcode/issues/144)) ([ea76540](https://github.com/Ditmar/api-leetcode/commit/ea76540551ef9b4448890c5594046a7860db4039))
+
+# [0.2.0-rc.13](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.12...v0.2.0-rc.13) (2026-12-10)
+
+
+### Bug Fixes
+
+* **config:** standardize environment and JWT settings (API-011) ([#131](https://github.com/Ditmar/api-leetcode/issues/131)) ([f22d230](https://github.com/Ditmar/api-leetcode/commit/f22d230d41f7135a98716d19e655dea2ed6f81f8)), closes [#65](https://github.com/Ditmar/api-leetcode/issues/65)
+
+# [0.2.0-rc.12](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.11...v0.2.0-rc.12) (2026-12-10)
+
+
+### Features
+
+* **API-035:** build the explore topics module ([#140](https://github.com/Ditmar/api-leetcode/issues/140)) ([7eb883c](https://github.com/Ditmar/api-leetcode/commit/7eb883c64686d32583e3e3c3e02f1dcd92b74258)), closes [#89](https://github.com/Ditmar/api-leetcode/issues/89)
+
+# [0.2.0-rc.11](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.10...v0.2.0-rc.11) (2026-12-10)
+
+
+### Bug Fixes
+
+* replace fake authentication with JWT (API-001) ([#155](https://github.com/Ditmar/api-leetcode/issues/155)) ([f5402f0](https://github.com/Ditmar/api-leetcode/commit/f5402f0e7783b4fb7714bfbc555ec7c862a44638))
+
+# [0.2.0-rc.10](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.9...v0.2.0-rc.10) (2026-12-10)
+
+# [0.2.0-rc.9](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.8...v0.2.0-rc.9) (2026-12-10)
+
+
+### Features
+
+* **contests:** status by dates, register/unregister only when upcoming (API-037) ([#165](https://github.com/Ditmar/api-leetcode/issues/165)) ([478dc22](https://github.com/Ditmar/api-leetcode/commit/478dc221453b00a948782319fb7297bed3e65fc5))
+
+# [0.2.0-rc.8](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.7...v0.2.0-rc.8) (2026-12-10)
+
+# [0.2.0-rc.7](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.6...v0.2.0-rc.7) (2026-12-10)
+
+# [0.2.0-rc.6](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.5...v0.2.0-rc.6) (2026-12-09)
+
+
+### Features
+
+* **API-031:** integrate durable queued grading and private results ([#167](https://github.com/Ditmar/api-leetcode/issues/167)) ([7cb5282](https://github.com/Ditmar/api-leetcode/commit/7cb5282a6856865504413b3415c20bd779dce902))
+
+# [0.2.0-rc.5](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.4...v0.2.0-rc.5) (2026-12-09)
+
+
+### Features
+
+* **monitoring:** add error tracking and slow request and query logging (API-041) ([#137](https://github.com/Ditmar/api-leetcode/issues/137)) ([a3b2546](https://github.com/Ditmar/api-leetcode/commit/a3b2546d80ebadf7a8dc17b0e628bfdaaa85510b))
+
+# [0.2.0-rc.4](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.3...v0.2.0-rc.4) (2026-12-09)
+
+
+### Features
+
+* **course:** add lessons and progress to courses (API-036) ([#169](https://github.com/Ditmar/api-leetcode/issues/169)) ([4379ee4](https://github.com/Ditmar/api-leetcode/commit/4379ee4c945d85f6e6769c69e053df89b2731844))
+
+# [0.2.0-rc.3](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.2...v0.2.0-rc.3) (2026-12-09)
+
+
+### Features
+
+* **API-044:** add function harness and external result comparison ([#166](https://github.com/Ditmar/api-leetcode/issues/166)) ([afc2cd3](https://github.com/Ditmar/api-leetcode/commit/afc2cd3132498d6573087dec612bf0afda3b7e57)), closes [#84](https://github.com/Ditmar/api-leetcode/issues/84) [#116](https://github.com/Ditmar/api-leetcode/issues/116)
+
+# [0.2.0-rc.2](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ci:** improve pipeline quality checks and Docker publishing ([#126](https://github.com/Ditmar/api-leetcode/issues/126)) ([ab59ce4](https://github.com/Ditmar/api-leetcode/commit/ab59ce4162be2bb1f9a7ad87d5761a6f145eddb0))
+
+# [0.2.0-rc.1](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-12-07)
+
+
+### Features
+
+* **logging:** add structured request logs (API-012) ([#138](https://github.com/Ditmar/api-leetcode/issues/138)) ([4d16b91](https://github.com/Ditmar/api-leetcode/commit/4d16b914a72ff33a528c324f649c9a7e01d1aba4))
+
+# [0.2.0-rc.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0...v0.2.0-rc.0) (2026-12-07)
+
+
+### Features
+
+* **auth:** accept username in signup and return it in the response ([97187a0](https://github.com/Ditmar/api-leetcode/commit/97187a09b77a0cadda9722ff3c199824bb851fd6)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return expiresAt and user in refresh response ([f30bf47](https://github.com/Ditmar/api-leetcode/commit/f30bf47aa1bc15ffa3b9642db9ee7cc67440aa54)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return signup in the data envelope and logout as 204 ([898de17](https://github.com/Ditmar/api-leetcode/commit/898de17491d0c740fea00647f85ea16c40f3a960)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return username and role in the me response ([f586d47](https://github.com/Ditmar/api-leetcode/commit/f586d47adda632a39a840607a54f0ededf0df08f)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** return username, role and expiresAt in login response ([03a527e](https://github.com/Ditmar/api-leetcode/commit/03a527e682debbf619edd08d799eb2927b258e95)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+* **auth:** wrap login, refresh and me responses in a data envelope ([42616da](https://github.com/Ditmar/api-leetcode/commit/42616daccdc4b34d14e3444cf384b53280a1410c)), closes [#82](https://github.com/Ditmar/api-leetcode/issues/82)
+
 # [0.1.0](https://github.com/Ditmar/api-leetcode/compare/v0.1.0-rc.0...v0.1.0) (2026-12-03)
 
 

@@ -1,20 +1,128 @@
 name: CI
 
 on:
+  push:
+    branches-ignore: [next, master]
   pull_request:
-    branches:
-      - next
-      - master
-
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ditmar/api-leetcode
 
 jobs:
-  validate:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      rabbitmq:
+        image: rabbitmq@sha256:c71e1fed771e837b535e8dc6f54f09b6048190b71e85003d02afc07e6542f0df
+        env:
+          RABBITMQ_DEFAULT_USER: test
+          RABBITMQ_DEFAULT_PASS: test
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 10s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      SUBMISSION_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api031_test
+      HARNESS_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api044_test
+      RUN_HARNESS_DOCKER_TESTS: '1'
+      SUBMISSION_WORKER_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/api031_worker_test
+      RABBIT_TEST_URL: amqp://test:test@127.0.0.1:5672
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - name: Apply test database migrations
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api031_test"
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api044_test"
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE api031_worker_test"
+          for test_database_url in "$SUBMISSION_TEST_DATABASE_URL" "$HARNESS_TEST_DATABASE_URL" "$SUBMISSION_WORKER_TEST_DATABASE_URL"; do
+            DATABASE_URL="$test_database_url" npx prisma migrate deploy
+          done
+      - name: Exercise worker with a non-UTC database session
+        run: >-
+          docker exec "${{ job.services.postgres.id }}" psql -U test -d postgres -v ON_ERROR_STOP=1
+          -c "ALTER DATABASE api031_worker_test SET timezone TO 'America/La_Paz'"
+      - name: Prepare pinned isolated test runtimes
+        run: |
+          docker pull node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+          docker pull python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+      - name: Run test
+        run: npm test
+      - name: Build app
+        run: npm run build
+      - name: Typecheck tests
+        run: npx tsc --noEmit -p test/tsconfig.json
+      - name: Test configuration validation
+        run: node --test scripts/config.test.cjs
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev
+      - name: Read image metadata
+        if: github.event_name != 'push' || (github.ref != 'refs/heads/master' && github.ref != 'refs/heads/next')
+        id: metadata
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+        if: steps.metadata.outcome == 'success'
+      - name: Build development image
+        if: steps.metadata.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          push: false
+          tags: ${{ env.IMAGE }}:${{ steps.metadata.outputs.version }}-${{ steps.metadata.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # API-024: integration tests. Real routes + real PostgreSQL. The global setup
+  # runs `prisma migrate deploy`, so a broken or missing migration fails here.
+  integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: leetcode
+          POSTGRES_PASSWORD: leetcode
+          POSTGRES_DB: leetcode_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leetcode -d leetcode_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # `prisma generate` solo necesita que la variable exista; no se conecta.
-      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      DATABASE_URL: postgresql://leetcode:leetcode@localhost:5432/leetcode_test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,9 +135,5 @@ jobs:
         run: npm ci
       - name: Prisma generate
         run: npx prisma generate
-      - name: Run test
-        run: npm test
-      - name: Build app
-        run: npm run build
-      - name: Test configuration validation
-        run: node --test scripts/config.test.cjs
+      - name: Run integration tests
+        run: npm run test:integration

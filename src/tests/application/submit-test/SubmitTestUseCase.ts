@@ -1,11 +1,11 @@
-import { TestRepository } from '../../domain/repositories/TestRepository';
-
-interface AnswerInput {
-  questionId: string;
-  selectedOption?: string;
-  code?: string;
-  language?: string;
-}
+import { ConflictError } from '../../../share/domain/errors';
+import { gradeSelection } from '../../domain/grade-selection';
+import { TestSessionError } from '../../domain/entities/TestSessionError';
+import {
+  AnswerInput,
+  TestRepository,
+} from '../../domain/repositories/TestRepository';
+import { validateAnswerQuestions } from '../dtos/answer-input';
 
 export class SubmitTestUseCase {
   constructor(private testRepo: TestRepository) {}
@@ -16,124 +16,84 @@ export class SubmitTestUseCase {
     answers: AnswerInput[],
     userId: string
   ) {
-    const session = await this.testRepo.getSessionById(sessionId);
+    return this.testRepo.withWritableSession(
+      { testId, sessionId, userId },
+      async session => {
+        const questions = await session.getQuestions();
+        validateAnswerQuestions(answers, questions);
 
-    if (!session) {
-      throw new Error('Session not found');
-    }
+        const saved = await session.getAnswers();
+        const byQuestion = new Map(
+          [...saved, ...answers].map(answer => [answer.questionId, answer])
+        );
+        if (questions.length === 0) {
+          throw new ConflictError('Test has no questions');
+        }
+        if (byQuestion.size === 0) {
+          throw new TestSessionError(
+            'INVALID_ANSWERS',
+            'At least one answer is required'
+          );
+        }
 
-    if (String(session.userId) !== String(userId)) {
-      throw new Error('Unauthorized: Session does not belong to this user');
-    }
+        let score = 0;
+        let maxScore = 0;
+        let correct = 0;
+        const gradedAnswers = [];
+        const details = [];
 
-    if (new Date() > session.expiresAt) {
-      throw new Error('Session has expired');
-    }
+        for (const question of questions) {
+          const answer = byQuestion.get(question.id);
+          const { selectedOptions, isCorrect } =
+            answer && question.type === 'MCQ'
+              ? gradeSelection(question, answer.selectedOptions)
+              : {
+                  selectedOptions: answer?.selectedOptions ?? [],
+                  isCorrect: false,
+                };
+          const points = isCorrect ? question.points : 0;
+          maxScore += question.points;
+          score += points;
+          if (isCorrect) correct++;
 
-    if (!session.isActive) {
-      throw new Error('Session is not active');
-    }
+          details.push({
+            questionId: question.id,
+            correct: isCorrect,
+            points,
+            maxPoints: question.points,
+          });
+          if (answer) {
+            gradedAnswers.push({
+              ...answer,
+              selectedOptions,
+              isCorrect,
+              points,
+            });
+          }
+        }
 
-    if (session.testId !== testId) {
-      throw new Error('Session does not belong to this test');
-    }
-
-    const questions = await this.testRepo.getQuestionsByTestId(testId);
-
-    if (questions.length === 0) {
-      throw new Error('Test has no questions');
-    }
-
-    let totalScore = 0;
-    let maxScore = 0;
-    let correct = 0;
-    let incorrect = 0;
-
-    const breakdown: Array<{
-      questionId: string;
-      correct: boolean;
-      points: number;
-      maxPoints: number;
-    }> = [];
-
-    for (const question of questions) {
-      maxScore += question.points;
-
-      const answer = answers.find(a => a.questionId === question.id);
-
-      if (!answer) {
-        breakdown.push({
-          questionId: question.id,
-          correct: false,
-          points: 0,
-          maxPoints: question.points,
-        });
-        incorrect++;
-        continue;
-      }
-
-      let isCorrect = false;
-
-      if (question.type === 'MCQ' && question.correctAnswer) {
-        const correctAnswers = question.correctAnswer as string[];
-        isCorrect = correctAnswers.includes(answer.selectedOption || '');
-      } else if (question.type === 'PROGRAMMING') {
-        isCorrect = false;
-      }
-
-      const pointsEarned = isCorrect ? question.points : 0;
-      totalScore += pointsEarned;
-
-      if (isCorrect) {
-        correct++;
-      } else {
-        incorrect++;
-      }
-
-      breakdown.push({
-        questionId: question.id,
-        correct: isCorrect,
-        points: pointsEarned,
-        maxPoints: question.points,
-      });
-
-      await this.testRepo.saveAnswer({
-        sessionId,
-        questionId: question.id,
-        selectedOption: answer.selectedOption,
-        code: answer.code,
-        language: answer.language,
-      });
-    }
-
-    const submission = await this.testRepo.createSubmission({
-      testId,
-      sessionId,
-      userId,
-      score: totalScore,
-      maxScore,
-      breakdown: [
-        {
+        const breakdown = {
           correct,
-          incorrect,
+          incorrect: questions.length - correct,
           total: questions.length,
-          details: breakdown,
-        },
-      ],
-    });
-
-    return {
-      submissionId: submission.id,
-      score: totalScore,
-      maxScore,
-      percentage: (totalScore / maxScore) * 100,
-      passed: totalScore / maxScore >= 0.7,
-      breakdown: {
-        correct,
-        incorrect,
-        total: questions.length,
-      },
-      submittedAt: submission.submittedAt,
-    };
+        };
+        await session.saveAnswers(gradedAnswers);
+        const submission = await session.complete({
+          score,
+          maxScore,
+          breakdown: [{ ...breakdown, details }],
+        });
+        const ratio = maxScore > 0 ? score / maxScore : 0;
+        return {
+          submissionId: submission.id,
+          score,
+          maxScore,
+          percentage: ratio * 100,
+          passed: ratio >= 0.7,
+          breakdown,
+          submittedAt: submission.submittedAt,
+        };
+      }
+    );
   }
 }

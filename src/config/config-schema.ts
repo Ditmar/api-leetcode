@@ -27,11 +27,65 @@ const containsKnownPlaceholder = (value: string): boolean => {
   );
 };
 
+export const pistonLanguageConfigSchema = z.object({
+  language: z.string().min(1),
+  version: z.string().min(1),
+});
+
+export type PistonLanguageConfig = z.infer<typeof pistonLanguageConfigSchema>;
+export type PistonLanguageMap = Record<string, PistonLanguageConfig>;
+
+export const DEFAULT_PISTON_LANGUAGE_MAP: PistonLanguageMap = {
+  javascript: { language: 'javascript', version: '20.11.1' },
+  python: { language: 'python', version: '3.12.0' },
+};
+
+const optionalTokenSchema = z.preprocess(
+  val => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().optional()
+);
+
+const booleanEnvironmentSchema = (defaultValue: boolean) =>
+  z.preprocess(value => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === 'true') return true;
+      if (normalized === 'false') return false;
+    }
+    return value;
+  }, z.boolean().default(defaultValue));
+
+const pistonLanguageMapSchema = z.preprocess(val => {
+  if (typeof val === 'string') {
+    if (val.trim() === '') {
+      return undefined;
+    }
+    try {
+      return JSON.parse(val) as unknown;
+    } catch {
+      return val;
+    }
+  }
+  if (typeof val === 'object' && val !== null) {
+    return JSON.parse(JSON.stringify(val)) as unknown;
+  }
+  return val;
+}, z.record(z.string(), pistonLanguageConfigSchema).default(DEFAULT_PISTON_LANGUAGE_MAP));
+
 export const configSchema = z
   .object({
+    execution: z
+      .object({
+        queueEnabled: z
+          .enum(['true', 'false'])
+          .default('false')
+          .transform(value => value === 'true'),
+      })
+      .prefault({}),
     app: z.object({
       port: z.coerce.number().min(1).max(65535),
-      nodeEnv: z.string().trim().min(1),
+      nodeEnv: z.enum(['development', 'test', 'production']),
       logLevel: z.string().optional(),
     }),
     database: z
@@ -44,9 +98,9 @@ export const configSchema = z
         .string({ error: 'JWT_SECRET is required.' })
         .trim()
         .min(1, 'JWT_SECRET is required.'),
-      expiresIn: z.coerce.number().min(1000),
+      accessTtlSeconds: z.coerce.number().int().positive(),
       saltRounds: z.coerce.number().min(4).max(31),
-      refreshTokenExpiresIn: z.coerce.number().min(1000),
+      refreshTtlSeconds: z.coerce.number().int().positive(),
     }),
     // API-010: every key has a default, so the section is optional in config files.
     security: z
@@ -84,6 +138,47 @@ export const configSchema = z
         rateLimitMax: z.coerce.number().int().positive().default(100),
         authRateLimitMax: z.coerce.number().int().positive().default(10),
         requestTimeoutMs: z.coerce.number().int().positive().default(30000),
+      })
+      .prefault({}),
+    PISTON_URL: z.string().url().default('http://localhost:2000'),
+    PISTON_REQUIRED: booleanEnvironmentSchema(false),
+    PISTON_TOKEN: optionalTokenSchema,
+    PISTON_COMPILE_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10000),
+    PISTON_RUN_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    PISTON_MEMORY_LIMIT_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(128 * 1024 * 1024),
+    PISTON_MAX_OUTPUT_SIZE_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(64 * 1024),
+    PISTON_MAX_CODE_SIZE_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(64 * 1024),
+    PISTON_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(20000),
+    PISTON_LANGUAGE_MAP: pistonLanguageMapSchema,
+    monitoring: z
+      .object({
+        sentryDsn: z
+          .string()
+          .trim()
+          .optional()
+          .transform(value => value || undefined),
+        slowRequestMs: z.coerce.number().int().positive().default(1000),
+        slowQueryMs: z.coerce.number().int().positive().default(1000),
       })
       .prefault({}),
   })
@@ -132,3 +227,5 @@ export const configSchema = z
       });
     }
   });
+
+export type AppConfig = z.infer<typeof configSchema>;

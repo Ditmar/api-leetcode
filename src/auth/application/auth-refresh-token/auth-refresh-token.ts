@@ -8,9 +8,18 @@ import {
   RefreshTokenExpiredError,
   RefreshTokenRevokedError,
 } from '../../domain/errors/refresh-token-errors';
+import { DEFAULT_USER_ROLE, getAccessTokenExpiresAt } from '../auth-session';
 
 export interface RefreshTokenResponse {
   accessToken: string;
+  expiresAt: number;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+    createdAt: string;
+  };
 }
 
 export class AuthRefreshToken {
@@ -45,7 +54,7 @@ export class AuthRefreshToken {
 
     // Generate new access token
     const accessTokenOptions: SignOptions = {
-      expiresIn: config.JWT.expiresIn,
+      expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
     };
 
@@ -60,6 +69,14 @@ export class AuthRefreshToken {
 
     return {
       accessToken,
+      expiresAt: getAccessTokenExpiresAt(accessToken),
+      user: {
+        id: user.id.getValue(),
+        username: user.name.getValue(),
+        email: user.email.getValue(),
+        role: DEFAULT_USER_ROLE,
+        createdAt: user.createdAt.getValue().toISOString(),
+      },
     };
   }
 }

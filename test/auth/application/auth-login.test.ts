@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '@config';
 import { AuthSignup } from '../../../src/auth/application/auth-signup/auth-signup';
 import { AuthLogin } from '../../../src/auth/application/auth-login/auth-login';
+import { AuthRefreshToken } from '../../../src/auth/application/auth-refresh-token/auth-refresh-token';
 import { AuthMockRepository } from '../../../src/auth/infrastructure/repository/auth-mock-repository';
 import { InvalidCredentialsError } from '../../../src/auth/domain/errors/auth-errors';
 import { InMemoryRefreshTokenRepository } from '../helpers/in-memory-refresh-token-repository';
@@ -10,11 +11,13 @@ import { InMemoryRefreshTokenRepository } from '../helpers/in-memory-refresh-tok
 describe('AuthLogin', () => {
   let refreshRepository: InMemoryRefreshTokenRepository;
   let login: AuthLogin;
+  let refresh: AuthRefreshToken;
 
   beforeEach(async () => {
     const authRepository = new AuthMockRepository();
     refreshRepository = new InMemoryRefreshTokenRepository();
     login = new AuthLogin(authRepository, refreshRepository);
+    refresh = new AuthRefreshToken(authRepository, refreshRepository);
 
     await new AuthSignup(authRepository).execute(
       'Ana',
@@ -29,7 +32,7 @@ describe('AuthLogin', () => {
     expect(result.accessToken).toBeTruthy();
     expect(result.refreshToken).toBeTruthy();
     expect(result.user.email).toBe('ana@mail.com');
-    expect(result.user.name).toBe('Ana');
+    expect(result.user.username).toBe('Ana');
   });
 
   it('firma el access token con el id y email del usuario', async () => {
@@ -41,6 +44,17 @@ describe('AuthLogin', () => {
     };
     expect(payload.id).toBe(result.user.id);
     expect(payload.email).toBe('ana@mail.com');
+  });
+  
+  it('devuelve role y expiresAt en milisegundos que coincide con el token', async () => {
+    const result = await login.execute('ana@mail.com', 'secret1');
+
+    const payload = jwt.verify(result.accessToken, config.JWT.secret) as {
+      exp: number;
+    };
+    expect(result.user.role).toBe('user');
+    expect(result.expiresAt).toBe(payload.exp * 1000);
+    expect(result.expiresAt).toBeGreaterThan(Date.now());
   });
 
   it('guarda el refresh token en el repositorio', async () => {
@@ -68,5 +82,48 @@ describe('AuthLogin', () => {
     await login.execute('ana@mail.com', 'incorrecta').catch(() => undefined);
 
     expect(refreshRepository.tokens).toHaveLength(0);
+  });
+
+  it('genera un access token con una duración de 900 segundos', async () => {
+    const result = await login.execute('ana@mail.com', 'secret1');
+
+    const payload = jwt.verify(result.accessToken, config.JWT.secret);
+
+    if (typeof payload === 'string') {
+      throw new Error('Expected a JWT object payload');
+    }
+
+    expect(payload.exp).toBeDefined();
+    expect(payload.iat).toBeDefined();
+    expect(payload.exp! - payload.iat!).toBe(900);
+  });
+
+  it('genera un refresh token con una duración de 7 días', async () => {
+    const before = Date.now();
+
+    await login.execute('ana@mail.com', 'secret1');
+
+    const after = Date.now();
+    const expiresAt =
+      refreshRepository.tokens[0]!.expiresAt.getValue().getTime();
+
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 604800000);
+    expect(expiresAt).toBeLessThanOrEqual(after + 604800000);
+  });
+
+  it('renueva el access token con una duración de 900 segundos', async () => {
+    const result = await login.execute('ana@mail.com', 'secret1');
+
+    const renewed = await refresh.execute(result.refreshToken);
+
+    const payload = jwt.verify(renewed.accessToken, config.JWT.secret);
+
+    if (typeof payload === 'string') {
+      throw new Error('Expected a JWT object payload');
+    }
+
+    expect(payload.exp).toBeDefined();
+    expect(payload.iat).toBeDefined();
+    expect(payload.exp! - payload.iat!).toBe(900);
   });
 });

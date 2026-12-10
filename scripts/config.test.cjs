@@ -19,7 +19,7 @@ function startup(
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
-      /^(NODE_ENV|ENV|NODE_CONFIG.*|SUPPRESS_.*|JWT_.*|DATABASE_URL|PORT|LOG_LEVEL)$/i.test(
+      /^(NODE_ENV|ENV|NODE_CONFIG.*|SUPPRESS_.*|JWT_.*|DATABASE_URL|PORT|LOG_LEVEL|CODE_EXECUTION_QUEUE_ENABLED)$/i.test(
         key
       )
     ) {
@@ -111,4 +111,72 @@ test('test mode works with the fake test configuration only', () => {
     'test'
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test('code execution intake is disabled by default and explicitly configurable', () => {
+  const code =
+    "process.stdout.write(JSON.stringify(require('./dist/config/config.js').config.execution.queueEnabled))";
+  const disabled = startup({}, 'production', code);
+  assert.equal(disabled.status, 0, disabled.stderr);
+  assert.equal(disabled.stdout, 'false');
+  const enabled = startup(
+    { CODE_EXECUTION_QUEUE_ENABLED: 'true' },
+    'production',
+    code
+  );
+  assert.equal(enabled.status, 0, enabled.stderr);
+  assert.equal(enabled.stdout, 'true');
+  const invalid = startup({ CODE_EXECUTION_QUEUE_ENABLED: 'yes' });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /execution.queueEnabled/);
+});
+
+test('API-011: JWT lifetimes default to seconds', () => {
+  const result = startup(
+    {},
+    'production',
+    `
+    const assert = require('node:assert/strict');
+    const { config } = require('./dist/config/config.js');
+    assert.equal(config.JWT.accessTtlSeconds, 900);
+    assert.equal(config.JWT.refreshTtlSeconds, 604800);
+    `
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('API-011: JWT lifetimes can be configured in seconds', () => {
+  const result = startup(
+    {
+      JWT_ACCESS_TTL_SECONDS: '600',
+      JWT_REFRESH_TTL_SECONDS: '86400',
+    },
+    'production',
+    `
+    const assert = require('node:assert/strict');
+    const { config } = require('./dist/config/config.js');
+    assert.equal(config.JWT.accessTtlSeconds, 600);
+    assert.equal(config.JWT.refreshTtlSeconds, 86400);
+    `
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
+
+for (const [variable, property] of [
+  ['JWT_ACCESS_TTL_SECONDS', 'accessTtlSeconds'],
+  ['JWT_REFRESH_TTL_SECONDS', 'refreshTtlSeconds'],
+]) {
+  for (const value of ['0', '-1', '1.5', 'invalid']) {
+    test(`API-011: rejects ${variable}=${value}`, () => {
+      const result = startup({ [variable]: value });
+      assert.equal(result.status, 1);
+      assert.ok(result.stderr.includes(`JWT.${property}`));
+    });
+  }
+}
+
+test('API-011: rejects an unsupported NODE_ENV', () => {
+  const result = startup({}, 'invalid');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /app\.nodeEnv/);
 });

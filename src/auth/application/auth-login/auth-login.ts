@@ -7,14 +7,17 @@ import { InvalidCredentialsError } from '../../domain/errors/auth-errors';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshToken } from '../../domain/refresh-token';
+import { DEFAULT_USER_ROLE, getAccessTokenExpiresAt } from '../auth-session';
 
 export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
+  expiresAt: number;
   user: {
     id: string;
-    name: string;
+    username: string;
     email: string;
+    role: string;
     createdAt: string;
   };
 }
@@ -45,7 +48,7 @@ export class AuthLogin {
 
     //  Generate access token
     const accessTokenOptions: SignOptions = {
-      expiresIn: config.JWT.expiresIn,
+      expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
     };
 
@@ -61,7 +64,7 @@ export class AuthLogin {
     //  Generate refresh token
     const refreshTokenValue = uuidv4();
     const refreshTokenExpiresAt = new Date(
-      Date.now() + config.JWT.refreshTokenExpiresIn
+      Date.now() + config.JWT.refreshTtlSeconds * 1000
     );
 
     const refreshToken = new RefreshToken(
@@ -76,10 +79,12 @@ export class AuthLogin {
     return {
       accessToken,
       refreshToken: refreshTokenValue,
+      expiresAt: getAccessTokenExpiresAt(accessToken),
       user: {
         id: user.id.getValue(),
-        name: user.name.getValue(),
+        username: user.name.getValue(),
         email: user.email.getValue(),
+        role: DEFAULT_USER_ROLE,
         createdAt: user.createdAt.getValue().toISOString(),
       },
     };

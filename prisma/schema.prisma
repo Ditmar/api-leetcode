@@ -21,12 +21,14 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
-  testSessions       TestSession[]
-  submissions        Submission[]
-  refreshTokens      RefreshToken[]
-  enrollments        Enrollment[]
+  testSessions         TestSession[]
+  submissions          Submission[]
+  refreshTokens        RefreshToken[]
+  enrollments          Enrollment[]
   contestRegistrations ContestRegistration[]
-  problemSubmissions ProblemSubmission[]
+  problemSubmissions   ProblemSubmission[]
+  lessonCompletions    LessonCompletion[]
+  topicProgress        TopicProblemProgress[]
 
   @@map("users")
 }
@@ -74,8 +76,8 @@ model Test {
   name        String
   description String
   companyId   String?  @map("company_id")
-  difficulty  String   // 'EASY', 'MEDIUM', 'HARD'
-  duration    Int      // minutes
+  difficulty  String // 'EASY', 'MEDIUM', 'HARD'
+  duration    Int // minutes
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -95,6 +97,11 @@ model Test {
 // ============================================
 // MODELO - Question
 // ============================================
+enum SelectionMode {
+  SINGLE
+  MULTIPLE
+}
+
 model Question {
   id         String @id @default(uuid())
   testId     String @map("test_id")
@@ -105,9 +112,10 @@ model Question {
   timeLimit  Int?   @map("time_limit") // seconds, optional
   order      Int    @default(0)
 
-  // For MCQ — stored as JSON
-  options       Json? // [{ id: "A", text: "Option A" }, ...]
-  correctAnswer Json? @map("correct_answer") // ["A", "C"] for correct answers
+  // For MCQ
+  options       Json?           // [{ id: "A", text: "Option A" }, ...]
+  selectionMode SelectionMode? @map("selection_mode")
+  correctAnswer Json?          @map("correct_answer") // ["A", "C"] for correct answers
 
   // For Programming — stored as JSON
   programmingData Json? @map("programming_data")
@@ -159,7 +167,7 @@ model Answer {
   questionId String @map("question_id")
 
   // For MCQ
-  selectedOption String? @map("selected_option") // "A", "B", "C", etc.
+  selectedOptions String[] @default([]) @map("selected_options")
 
   // For Programming
   code     String? @db.Text
@@ -189,7 +197,7 @@ model Submission {
   userId      String   @map("user_id")
   score       Float
   maxScore    Float    @map("max_score")
-  breakdown   Json     // { correct: 10, incorrect: 2, total: 12 }
+  breakdown   Json // { correct: 10, incorrect: 2, total: 12 }
   submittedAt DateTime @default(now()) @map("submitted_at")
 
   // Relations
@@ -207,15 +215,15 @@ model Submission {
 // MODELO - Course
 // ============================================
 model Course {
-  id              String   @id @default(uuid())
-  title           String
-  description     String   @db.Text
-  numberOfLessons Int      @map("number_of_lessons")
-  isActive        Boolean  @default(true) @map("is_active")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   enrollments Enrollment[]
+  lessons     Lesson[]
 
   @@index([isActive])
   @@map("courses")
@@ -239,6 +247,41 @@ model Enrollment {
   @@map("enrollments")
 }
 
+model Lesson {
+  id        String   @id @default(uuid())
+  courseId  String   @map("course_id")
+  title     String
+  content   String   @db.Text
+  order     Int
+  problemId String?  @map("problem_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  problem     Problem?           @relation(fields: [problemId], references: [id], onDelete: SetNull)
+  completions LessonCompletion[]
+
+  @@unique([courseId, order])
+  @@index([courseId])
+  @@index([problemId])
+  @@map("lessons")
+}
+
+model LessonCompletion {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  lessonId    String   @map("lesson_id")
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+  @@index([lessonId])
+  @@map("lesson_completions")
+}
+
 // ============================================
 // MODELO - Contest & Related (from your feature)
 // ============================================
@@ -255,18 +298,18 @@ model ContestProblemDef {
 }
 
 model Contest {
-  id            String   @id @default(uuid())
-  title         String
-  description   String   @db.Text
-  difficulty    String
-  status        String   @default("upcoming")
-  prize         String?
-  startTime     DateTime @map("start_time")
-  endTime       DateTime @map("end_time")
-  durationMins  Int      @map("duration_mins")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id           String   @id @default(uuid())
+  title        String
+  description  String   @db.Text
+  difficulty   String
+  status       String   @default("upcoming")
+  prize        String?
+  startTime    DateTime @map("start_time")
+  endTime      DateTime @map("end_time")
+  durationMins Int      @map("duration_mins")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   problems      ContestProblem[]
   registrations ContestRegistration[]
@@ -283,8 +326,8 @@ model ContestProblem {
   order     Int    @default(0)
   points    Int    @default(100)
 
-  contest Contest              @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  problem ContestProblemDef    @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  contest Contest           @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem ContestProblemDef @relation(fields: [problemId], references: [id], onDelete: Cascade)
 
   @@unique([contestId, problemId])
   @@map("contest_problems")
@@ -304,25 +347,34 @@ model ContestRegistration {
 }
 
 // ============================================
-// Problem — a LeetCode-style coding problem
+// Problem — a LeetCode-style coding problem (API-029)
 // ============================================
 model Problem {
   id              String   @id @default(uuid())
-  slug            String   @unique            // e.g. "two-sum"
+  number          Int      @unique @default(autoincrement()) // shown in the UI, used for ordering
+  slug            String   @unique // e.g. "two-sum"
   title           String
-  description     String   @db.Text
-  difficulty      String                      // 'EASY' | 'MEDIUM' | 'HARD'
-  tags            String[]                    // e.g. ["Array", "Hash Table"]
-  constraints     String[] @db.Text           // list of constraint strings
-  isActive        Boolean  @default(true)     @map("is_active")
-  acceptedCount   Int      @default(0)        @map("accepted_count")
-  submissionCount Int      @default(0)        @map("submission_count")
-  createdAt       DateTime @default(now())    @map("created_at")
-  updatedAt       DateTime @updatedAt         @map("updated_at")
+  description     String   @db.Text // Markdown
+  difficulty      String // 'EASY' | 'MEDIUM' | 'HARD' (JSON API: lowercase)
+  constraints     String[] @db.Text // list of constraint strings
+  functionName    String?  @map("function_name") // function the student writes (X-004 harness)
+  outputTolerance Float?   @map("output_tolerance") // optional number tolerance when comparing outputs
+  ignoreOrder     Boolean  @default(false) @map("ignore_order") // "order does not matter" in outputs
+  isPublished     Boolean  @default(true) @map("is_published") // drafts are hidden from students
+  isActive        Boolean  @default(true) @map("is_active") // false = soft deleted
+  acceptedCount   Int      @default(0) @map("accepted_count")
+  submissionCount Int      @default(0) @map("submission_count")
+  numberTolerance Float    @default(0) @map("number_tolerance")
+  unorderedOutput Boolean  @default(false) @map("unordered_output")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
+  tags               ProblemTag[]
   testCases          TestCase[]
   starterCodes       StarterCode[]
   problemSubmissions ProblemSubmission[]
+  lessons            Lesson[]
+  topicProblems      TopicProblem[]
 
   @@index([difficulty])
   @@index([isActive])
@@ -331,16 +383,50 @@ model Problem {
 }
 
 // ============================================
+// Tag — a problem topic, e.g. "Array"
+// ============================================
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  problems ProblemTag[]
+
+  @@map("tags")
+}
+
+// ============================================
+// ProblemTag — many-to-many between Problem and Tag
+// ============================================
+model ProblemTag {
+  problemId String @map("problem_id")
+  tagId     String @map("tag_id")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([problemId, tagId])
+  @@index([tagId])
+  @@map("problem_tags")
+}
+
+// ============================================
 // TestCase — input/output pairs for a problem
+// input: JSON list of arguments; expectedOutput: JSON value (X-004).
+// Hidden test cases and expected outputs never leave the API (API-016).
 // ============================================
 model TestCase {
-  id             String  @id @default(uuid())
-  problemId      String  @map("problem_id")
-  input          String  @db.Text
-  expectedOutput String  @db.Text             @map("expected_output")
-  explanation    String? @db.Text
-  isExample      Boolean @default(false)      @map("is_example") // shown in problem description
-  order          Int     @default(0)
+  id               String @id @default(uuid())
+  problemId        String @map("problem_id")
+  functionInput    Json?  @map("function_input")
+  functionExpected Json?  @map("function_expected")
+  input            Json
+  expectedOutput   Json   @map("expected_output")
+
+  explanation String? @db.Text
+  isExample   Boolean @default(false) @map("is_example") // shown in problem description
+  isHidden    Boolean @default(true) @map("is_hidden") // only used by the judge
+  order       Int     @default(0)
 
   problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
 
@@ -355,7 +441,7 @@ model TestCase {
 model StarterCode {
   id        String @id @default(uuid())
   problemId String @map("problem_id")
-  language  String // 'java' | 'typescript' | 'cpp'
+  language  String // 'javascript' | 'typescript' | 'python' | ...
   code      String @db.Text
 
   problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
@@ -371,25 +457,46 @@ model ProblemSubmission {
   id        String   @id @default(uuid())
   problemId String   @map("problem_id")
   userId    String   @map("user_id")
-  language  String                          // 'java' | 'typescript' | 'cpp'
+  language  String // 'java' | 'typescript' | 'cpp'
   code      String   @db.Text
-  mode      String                          // 'run' | 'submit'
-  status    String   @default("pending")    // 'pending' | 'running' | 'accepted' | 'wrong_answer' | 'time_limit_exceeded' | 'runtime_error' | 'compile_error'
+  mode      String // 'run' | 'submit'
+  status    String   @default("pending") // 'pending' | 'running' | 'accepted' | 'wrong_answer' | 'time_limit_exceeded' | 'runtime_error' | 'compile_error'
   runtimeMs Int?     @map("runtime_ms")
   memoryMb  Float?   @map("memory_mb")
-  score     Float?                          // percentage of test cases passed (0–100)
-  createdAt DateTime @default(now())        @map("created_at")
-  updatedAt DateTime @updatedAt             @map("updated_at")
+  score     Float? // percentage of test cases passed (0–100)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  problem         Problem          @relation(fields: [problemId], references: [id], onDelete: Cascade)
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem         Problem           @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   executionResult ExecutionResult?
+  outboxJob       SubmissionOutbox?
 
   @@index([problemId])
   @@index([userId])
   @@index([status])
   @@index([language])
+  @@index([userId, createdAt])
   @@map("problem_submissions")
+}
+
+// API-043 relays committed outbox jobs and marks publishedAt after confirmation.
+model SubmissionOutbox {
+  jobId         String            @id @map("job_id")
+  submissionId  String            @unique @map("submission_id")
+  mode          String
+  attempt       Int               @default(0)
+  requestedAt   DateTime          @default(now()) @map("requested_at") @db.Timestamptz(3)
+  publishedAt   DateTime?         @map("published_at") @db.Timestamptz(3)
+  claimToken    String?           @map("claim_token")
+  leaseUntil    DateTime?         @map("lease_until") @db.Timestamptz(3)
+  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  completedAt   DateTime?         @map("completed_at") @db.Timestamptz(3)
+  submission    ProblemSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([completedAt, nextAttemptAt, leaseUntil])
+  @@index([publishedAt, requestedAt])
+  @@map("submission_outbox")
 }
 
 // ============================================
@@ -397,13 +504,65 @@ model ProblemSubmission {
 // ============================================
 model ExecutionResult {
   id                  String   @id @default(uuid())
-  problemSubmissionId String   @unique               @map("problem_submission_id")
-  compileError        String?  @db.Text              @map("compile_error")
-  testCaseResults     Json                           @map("test_case_results")
+  problemSubmissionId String   @unique @map("problem_submission_id")
+  compileError        String?  @map("compile_error") @db.Text
+  testCaseResults     Json     @map("test_case_results")
   // JSON shape: Array<{ testCaseId, passed, input, expectedOutput, actualOutput, runtimeMs }>
-  createdAt           DateTime @default(now())       @map("created_at")
+  createdAt           DateTime @default(now()) @map("created_at")
 
   problemSubmission ProblemSubmission @relation(fields: [problemSubmissionId], references: [id], onDelete: Cascade)
 
   @@map("execution_results")
+}
+
+// ============================================
+// Explore (API-035): topics that group problems, and per-user progress
+// ============================================
+model Topic {
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  category    String
+  difficulty  String                          // 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
+  icon        String
+  position    Int      @default(0)            // order in the explore page
+  isActive    Boolean  @default(true)         @map("is_active")
+  createdAt   DateTime @default(now())        @map("created_at")
+  updatedAt   DateTime @updatedAt             @map("updated_at")
+
+  problems TopicProblem[]
+
+  @@index([category])
+  @@index([difficulty])
+  @@index([isActive])
+  @@map("topics")
+}
+
+model TopicProblem {
+  topicId   String @map("topic_id")
+  problemId String @map("problem_id")
+  position  Int    @default(0)               // order of the problem inside the topic
+
+  topic    Topic                  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  problem  Problem                @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  progress TopicProblemProgress[]
+
+  @@id([topicId, problemId])
+  @@index([problemId])
+  @@map("topic_problems")
+}
+
+// A row means "this user marked this problem of this topic as completed".
+model TopicProblemProgress {
+  userId      String   @map("user_id")
+  topicId     String   @map("topic_id")
+  problemId   String   @map("problem_id")
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicProblem TopicProblem @relation(fields: [topicId, problemId], references: [topicId, problemId], onDelete: Cascade)
+
+  @@id([userId, topicId, problemId])
+  @@index([topicId, problemId])
+  @@map("topic_problem_progress")
 }

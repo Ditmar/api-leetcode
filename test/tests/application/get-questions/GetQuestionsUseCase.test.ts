@@ -19,6 +19,7 @@ const mcqQuestion: Question = {
   id: 'q-mcq',
   testId: TEST_ID,
   type: 'MCQ',
+  selectionMode: 'SINGLE',
   text: '¿Cuánto es 2 + 2?',
   difficulty: 'EASY',
   points: 1,
@@ -115,6 +116,8 @@ describe('GetQuestionsUseCase - no filtra datos privados (API-016)', () => {
     const mcq = result.questions.find(q => q.id === 'q-mcq');
     const prog = result.questions.find(q => q.id === 'q-prog');
 
+    expect(mcq?.selectionMode).toBe('SINGLE');
+    expect(prog?.selectionMode).toBeUndefined();
     expect(mcq?.options).toEqual([
       { id: 'A', text: '3' },
       { id: 'B', text: '4' },

@@ -9,9 +9,17 @@ import { createCourseRoutes } from './course/infrastructure/routes/course-routes
 import { createContestRoutes } from './contests/infrastructure/contests.router';
 import { createProblemsRouter } from './problems/infrastructure/problems.router';
 import { createSubmissionsRouter } from './submissions/infrastructure/submissions.router';
+import { createExploreRouter } from './explore/infrastructure/explore.router';
 import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
+import { createRequestLogger } from './share/infrastructure/middleware/request-logger.middleware';
+import { requestIdMiddleware } from './share/infrastructure/middleware/request-id.middleware';
+import { createSlowRequestMiddleware } from './share/infrastructure/middleware/slow-request.middleware';
+import {
+  sentryErrorReporter,
+  sentryResponseReporter,
+} from './share/infrastructure/monitoring/sentry';
 import type { Controllers } from './container';
 
 export interface AppDependencies {
@@ -26,11 +34,21 @@ export interface AppDependencies {
  */
 export const createApp = (deps: AppDependencies): Application => {
   const app: Application = express();
+  app.use(createRequestLogger(logger));
+
+  app.use(requestIdMiddleware);
+  app.use(createSlowRequestMiddleware(config.monitoring.slowRequestMs, logger));
+  app.use(sentryResponseReporter);
 
   // Security (API-010). Order: client IP resolution -> headers -> CORS -> rate limit -> timeout -> body parsing.
   app.set('trust proxy', config.security.trustProxy);
   app.use(helmet());
-  app.use(cors({ origin: config.security.corsOrigin }));
+  app.use(
+    cors({
+      origin: config.security.corsOrigin,
+      exposedHeaders: ['X-Request-Id'],
+    })
+  );
   app.use(globalLimiter);
   app.use(createTimeoutMiddleware(config.security.requestTimeoutMs, logger));
 
@@ -53,6 +71,7 @@ export const createApp = (deps: AppDependencies): Application => {
         auth: '/api/auth',
         tests: '/api/tests',
         courses: '/api/courses',
+        explore: '/api/explore',
       },
     });
   });
@@ -95,6 +114,7 @@ export const createApp = (deps: AppDependencies): Application => {
   app.use('/api/courses', createCourseRoutes(deps.controllers.course));
   app.use('/api/contests', createContestRoutes(deps.controllers.contests));
   app.use('/api/problems', createProblemsRouter(deps.controllers.problems));
+  app.use('/api/explore', createExploreRouter(deps.controllers.explore));
   app.use('/api', createSubmissionsRouter(deps.controllers.submissions));
 
   app.use('*', (req: Request, res: Response) => {
@@ -103,6 +123,8 @@ export const createApp = (deps: AppDependencies): Application => {
       path: req.originalUrl,
     });
   });
+
+  app.use(sentryErrorReporter);
 
   return app;
 };

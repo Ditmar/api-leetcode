@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "paths": {
-      "@prisma": ["./src/generated/client"],
       "@logger": ["./src/logger/index"],
       "@config": ["./src/config/config"],
     },

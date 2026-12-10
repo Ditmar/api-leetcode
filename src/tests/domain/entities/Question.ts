@@ -3,6 +3,8 @@ import type {
   PublicProgrammingData,
 } from './ProgrammingData';
 
+export type SelectionMode = 'SINGLE' | 'MULTIPLE';
+
 export interface Question {
   id: string;
   testId: string;
@@ -14,6 +16,7 @@ export interface Question {
   order: number;
 
   options?: Record<string, unknown> | null;
+  selectionMode?: SelectionMode | null;
   correctAnswer?: string[] | null;
 
   programmingPublic?: PublicProgrammingData | null;

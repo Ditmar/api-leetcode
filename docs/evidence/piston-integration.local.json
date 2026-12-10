@@ -1,0 +1,225 @@
+{
+  "startedAt": "2026-12-10T00:17:42.845Z",
+  "finishedAt": "2026-12-10T00:17:49.241Z",
+  "pistonUrl": "http://127.0.0.1:2000",
+  "apiHealthUrl": "http://127.0.0.1:3000/health/live",
+  "limits": {
+    "compileTimeoutMs": 10000,
+    "runTimeoutMs": 3000,
+    "memoryLimitBytes": 268435456,
+    "maxOutputSizeBytes": 16384,
+    "maxCodeSizeBytes": 65536,
+    "requestTimeoutMs": 20000
+  },
+  "environment": {
+    "node": "v26.13.1",
+    "platform": "win32",
+    "dockerImage": "ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a"
+  },
+  "piston": {
+    "image": "ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a",
+    "endpoint": "http://127.0.0.1:2000",
+    "runtimes": [
+      { "language": "javascript", "version": "20.11.1" },
+      { "language": "python", "version": "3.12.0" }
+    ],
+    "effectiveServerLimits": {
+      "compileTimeoutMs": 10000,
+      "runTimeoutMs": 3000,
+      "runCpuTimeMs": 3000,
+      "compileMemoryLimitBytes": 536870912,
+      "runMemoryLimitBytes": 268435456,
+      "outputMaxSizeBytes": 16384,
+      "maxProcessCount": 64,
+      "maxOpenFiles": 256,
+      "maxFileSizeBytes": 10485760,
+      "networkDisabled": true,
+      "maxConcurrentJobs": 1
+    }
+  },
+  "runtimeValidation": {
+    "status": "PASS"
+  },
+  "results": [
+    {
+      "id": "valid-javascript",
+      "description": "Executes valid JavaScript through PistonCodeRunner.",
+      "language": "javascript",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "success",
+      "exitCode": 0,
+      "signal": null,
+      "wallTimeMs": 918.0813999999999,
+      "stdoutBytes": 3,
+      "stderrBytes": 0,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "valid-python",
+      "description": "Executes valid Python through PistonCodeRunner.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "success",
+      "exitCode": 0,
+      "signal": null,
+      "wallTimeMs": 342.8122000000001,
+      "stdoutBytes": 3,
+      "stderrBytes": 0,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "infinite-loop",
+      "description": "Terminates an infinite loop at the execution limit.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "time_limit_exceeded",
+      "exitCode": null,
+      "signal": "SIGKILL",
+      "wallTimeMs": 3174.7425000000003,
+      "stdoutBytes": 0,
+      "stderrBytes": 0,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "excessive-output",
+      "description": "Bounds excessive stdout at the configured output limit.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "time_limit_exceeded",
+      "exitCode": null,
+      "signal": "SIGKILL",
+      "wallTimeMs": 126.4367000000002,
+      "stdoutBytes": 0,
+      "stderrBytes": 39,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "FAIL"
+    },
+    {
+      "id": "memory-limit",
+      "description": "Attempts a memory allocation above the sandbox limit.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "runtime_error",
+      "exitCode": 137,
+      "signal": null,
+      "wallTimeMs": 700.9506000000001,
+      "stdoutBytes": 0,
+      "stderrBytes": 90,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "process-limit",
+      "description": "Creates a bounded number of short-lived child processes.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "runtime_error",
+      "exitCode": 1,
+      "signal": null,
+      "wallTimeMs": 416.08070000000043,
+      "stdoutBytes": 0,
+      "stderrBytes": 565,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "network-isolation",
+      "description": "Attempts a network connection from the sandbox.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "success",
+      "exitCode": 0,
+      "signal": null,
+      "wallTimeMs": 132.02510000000075,
+      "stdoutBytes": 8,
+      "stderrBytes": 0,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    },
+    {
+      "id": "host-filesystem-isolation",
+      "description": "Attempts to read a host-only sentinel file.",
+      "language": "python",
+      "expected": "case-specific",
+      "beforeApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "status": "runtime_error",
+      "exitCode": 1,
+      "signal": null,
+      "wallTimeMs": 150.9944999999998,
+      "stdoutBytes": 0,
+      "stderrBytes": 892,
+      "afterApiHealth": {
+        "ok": true,
+        "status": 200
+      },
+      "pistonHealthyAfter": true,
+      "result": "PASS"
+    }
+  ],
+  "finalApiHealth": {
+    "ok": true,
+    "status": 200
+  }
+}
