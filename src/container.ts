@@ -63,6 +63,7 @@ import { StartTestUseCase } from './tests/application/start-test/StartTestUseCas
 import { SubmitTestUseCase } from './tests/application/submit-test/SubmitTestUseCase';
 import { TestController } from './tests/infraestructure/controller/TestController';
 import { TestPrismaRepository } from './tests/infraestructure/repository/TestPrismaRepository';
+import type { RefreshTokenRepository } from './auth/domain/repository/refresh-token-repository';
 
 export interface Controllers {
   auth: ExpressAuthController;
@@ -73,7 +74,7 @@ export interface Controllers {
   submissions: QueuedSubmissionsController;
 
   explore: ExploreController;
-  refreshTokenRepository: RefreshTokenPrismaRepository;
+  refreshTokenRepository: RefreshTokenRepository;
 }
 
 /**

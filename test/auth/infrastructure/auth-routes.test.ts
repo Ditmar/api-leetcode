@@ -43,6 +43,7 @@ const buildApp = (): Application => {
     problems: unused<Controllers['problems']>(),
     submissions: unused<Controllers['submissions']>(),
     explore: unused<Controllers['explore']>(),
+    refreshTokenRepository,
   };
 
   return createApp({ controllers, checkDatabase: async () => {} });

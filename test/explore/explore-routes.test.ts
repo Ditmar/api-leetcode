@@ -7,6 +7,7 @@ import { GetTopicsUseCase } from '../../src/explore/application/use-cases/get-to
 import { GetTopicByIdUseCase } from '../../src/explore/application/use-cases/get-topic-by-id.use-case';
 import { GetExploreMetadataUseCase } from '../../src/explore/application/use-cases/get-explore-metadata.use-case';
 import { UpdateTopicProgressUseCase } from '../../src/explore/application/use-cases/update-topic-progress.use-case';
+import { InMemoryRefreshTokenRepository } from '../auth/helpers/in-memory-refresh-token-repository';
 import {
   FakeTopicRepository,
   PROBLEM_A,
@@ -18,6 +19,8 @@ const unused = <T>(): T => ({}) as T;
 
 const buildApp = async () => {
   const repository = new FakeTopicRepository();
+  const refreshTokenRepository = new InMemoryRefreshTokenRepository();
+
   const controllers: Controllers = {
     auth: unused<Controllers['auth']>(),
     course: unused<Controllers['course']>(),
@@ -31,7 +34,9 @@ const buildApp = async () => {
       new GetExploreMetadataUseCase(repository),
       new UpdateTopicProgressUseCase(repository)
     ),
+    refreshTokenRepository,
   };
+
   const deps: AppDependencies = { controllers, checkDatabase: async () => {} };
   const { createApp } = await import('../../src/app');
   return createApp(deps);
