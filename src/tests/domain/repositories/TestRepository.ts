@@ -42,6 +42,21 @@ export interface SessionWithRelations extends TestSession {
   };
 }
 
+export interface SaveAnswerInput {
+  sessionId: string;
+  questionId: string;
+  selectedOption?: string;
+  code?: string;
+  language?: string;
+  isCorrect?: boolean;
+  points?: number;
+}
+
+export interface SubmitTestAttemptData {
+  answers: SaveAnswerInput[];
+  submission: Omit<Submission, 'id' | 'submittedAt'>;
+}
+
 export interface TestRepository {
   getAll(params: GetTestsParams): Promise<GetTestsResult>;
   getById(id: string): Promise<Test | null>;
@@ -52,19 +67,22 @@ export interface TestRepository {
     expiresAt: Date
   ): Promise<TestSession>;
 
+  findActiveSession(
+    testId: string,
+    userId: string,
+    now?: Date
+  ): Promise<TestSession | null>;
+
   getQuestionsByTestId(testId: string): Promise<Question[]>;
   getSessionById(sessionId: string): Promise<SessionWithRelations | null>;
+  getSubmissionBySessionId(sessionId: string): Promise<Submission | null>;
   createSubmission(
     data: Omit<Submission, 'id' | 'submittedAt'>
   ): Promise<Submission>;
 
-  saveAnswer(data: {
-    sessionId: string;
-    questionId: string;
-    selectedOption?: string;
-    code?: string;
-    language?: string;
-  }): Promise<Answer>;
+  saveAnswer(data: SaveAnswerInput): Promise<Answer>;
+
+  submitTestAttempt(data: SubmitTestAttemptData): Promise<Submission>;
 
   getAnswersBySessionId(sessionId: string): Promise<Answer[]>;
 }
