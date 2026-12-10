@@ -437,4 +437,3 @@ ALTER TABLE "problem_submissions" ADD CONSTRAINT "problem_submissions_user_id_fk
 
 -- AddForeignKey
 ALTER TABLE "execution_results" ADD CONSTRAINT "execution_results_problem_submission_id_fkey" FOREIGN KEY ("problem_submission_id") REFERENCES "problem_submissions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-

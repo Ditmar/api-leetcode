@@ -1,4 +1,4 @@
-/* eslint-env jest */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import express, { Application, RequestHandler } from 'express';
 import { AddressInfo } from 'net';
 import { Server } from 'http';
@@ -83,7 +83,7 @@ describe('API-010 rate limiting behind a trusted proxy', () => {
 
 describe('API-010 request timeout', () => {
   const TIMEOUT_MS = 100;
-  const logger = { warn: jest.fn() };
+  const logger = { warn: vi.fn() };
   let server: Server;
   let url: string;
   let lateResponse: Promise<unknown>;

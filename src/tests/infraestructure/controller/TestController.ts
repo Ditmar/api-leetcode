@@ -1,4 +1,9 @@
+import logger from '@logger';
 import { Request, Response } from 'express';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
 import { sendPaginatedData } from '../../../share/infrastructure/http-response';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
@@ -24,15 +29,12 @@ export class TestController {
 
   async getTests(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        page = 1,
-        pageSize,
-        limit = 10,
-        search,
-        companyId,
-        difficulty,
-        orderBy,
-      } = req.query;
+      const { search, companyId, difficulty, orderBy } = req.query;
+      const pagination = parsePagination(req.query);
+      if (!pagination.success) {
+        res.status(400).json({ success: false, error: paginationError });
+        return;
+      }
 
       if (companyId && !this.isValidUUID(companyId as string)) {
         res.status(400).json({
@@ -54,8 +56,8 @@ export class TestController {
       }
 
       const result = await this.getTestsUseCase.execute({
-        page: Number(page),
-        limit: Number(pageSize ?? limit),
+        page: pagination.data.page,
+        limit: pagination.data.pageSize,
         search: search as string | undefined,
         companyId: companyId as string | undefined,
         difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
@@ -64,11 +66,10 @@ export class TestController {
 
       sendPaginatedData(res, result.data, result.pagination);
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      (req.log ?? logger).error({ err: error }, 'Error in getTests');
       res.status(500).json({
         success: false,
-        error: errorMessage,
+        error: 'Internal server error',
       });
     }
   }
@@ -102,9 +103,12 @@ export class TestController {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
       const status = errorMessage === 'Test not found' ? 404 : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in getTestById');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -143,9 +147,12 @@ export class TestController {
         : errorMessage.includes('not active')
           ? 400
           : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in startTest');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -207,9 +214,12 @@ export class TestController {
           : errorMessage.includes('session')
             ? 400
             : 500;
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in getQuestions');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }
@@ -347,9 +357,12 @@ export class TestController {
         status = 400;
       }
 
+      if (status === 500) {
+        (req.log ?? logger).error({ err: error }, 'Error in submitTest');
+      }
       res.status(status).json({
         success: false,
-        error: errorMessage,
+        error: status === 500 ? 'Internal server error' : errorMessage,
       });
     }
   }

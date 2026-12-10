@@ -1,3 +1,7 @@
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import type { Request, Response } from 'express';
@@ -90,19 +94,17 @@ export class SubmissionsController {
         return;
       }
 
-      const page = this.parsePositiveInteger(req.query.page, 1);
-      const limit = this.parsePositiveInteger(
-        req.query.pageSize ?? req.query.limit,
-        20
-      );
-      if (page === null || limit === null) {
-        res
-          .status(400)
-          .json({ message: 'page and pageSize must be positive integers' });
+      const pagination = parsePagination(req.query, 20);
+      if (!pagination.success) {
+        res.status(400).json({ message: paginationError });
         return;
       }
-
-      const result = await this.getSubmissionsByUser.execute(id, page, limit);
+      const { page, pageSize } = pagination.data;
+      const result = await this.getSubmissionsByUser.execute(
+        id,
+        page,
+        pageSize
+      );
       res.json(result);
     } catch (error) {
       res.status(500).json({
@@ -110,24 +112,5 @@ export class SubmissionsController {
           error instanceof Error ? error.message : 'Internal server error',
       });
     }
-  }
-
-  private parsePositiveInteger(
-    value: unknown,
-    fallback: number
-  ): number | null {
-    if (typeof value === 'string') {
-      const parsed = Number(value);
-      if (!Number.isInteger(parsed) || parsed <= 0) {
-        return null;
-      }
-      return parsed;
-    }
-
-    if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
-      return value;
-    }
-
-    return fallback;
   }
 }

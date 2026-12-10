@@ -1,4 +1,8 @@
 import { Request, Response } from 'express';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
 import { GetContestsUseCase } from '../../application/use-cases/get-contests.use-case';
 import { GetContestByIdUseCase } from '../../application/use-cases/get-contest-by-id.use-case';
 import { CreateContestUseCase } from '../../application/use-cases/create-contest.use-case';
@@ -23,30 +27,28 @@ export class ContestsController {
 
   async getContests(req: Request, res: Response): Promise<void> {
     try {
-      const { status, page, pageSize, skip = 0, take = 10 } = req.query;
-      const usesPagePagination = page !== undefined || pageSize !== undefined;
+      const {
+        status,
+        page,
+        pageSize,
+        limit,
+        skip = 0,
+        take = '10',
+      } = req.query;
       let offset = Number(skip);
       let size = Number(take);
-
-      if (usesPagePagination) {
-        const pageNumber = page === undefined ? 1 : this.parsePageValue(page);
-        size = pageSize === undefined ? size : this.parsePageValue(pageSize);
-        offset = (pageNumber - 1) * size;
-
-        if (
-          !Number.isSafeInteger(pageNumber) ||
-          pageNumber < 1 ||
-          !Number.isSafeInteger(size) ||
-          size < 1 ||
-          !Number.isSafeInteger(offset)
-        ) {
-          res.status(400).json({
-            success: false,
-            error:
-              'page and pageSize must be positive integers within the supported range',
-          });
+      if (page !== undefined || pageSize !== undefined || limit !== undefined) {
+        const pagination = parsePagination({
+          page,
+          pageSize,
+          limit: limit ?? take,
+        });
+        if (!pagination.success) {
+          res.status(400).json({ success: false, error: paginationError });
           return;
         }
+        offset = pagination.data.offset;
+        size = pagination.data.pageSize;
       }
       const validStatus = ['upcoming', 'active', 'past'] as const;
       const statusValue =
@@ -72,12 +74,6 @@ export class ContestsController {
         error: error instanceof Error ? error.message : 'Internal server error',
       });
     }
-  }
-
-  private parsePageValue(value: unknown): number {
-    return typeof value === 'string' && /^\d+$/.test(value)
-      ? Number(value)
-      : NaN;
   }
 
   async getContestStats(req: Request, res: Response): Promise<void> {

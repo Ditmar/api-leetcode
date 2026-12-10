@@ -29,7 +29,7 @@ describe('AuthLogin', () => {
     expect(result.accessToken).toBeTruthy();
     expect(result.refreshToken).toBeTruthy();
     expect(result.user.email).toBe('ana@mail.com');
-    expect(result.user.name).toBe('Ana');
+    expect(result.user.username).toBe('Ana');
   });
 
   it('firma el access token con el id y email del usuario', async () => {
@@ -41,6 +41,17 @@ describe('AuthLogin', () => {
     };
     expect(payload.id).toBe(result.user.id);
     expect(payload.email).toBe('ana@mail.com');
+  });
+  
+  it('devuelve role y expiresAt en milisegundos que coincide con el token', async () => {
+    const result = await login.execute('ana@mail.com', 'secret1');
+
+    const payload = jwt.verify(result.accessToken, config.JWT.secret) as {
+      exp: number;
+    };
+    expect(result.user.role).toBe('user');
+    expect(result.expiresAt).toBe(payload.exp * 1000);
+    expect(result.expiresAt).toBeGreaterThan(Date.now());
   });
 
   it('guarda el refresh token en el repositorio', async () => {

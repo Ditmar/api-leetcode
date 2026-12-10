@@ -53,6 +53,7 @@ describe('GET /contests pagination', () => {
     const { app, repository } = setup();
 
     await request(app).get('/contests?page=1&page=2').expect(400);
+    await request(app).get('/contests?pageSize=101').expect(400);
     await request(app)
       .get('/contests?page=9007199254740991&pageSize=2')
       .expect(400);
@@ -60,7 +61,7 @@ describe('GET /contests pagination', () => {
     expect(repository.getAll).not.toHaveBeenCalled();
   });
 
-  it.each(['page=2&pageSize=3', 'skip=3&take=3'])(
+  it.each(['page=2&pageSize=3', 'page=2&limit=3', 'skip=3&take=3'])(
     'uses the expected repository pagination for %s',
     async query => {
       const { app, repository } = setup();
