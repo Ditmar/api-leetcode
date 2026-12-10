@@ -316,6 +316,30 @@ Errors: `400` for an invalid ID, `401` without a token, `403` when the user is n
 - `numberOfLessons` is not a column anymore: it is the real count of the course lessons, so it always matches them. A course without lessons has `numberOfLessons: 0`.
 - Example data: `npm run db:seed:lessons` creates one course with four lessons. It can run many times. In production it only runs with `ALLOW_SEED=true`.
 
+### Creating the first administrator
+
+The API never creates administrators from a public route. Use `scripts/create-admin.ts` once.
+
+`scripts/` is not inside the Docker image, so run it from a computer that has this repository and can reach the database (for ppd or prod, ask someone with access to that database).
+
+Local:
+
+```bash
+ADMIN_NAME="Admin" ADMIN_EMAIL="admin@example.com" ADMIN_PASSWORD="a-strong-password" npx ts-node scripts/create-admin.ts
+```
+
+ppd or prod (`NODE_ENV=production` blocks the script unless `ALLOW_SEED=true`):
+
+```bash
+DATABASE_URL="<ppd database url>" NODE_ENV=production ALLOW_SEED=true \
+ADMIN_NAME="Admin" ADMIN_EMAIL="admin@example.com" ADMIN_PASSWORD="a-strong-password" \
+npx ts-node scripts/create-admin.ts
+```
+
+- Do not commit the database URL or the password.
+- It does nothing if the administrator already exists, and it fails if another administrator or a normal user with that email exists.
+- On Windows `cmd`, set each variable with `set NAME=value` on its own line before running the command.
+
 ## 📈 Monitoring
 
 When production fails, look in this order:
