@@ -10,12 +10,7 @@ import type { TestUser } from './support/factories';
 
 const MISSING_ID = '00000000-0000-0000-0000-000000000000';
 
-/**
- * The /api/tests routes still use the fake `x-user-id` login (API-001, #55).
- * We send both headers, so these tests keep working when API-001 moves them to JWT.
- */
 const authAs = (user: TestUser) => ({
-  'x-user-id': user.id,
   Authorization: `Bearer ${user.token}`,
 });
 
@@ -38,9 +33,10 @@ describe('/api/tests', () => {
     mcq: { id: string };
     programming: { id: string };
   }) => [
-    { questionId: ids.mcq.id, selectedOption: 'B' },
+    { questionId: ids.mcq.id, selectedOptions: ['B'] },
     {
       questionId: ids.programming.id,
+      selectedOptions: [],
       code: 'return a + b',
       language: 'javascript',
     },
@@ -201,7 +197,7 @@ describe('/api/tests', () => {
       expect(res.status).toBe(400);
     });
 
-    it("answers 403 for another user's session", async () => {
+    it("answers 404 for another user's session", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       const { test, sessionId } = await startSession(ana);
@@ -210,7 +206,7 @@ describe('/api/tests', () => {
         .get(`/api/tests/${test.id}/questions?sessionId=${sessionId}`)
         .set(authAs(bob));
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
     it('answers 403 for an expired session', async () => {
@@ -265,7 +261,7 @@ describe('/api/tests', () => {
       expect(res.status).toBe(400);
     });
 
-    it("answers 403 for another user's session and stores nothing", async () => {
+    it("answers 404 for another user's session and stores nothing", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       const started = await startSession(ana);
@@ -278,7 +274,7 @@ describe('/api/tests', () => {
           answers: correctAnswers(started),
         });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
       expect(await prisma.submission.count()).toBe(0);
     });
 
@@ -301,33 +297,25 @@ describe('/api/tests', () => {
       expect(res.status).toBe(403);
     });
 
-    // Today the second submit fails on the answers unique key and returns 400 with the
-    // Prisma error text. API-014 (#68) makes submit one transaction and answers 409.
-    it.fails(
-      'KNOWN BUG API-014: submitting twice answers 409 without database details',
-      async () => {
-        const user = await createUser(prisma);
-        const started = await startSession(user);
-        const body = {
-          sessionId: started.sessionId,
-          answers: correctAnswers(started),
-        };
-        await api()
+    it('serializes concurrent submits and returns 409 without database details', async () => {
+      const user = await createUser(prisma);
+      const started = await startSession(user);
+      const body = {
+        sessionId: started.sessionId,
+        answers: correctAnswers(started),
+      };
+      const submit = () =>
+        api()
           .post(`/api/tests/${started.test.id}/submit`)
           .set(authAs(user))
           .send(body);
 
-        const res = await api()
-          .post(`/api/tests/${started.test.id}/submit`)
-          .set(authAs(user))
-          .send(body);
-
-        expect(res.status).toBe(409);
-        expect(JSON.stringify(res.body)).not.toMatch(
-          /prisma|Unique constraint/i
-        );
-      }
-    );
+      const responses = await Promise.all([submit(), submit()]);
+      expect(responses.map(res => res.status).sort()).toEqual([201, 409]);
+      const res = responses.find(response => response.status === 409)!;
+      expect(JSON.stringify(res.body)).not.toMatch(/prisma|Unique constraint/i);
+      expect(await prisma.submission.count()).toBe(1);
+    });
 
     it('submitting twice never creates a second submission', async () => {
       const user = await createUser(prisma);
@@ -352,6 +340,53 @@ describe('/api/tests', () => {
         await prisma.submission.count({ where: { userId: user.id } })
       ).toBe(1);
     });
+  });
+
+  it('recovers a draft and exposes the final result and history only to its owner', async () => {
+    const owner = await createUser(prisma);
+    const other = await createUser(prisma);
+    const started = await startSession(owner);
+    const path = `/api/tests/${started.test.id}`;
+    const answers = correctAnswers(started);
+    await api()
+      .put(`${path}/answers`)
+      .set(authAs(owner))
+      .send({ sessionId: started.sessionId, answers })
+      .expect(200);
+
+    const recovered = await api()
+      .get(`${path}/session`)
+      .set(authAs(owner))
+      .expect(200);
+    expect(recovered.body.data).toMatchObject({
+      sessionId: started.sessionId,
+      answers: expect.arrayContaining(answers),
+    });
+    expect(recovered.body.data.remainingTime).toBeGreaterThan(0);
+    expect(recovered.text).not.toMatch(/correctAnswer|isCorrect/);
+
+    const submitted = await api()
+      .post(`${path}/submit`)
+      .set(authAs(owner))
+      .send({ sessionId: started.sessionId, answers: [] })
+      .expect(201);
+    const { submissionId } = submitted.body.data;
+    const resultPath = `/api/tests/results/${submissionId}`;
+    const result = await api().get(resultPath).set(authAs(owner)).expect(200);
+    expect(result.body.data.questions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ correctAnswer: ['B'] }),
+      ])
+    );
+    await api().get(resultPath).set(authAs(other)).expect(404);
+    const historyPath = '/api/tests/me/history';
+    const history = await api().get(historyPath).set(authAs(owner)).expect(200);
+    expect(history.body.data).toMatchObject([{ submissionId }]);
+    const otherHistory = await api()
+      .get(historyPath)
+      .set(authAs(other))
+      .expect(200);
+    expect(otherHistory.body.data).toEqual([]);
   });
 
   // API-001 (#55): JWT authentication rejects requests with only x-user-id.

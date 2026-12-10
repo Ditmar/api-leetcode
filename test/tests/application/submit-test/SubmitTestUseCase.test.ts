@@ -10,7 +10,7 @@ import {
   gradeSelection,
   InvalidSelectionError,
 } from '../../../../src/tests/domain/grade-selection';
-import type { TestRepository } from '../../../../src/tests/domain/repositories/TestRepository';
+import type { TestRepository, WritableSession } from '../../../../src/tests/domain/repositories/TestRepository';
 import { TestController } from '../../../../src/tests/infraestructure/controller/TestController';
 
 const testId = '11111111-1111-4111-8111-111111111111';
@@ -94,32 +94,29 @@ describe('gradeSelection', () => {
 });
 
 const createTest = (questions: Question[]) => {
-  const repository = {
+  const writable: WritableSession = {
+    getQuestions: async () => questions,
+    getAnswers: async () => [],
+    saveAnswers: vi.fn<WritableSession['saveAnswers']>(),
+    complete: async data => ({
+      ...data,
+      id: 'submission',
+      testId,
+      sessionId,
+      userId: 'user',
+      submittedAt: new Date(),
+    }),
+  };
+  const repository: TestRepository = {
     getAll: vi.fn<TestRepository['getAll']>(),
     getById: vi.fn<TestRepository['getById']>(),
     createSession: vi.fn<TestRepository['createSession']>(),
-    getAnswersBySessionId: vi.fn<TestRepository['getAnswersBySessionId']>(),
-    getSessionById: vi
-      .fn<TestRepository['getSessionById']>()
-      .mockResolvedValue({
-        id: sessionId,
-        testId,
-        userId: 'user',
-        startedAt: new Date(),
-        expiresAt: new Date(Date.now() + 60_000),
-        isActive: true,
-      }),
-    getQuestionsByTestId: vi
-      .fn<TestRepository['getQuestionsByTestId']>()
-      .mockResolvedValue(questions),
-    saveAnswer: vi.fn<TestRepository['saveAnswer']>(),
-    createSubmission: vi
-      .fn<TestRepository['createSubmission']>()
-      .mockImplementation(async data => ({
-        ...data,
-        id: 'submission',
-        submittedAt: new Date(),
-      })),
+    getSessionById: vi.fn<TestRepository['getSessionById']>(),
+    getQuestionsByTestId: vi.fn<TestRepository['getQuestionsByTestId']>(),
+    getActiveSession: vi.fn<TestRepository['getActiveSession']>(),
+    getOwnedSubmission: vi.fn<TestRepository['getOwnedSubmission']>(),
+    getSubmissionHistory: vi.fn<TestRepository['getSubmissionHistory']>(),
+    withWritableSession: async (_key, operation) => operation(writable),
   };
   const submit = new SubmitTestUseCase(repository);
   const controller = new TestController(
@@ -127,14 +124,18 @@ const createTest = (questions: Question[]) => {
     undefined as never,
     undefined as never,
     undefined as never,
-    submit
+    submit,
+    undefined as never,
+    undefined as never,
+    undefined as never,
+    undefined as never
   );
   const app = express();
   app.use(express.json());
   app.post('/api/tests/:id/submit', (req, res) =>
     controller.submitTest(Object.assign(req, { userId: 'user' }), res)
   );
-  return { app, repository, submit };
+  return { app, repository: writable, submit };
 };
 
 describe('submitting selections', () => {
@@ -153,8 +154,8 @@ describe('submitting selections', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.data.score).toBe(score);
-    expect(repository.saveAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({ selectedOptions: selection })
+    expect(repository.saveAnswers).toHaveBeenCalledWith(
+      [expect.objectContaining({ selectedOptions: selection })]
     );
   });
 
@@ -166,8 +167,8 @@ describe('submitting selections', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.data.score).toBe(4);
-    expect(repository.saveAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({ selectedOptions: ['A'] })
+    expect(repository.saveAnswers).toHaveBeenCalledWith(
+      [expect.objectContaining({ selectedOptions: ['A'] })]
     );
   });
 
@@ -185,7 +186,7 @@ describe('submitting selections', () => {
       .send({ sessionId, answers: [{ questionId, ...input }] });
 
     expect(response.status).toBe(400);
-    expect(repository.saveAnswer).not.toHaveBeenCalled();
+    expect(repository.saveAnswers).not.toHaveBeenCalled();
   });
 
   it('validates later MCQ answers before saving earlier answers', async () => {
@@ -204,7 +205,7 @@ describe('submitting selections', () => {
         'user'
       )
     ).rejects.toThrow(InvalidSelectionError);
-    expect(repository.saveAnswer).not.toHaveBeenCalled();
+    expect(repository.saveAnswers).not.toHaveBeenCalled();
   });
 
   it('persists programming code and language and keeps its current score', async () => {
@@ -218,12 +219,14 @@ describe('submitting selections', () => {
       'user'
     );
     expect(result.score).toBe(0);
-    expect(repository.saveAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        selectedOptions: [],
-        code: 'return 1;',
-        language: 'js',
-      })
+    expect(repository.saveAnswers).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          selectedOptions: [],
+          code: 'return 1;',
+          language: 'js',
+        }),
+      ]
     );
   });
 });

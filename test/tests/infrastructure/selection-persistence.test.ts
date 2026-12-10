@@ -90,23 +90,25 @@ describe.skipIf(!databaseUrl)(
         sessionId: 'api015-new',
         questionId: 'api015-multiple',
       };
-      const created = await repository.saveAnswer({
-        ...selection,
-        selectedOptions: ['C', 'A'],
-      });
+      const key = {
+        testId: 'api015-test',
+        sessionId: selection.sessionId,
+        userId: 'api015-user',
+      };
       try {
-        const answers = await repository.getAnswersBySessionId(
-          selection.sessionId
-        );
-        expect(created.selectedOptions).toEqual(['C', 'A']);
-        expect(answers).toEqual([
-          expect.objectContaining({
-            ...selection,
-            selectedOptions: ['C', 'A'],
-          }),
-        ]);
+        await repository.withWritableSession(key, async session => {
+          await session.saveAnswers([
+            { questionId: selection.questionId, selectedOptions: ['C', 'A'] },
+          ]);
+          expect(await session.getAnswers()).toEqual([
+            expect.objectContaining({
+              questionId: selection.questionId,
+              selectedOptions: ['C', 'A'],
+            }),
+          ]);
+        });
       } finally {
-        await prisma.answer.delete({ where: { id: created.id } });
+        await prisma.answer.deleteMany({ where: selection });
       }
     });
   }
