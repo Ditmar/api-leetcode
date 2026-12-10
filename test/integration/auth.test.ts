@@ -49,22 +49,20 @@ describe('/api/auth', () => {
     });
 
     it.each([
-      [
-        { email: 'bob@test.dev', password: 'Password123!' },
-        'Missing required fields',
-      ],
+      [{ email: 'bob@test.dev', password: 'Password123!' }, 'body.name'],
       [
         { name: 'Bob', email: 'not-an-email', password: 'Password123!' },
-        'Validation error',
+        'body.email',
       ],
-      [
-        { name: 'Bob', email: 'bob@test.dev', password: '1' },
-        'Validation error',
-      ],
-    ])('answers 400 for an invalid body %#', async (body, error) => {
+      [{ name: 'Bob', email: 'bob@test.dev', password: '1' }, 'body.password'],
+    ])('answers 400 for an invalid body %#', async (body, field) => {
       const res = await api().post('/api/auth/signup').send(body);
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe(error);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
+      expect(res.body.details).toEqual([
+        { field, message: expect.any(String) },
+      ]);
+      expect(res.body.message).toBe(res.body.details[0].message);
     });
   });
 
