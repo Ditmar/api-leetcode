@@ -48,7 +48,7 @@ export class AuthLogin {
 
     //  Generate access token
     const accessTokenOptions: SignOptions = {
-      expiresIn: config.JWT.expiresIn,
+      expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
     };
 
@@ -64,7 +64,7 @@ export class AuthLogin {
     //  Generate refresh token
     const refreshTokenValue = uuidv4();
     const refreshTokenExpiresAt = new Date(
-      Date.now() + config.JWT.refreshTokenExpiresIn
+      Date.now() + config.JWT.refreshTtlSeconds * 1000
     );
 
     const refreshToken = new RefreshToken(

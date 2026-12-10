@@ -17,7 +17,42 @@ A basic REST API built with Express.js and TypeScript, configured with ESLint, P
 npm install
 ```
 
-## 🛠️ Available Scripts
+### 2. Configure environment variables
+
+Create a `.env` file in the repository root.
+
+Example development configuration:
+
+```dotenv
+PORT=3000
+NODE_ENV=development
+LOG_LEVEL=info
+
+DATABASE_URL="postgresql://your_username:your_password@localhost:5432/leetcode_db"
+
+JWT_SECRET="replace_with_a_long_random_access_token_secret"
+JWT_ACCESS_TTL_SECONDS=900
+JWT_REFRESH_TTL_SECONDS=604800
+JWT_SALT_ROUNDS=10
+```
+
+Replace all example credentials and secrets with appropriate values for your environment.
+
+Both token lifetimes are configured in seconds and must be positive integers. The API converts the refresh token lifetime to milliseconds when calculating its expiration date.
+
+**Security:** Never commit `.env` files, passwords, or real authentication secrets to Git.
+
+### 3. Start the local database
+
+If you are using the PostgreSQL database provided by the repository, review:
+
+```text
+local-database/database.yaml
+```
+
+Configure `POSTGRES_USER` and `POSTGRES_PASSWORD` consistently with your `DATABASE_URL`.
+
+Start the database:
 
 ```bash
 # Development - Starts the server with automatic reload
@@ -79,9 +114,9 @@ The application recognizes the following 14 environment variables, as defined in
 | `LOG_LEVEL` | Application logging level. | `info` |
 | `DATABASE_URL` | PostgreSQL connection string used by Prisma. | Not defined |
 | `JWT_SECRET` | Secret used to sign JWT access tokens. | Not defined |
-| `JWT_EXPIRES_IN` | Access token expiration configuration. | `30000` |
+| `JWT_ACCESS_TTL_SECONDS` | Access token lifetime in seconds (15 minutes). | `900` |
 | `JWT_SALT_ROUNDS` | Number of password hashing rounds. | `10` |
-| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. | `604800000` |
+| `JWT_REFRESH_TTL_SECONDS` | Refresh token lifetime in seconds (7 days). | `604800` |
 | `CORS_ORIGIN` | Allowed cross-origin request origin(s). | Not defined |
 | `TRUST_PROXY` | Express trust proxy setting. | Not defined |
 | `RATE_LIMIT_WINDOW_MS` | General rate-limit window in milliseconds. | Not defined |
@@ -92,6 +127,32 @@ The application recognizes the following 14 environment variables, as defined in
 **Important:** `NODE_ENV` is mapped to `app.nodeEnv` by `config/custom-environment-variables.json`. Setting `NODE_ENV=production` prevents Swagger UI from being registered at `/docs`. The separate `ENV` variable is not used by this configuration.
 
 "Not defined" means no value is provided in `config/default.json`; it does not imply that no other configuration source or runtime fallback exists. Check the validation and security configuration before deploying.
+
+### Application Environments
+
+- `development`: Human-readable logs and Swagger enabled.
+- `test`: Test configuration with fake credentials.
+- `production`: JSON logs, strict secret validation and Swagger disabled.
+
+Docker uses `NODE_ENV=production` for both pre-production and production deployments.
+
+### Production Security
+
+The credentials in `.env.example` are intended exclusively for local development.
+
+`JWT_SECRET` is required outside test mode. Production requires a unique secret of at least 32 characters and rejects known insecure values.
+
+`DATABASE_URL` is required in production.
+
+Never reuse the example signing key or local database credentials in production.
+
+Generate a unique signing secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit `.env` files or production secrets to the repository.
 
 ## API Documentation
 
@@ -303,6 +364,38 @@ test/
 Follow the testing conventions already used by the repository.
 
 Tests should cover the relevant business rules, expected results, and error conditions.
+## Company test answers
+
+After starting a company test, fetch its questions with
+GET /api/tests/:id/questions?sessionId=<sessionId>. Each MCQ exposes selectionMode (SINGLE or
+MULTIPLE) and the public option IDs. Submit answers to
+POST /api/tests/:id/submit with the authenticated session ID:
+
+    {
+      "sessionId": "22222222-2222-4222-8222-222222222222",
+      "answers": [
+        {
+          "questionId": "33333333-3333-4333-8333-333333333333",
+          "selectedOptions": ["A", "C"]
+        }
+      ]
+    }
+
+SINGLE allows at most one selection. MULTIPLE accepts any subset of the
+available options. IDs are trimmed and ASCII letters are uppercased. Other
+characters are compared exactly. Blank, unknown or repeated
+IDs after normalization return HTTP 400. An empty selection scores zero.
+The order of IDs does not affect scoring. For a key of A and C, A alone scores
+zero and A with C earns all the question's points.
+
+During the transition, selectedOption is accepted as a one-element selection.
+Sending both fields in the same answer returns HTTP 400. Programming answers
+continue to use code and language.
+
+When integrating API-014, pass selectedOptions and the grading result to the
+transactional submission operation. When integrating API-033, align autosave,
+session recovery and result reads with selectedOptions and selectionMode.
+
 ### Integration tests (API-024)
 
 `test/integration/` calls the **real routes** (Supertest + `createApp` + `createContainer`) against a **real PostgreSQL**. They catch wrong status codes, wrong response shapes, missing migrations and access-control bugs.
@@ -427,6 +520,40 @@ Commit convention
 
 feat(auth): add Google login
 fix(api): fix timeout on submissions endpoint
+chore: release v0.1.0
+```
+
+Release commits are generated automatically; do not create them manually.
+
+## Deployment
+
+The API can be deployed to a hosting environment that supports Node.js and provides access to a PostgreSQL database.
+
+The following instructions describe a general production deployment process. Platform-specific configuration depends on the hosting provider.
+
+### 1. Requirements
+
+- Node.js 22.20.0 or later.
+- npm.
+- A PostgreSQL database accessible from the application.
+- Secure environment variables for database access and JWT authentication.
+
+### 2. Configure Environment Variables
+
+Configure environment variables through the hosting provider's environment settings. The application recognizes the same 14 variables listed in the [Environment Variables](#environment-variables) table above; refer to that table for each variable's default in `config/default.json`.
+
+For production, pay particular attention to:
+
+- `NODE_ENV=production` to select the production application configuration and disable Swagger UI.
+- `DATABASE_URL` with the production PostgreSQL connection string.
+- `JWT_SECRET` with a securely generated value kept out of version control.
+- `CORS_ORIGIN` configured to allow the intended SPA origin.
+- `TRUST_PROXY` appropriate to the hosting provider's reverse-proxy setup.
+- `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `REQUEST_TIMEOUT_MS` based on the deployed environment's security requirements.
+- `JWT_ACCESS_TTL_SECONDS`, `JWT_REFRESH_TTL_SECONDS`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
+- `PORT` and `LOG_LEVEL` appropriate to the hosting environment.
+
+Do not assume that variables without a default in `config/default.json` are optional. Check the application's configuration validation and runtime requirements before deploying.
 
 ## Docker (Local Production Test)
 
