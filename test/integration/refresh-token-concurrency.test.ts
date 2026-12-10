@@ -180,7 +180,8 @@ describe('Refresh token concurrency', () => {
 
       await Promise.allSettled(
         [blockerPromise, rotationPromise, revokePromise].filter(
-          (promise): promise is Promise<unknown> => promise !== undefined
+          (promise): promise is Promise<boolean> | Promise<void> =>
+            promise !== undefined
         )
       );
 
