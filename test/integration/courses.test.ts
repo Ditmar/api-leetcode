@@ -27,6 +27,7 @@ describe('/api/courses', () => {
       expect(res.body).toEqual({
         success: true,
         data: expect.arrayContaining([courseShape]),
+        meta: { total: 2, page: 1, pageSize: 10, totalPages: 1 },
         pagination: { total: 2, page: 1, limit: 10, totalPages: 1 },
       });
     });
