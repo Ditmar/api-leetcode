@@ -92,6 +92,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        role:
+          type: string
+          enum: [ user, admin ]
+          example: user
     ProblemResponse:
       type: object
       required:
