@@ -7,8 +7,13 @@ import { AuthUserEmail } from '../src/auth/domain/auth-user-email';
 const prisma = new PrismaClient();
 
 const main = async (): Promise<void> => {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Admin creation is disabled in production');
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ALLOW_SEED !== 'true'
+  ) {
+    throw new Error(
+      'Admin creation does not run in production. Set ALLOW_SEED=true to allow it.'
+    );
   }
 
   const name = process.env.ADMIN_NAME?.trim();
