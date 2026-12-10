@@ -42,6 +42,7 @@ const buildApp = (): Application => {
     contests: unused<Controllers['contests']>(),
     problems: unused<Controllers['problems']>(),
     submissions: unused<Controllers['submissions']>(),
+    explore: unused<Controllers['explore']>(),
   };
 
   return createApp({ controllers, checkDatabase: async () => {} });

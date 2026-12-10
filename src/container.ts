@@ -45,6 +45,13 @@ import { QueueSubmission } from './submissions/application/queue-submission';
 import { QueuedSubmissionsController } from './submissions/infrastructure/controllers/queued-submissions.controller';
 import { PrismaQueuedSubmissionStore } from './submissions/infrastructure/persistence/prisma-queued-submission.store';
 
+import { GetExploreMetadataUseCase } from './explore/application/use-cases/get-explore-metadata.use-case';
+import { GetTopicByIdUseCase } from './explore/application/use-cases/get-topic-by-id.use-case';
+import { GetTopicsUseCase } from './explore/application/use-cases/get-topics.use-case';
+import { UpdateTopicProgressUseCase } from './explore/application/use-cases/update-topic-progress.use-case';
+import { ExploreController } from './explore/infrastructure/controllers/explore.controller';
+import { PrismaTopicRepository } from './explore/infrastructure/persistence/prisma-topic.repository';
+
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
 import { GetTestsUseCase } from './tests/application/get-tests/GetTestsUseCase';
@@ -60,6 +67,7 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: QueuedSubmissionsController;
+  explore: ExploreController;
 }
 
 /**
@@ -79,6 +87,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     prisma,
     config.execution.queueEnabled
   );
+  const topicRepository = new PrismaTopicRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -136,6 +145,12 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     submissions: new QueuedSubmissionsController(
       new QueueSubmission(submissionStore),
       submissionStore
+    ),
+    explore: new ExploreController(
+      new GetTopicsUseCase(topicRepository),
+      new GetTopicByIdUseCase(topicRepository),
+      new GetExploreMetadataUseCase(topicRepository),
+      new UpdateTopicProgressUseCase(topicRepository)
     ),
   };
 };
