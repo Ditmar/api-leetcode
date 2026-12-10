@@ -107,6 +107,7 @@ export const authSchemas = {
       },
       role: {
         type: 'string',
+        enum: ['user', 'admin'],
         example: 'user',
       },
       createdAt: {
