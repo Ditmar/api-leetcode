@@ -83,6 +83,9 @@ describe('course lessons routes', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
+      expect(
+        res.body.errors.map((error: { field: string }) => error.field)
+      ).toEqual(['params.id']);
     });
 
     it('returns 404 for a course that does not exist or is inactive', async () => {
@@ -131,10 +134,13 @@ describe('course lessons routes', () => {
       expect(res.status).toBe(401);
     });
 
-    it('returns 400 for an invalid lesson ID', async () => {
-      const res = await post(`/api/courses/${COURSE_ID}/lessons/abc/complete`);
+    it('reports both invalid IDs in the same response', async () => {
+      const res = await post('/api/courses/invalid/lessons/abc/complete');
 
       expect(res.status).toBe(400);
+      expect(
+        res.body.errors.map((error: { field: string }) => error.field)
+      ).toEqual(['params.id', 'params.lessonId']);
     });
 
     it('returns 403 when the user is not enrolled', async () => {

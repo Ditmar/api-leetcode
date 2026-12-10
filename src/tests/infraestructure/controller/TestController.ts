@@ -1,4 +1,5 @@
 import logger from '@logger';
+import type { TestsQuery } from '../routes/test.schemas';
 import { Request, Response } from 'express';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
@@ -16,50 +17,10 @@ export class TestController {
     private readonly submitTestUseCase: SubmitTestUseCase
   ) {}
 
-  private isValidUUID(uuid: string): boolean {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    return uuidRegex.test(uuid);
-  }
-
   async getTests(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        page = 1,
-        limit = 10,
-        search,
-        companyId,
-        difficulty,
-        orderBy,
-      } = req.query;
-
-      if (companyId && !this.isValidUUID(companyId as string)) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid companyId format',
-        });
-        return;
-      }
-
-      if (
-        difficulty &&
-        !['EASY', 'MEDIUM', 'HARD'].includes(difficulty as string)
-      ) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid difficulty. Must be EASY, MEDIUM, or HARD',
-        });
-        return;
-      }
-
-      const result = await this.getTestsUseCase.execute({
-        page: Number(page),
-        limit: Number(limit),
-        search: search as string | undefined,
-        companyId: companyId as string | undefined,
-        difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
-        orderBy: orderBy as string | undefined,
-      });
+      const query = req.query as unknown as TestsQuery;
+      const result = await this.getTestsUseCase.execute(query);
 
       res.status(200).json({
         success: true,
@@ -76,25 +37,9 @@ export class TestController {
 
   async getTestById(req: Request, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id } = req.params as { id: string };
 
-      if (!id) {
-        res.status(400).json({
-          success: false,
-          error: 'Test ID is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(id.toString())) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid test ID format',
-        });
-        return;
-      }
-
-      const result = await this.getTestByIdUseCase.execute(id.toString());
+      const result = await this.getTestByIdUseCase.execute(id);
       res.status(200).json({
         success: true,
         data: result,
@@ -115,26 +60,10 @@ export class TestController {
 
   async startTest(req: AuthRequest, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id } = req.params as { id: string };
       const userId = String(req.user!.id);
 
-      if (!id) {
-        res.status(400).json({
-          success: false,
-          error: 'Test ID is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(id.toString())) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid test ID format',
-        });
-        return;
-      }
-
-      const result = await this.startTestUseCase.execute(id.toString(), userId);
+      const result = await this.startTestUseCase.execute(id, userId);
       res.status(201).json({
         success: true,
         data: result,
@@ -159,46 +88,14 @@ export class TestController {
 
   async getQuestions(req: AuthRequest, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
-      const { sessionId } = req.query;
+      const { id } = req.params as { id: string };
+      const sessionId = req.query.sessionId as string;
       const userId = String(req.user!.id);
 
-      if (!id) {
-        res.status(400).json({
-          success: false,
-          error: 'Test ID is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(id.toString())) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid test ID format',
-        });
-        return;
-      }
-
-      if (!sessionId || typeof sessionId !== 'string') {
-        res.status(400).json({
-          success: false,
-          error: 'sessionId is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(sessionId)) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid sessionId format',
-        });
-        return;
-      }
-
       const result = await this.getQuestionsUseCase.execute(
-        id.toString(),
+        id,
         sessionId,
-        userId as unknown as string
+        userId
       );
       res.status(200).json({
         success: true,
@@ -226,115 +123,15 @@ export class TestController {
 
   async submitTest(req: AuthRequest, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id } = req.params as { id: string };
       const { sessionId, answers } = req.body;
       const userId = String(req.user!.id);
 
-      if (!id) {
-        res.status(400).json({
-          success: false,
-          error: 'Test ID is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(id.toString())) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid test ID format',
-        });
-        return;
-      }
-
-      if (!sessionId) {
-        res.status(400).json({
-          success: false,
-          error: 'sessionId is required',
-        });
-        return;
-      }
-
-      if (!this.isValidUUID(sessionId)) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid sessionId format',
-        });
-        return;
-      }
-
-      if (!answers || !Array.isArray(answers)) {
-        res.status(400).json({
-          success: false,
-          error: 'answers array is required',
-        });
-        return;
-      }
-
-      if (answers.length === 0) {
-        res.status(400).json({
-          success: false,
-          error: 'At least one answer is required',
-        });
-        return;
-      }
-
-      if (answers.length > 100) {
-        res.status(400).json({
-          success: false,
-          error: 'Maximum 100 answers allowed (DoS protection)',
-        });
-        return;
-      }
-
-      for (let i = 0; i < answers.length; i++) {
-        const answer = answers[i];
-
-        if (!answer.questionId) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: questionId is required`,
-          });
-          return;
-        }
-
-        if (!this.isValidUUID(answer.questionId)) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: invalid questionId format`,
-          });
-          return;
-        }
-
-        if (answer.selectedOption && answer.selectedOption.length > 500) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: selectedOption too long (max 500 chars)`,
-          });
-          return;
-        }
-
-        if (answer.code && answer.code.length > 50000) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: code too long (max 50KB)`,
-          });
-          return;
-        }
-
-        if (answer.language && answer.language.length > 50) {
-          res.status(400).json({
-            success: false,
-            error: `Answer at index ${i}: language name too long (max 50 chars)`,
-          });
-          return;
-        }
-      }
-
       const result = await this.submitTestUseCase.execute(
-        id.toString(),
+        id,
         sessionId,
         answers,
-        userId as unknown as string
+        userId
       );
 
       res.status(201).json({

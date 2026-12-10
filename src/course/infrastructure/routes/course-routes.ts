@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { validate } from '../../../share/infrastructure/middleware/validate.middleware';
+import { idParamsSchema } from '../../../share/infrastructure/middleware/request.schemas';
+import { coursesQuerySchema, lessonParamsSchema } from './course.schemas';
 import { ExpressCourseController } from '../controller/express-course-controller';
 import { AuthMiddleware } from '../../../auth/infrastructure/middleware/auth-middleware';
 
@@ -37,7 +40,9 @@ export const createCourseRoutes = (
    *                 data: { type: array, items: { $ref: '#/components/schemas/CourseResponse' } }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
-  router.get('/', (req, res) => controller.getCourses(req, res));
+  router.get('/', validate({ query: coursesQuerySchema }), (req, res) =>
+    controller.getCourses(req, res)
+  );
 
   /**
    * @swagger
@@ -59,7 +64,9 @@ export const createCourseRoutes = (
    *       404:
    *         description: Curso no encontrado
    */
-  router.get('/:id', (req, res) => controller.getCourseById(req, res));
+  router.get('/:id', validate({ params: idParamsSchema }), (req, res) =>
+    controller.getCourseById(req, res)
+  );
 
   /**
    * @swagger
@@ -85,8 +92,11 @@ export const createCourseRoutes = (
    *       404:
    *         description: Curso no encontrado
    */
-  router.post('/:id/enroll', AuthMiddleware.validateToken, (req, res) =>
-    controller.enrollInCourse(req, res)
+  router.post(
+    '/:id/enroll',
+    AuthMiddleware.validateToken,
+    validate({ params: idParamsSchema }),
+    (req, res) => controller.enrollInCourse(req, res)
   );
 
   /**
@@ -116,8 +126,11 @@ export const createCourseRoutes = (
    *       404:
    *         description: Curso no encontrado
    */
-  router.get('/:id/lessons', AuthMiddleware.validateToken, (req, res) =>
-    controller.getLessons(req, res)
+  router.get(
+    '/:id/lessons',
+    AuthMiddleware.validateToken,
+    validate({ params: idParamsSchema }),
+    (req, res) => controller.getLessons(req, res)
   );
 
   /**
@@ -156,6 +169,7 @@ export const createCourseRoutes = (
   router.post(
     '/:id/lessons/:lessonId/complete',
     AuthMiddleware.validateToken,
+    validate({ params: lessonParamsSchema }),
     (req, res) => controller.completeLesson(req, res)
   );
 

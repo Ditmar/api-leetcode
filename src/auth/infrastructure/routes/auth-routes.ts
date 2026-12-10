@@ -1,4 +1,10 @@
 import { Router } from 'express';
+import { validate } from '../../../share/infrastructure/middleware/validate.middleware';
+import {
+  loginBodySchema,
+  signupBodySchema,
+  refreshTokenBodySchema,
+} from './auth.schemas';
 import { ExpressAuthController } from '../controller/express-auth-controller';
 import { AuthMiddleware } from '../middleware/auth-middleware';
 import {
@@ -40,8 +46,11 @@ export const createAuthRoutes = (
    *       409:
    *         description: El usuario ya existe
    */
-  authRoutes.post('/signup', signupLimiter, (req, res) =>
-    authController.signup(req, res)
+  authRoutes.post(
+    '/signup',
+    signupLimiter,
+    validate({ body: signupBodySchema }),
+    (req, res) => authController.signup(req, res)
   );
 
   /**
@@ -68,8 +77,11 @@ export const createAuthRoutes = (
    *       401:
    *         description: Credenciales inválidas
    */
-  authRoutes.post('/login', loginLimiter, (req, res) =>
-    authController.login(req, res)
+  authRoutes.post(
+    '/login',
+    loginLimiter,
+    validate({ body: loginBodySchema }),
+    (req, res) => authController.login(req, res)
   );
 
   /**
@@ -96,8 +108,11 @@ export const createAuthRoutes = (
    *       401:
    *         description: Refresh Token inválido
    */
-  authRoutes.post('/refresh', refreshLimiter, (req, res) =>
-    authController.refreshToken(req, res)
+  authRoutes.post(
+    '/refresh',
+    refreshLimiter,
+    validate({ body: refreshTokenBodySchema }),
+    (req, res) => authController.refreshToken(req, res)
   );
 
   /**
@@ -122,7 +137,11 @@ export const createAuthRoutes = (
    *       401:
    *         description: No autorizado
    */
-  authRoutes.post('/logout', (req, res) => authController.logout(req, res));
+  authRoutes.post(
+    '/logout',
+    validate({ body: refreshTokenBodySchema }),
+    (req, res) => authController.logout(req, res)
+  );
 
   /**
    * @swagger
