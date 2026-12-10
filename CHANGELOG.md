@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.13](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.12...v0.2.0-rc.13) (2026-12-10)
+
+
+### Bug Fixes
+
+* **config:** standardize environment and JWT settings (API-011) ([#131](https://github.com/Ditmar/api-leetcode/issues/131)) ([f22d230](https://github.com/Ditmar/api-leetcode/commit/f22d230d41f7135a98716d19e655dea2ed6f81f8)), closes [#65](https://github.com/Ditmar/api-leetcode/issues/65)
+
 # [0.2.0-rc.12](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.11...v0.2.0-rc.12) (2026-12-10)
 
 
