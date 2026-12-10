@@ -21,6 +21,6 @@ node scripts/piston-integration.mjs
 
 El script valida runtimes y JavaScript/Python, consulta `/health/live` antes y después de cada prueba y escribe `docs/evidence/piston-integration.local.json`. Sus seis categorías de abuso son bucle infinito, salida excesiva, memoria, procesos acotados, red y filesystem. El archivo señuelo del host es temporal y no contiene datos sensibles.
 
-Los límites efectivos del PoC X-004 son: compilación 10 s, ejecución 3 s, memoria de ejecución 256 MiB, salida del servidor 16 KiB por stream, 64 procesos, 256 archivos abiertos, 10 MiB por archivo y un trabajo concurrente. El adaptador además limita el código a 64 KiB y el timeout HTTP a 20 s.
+Los límites efectivos observados del contenedor X-004 fueron: compilación 10 s, ejecución 3 s, CPU de ejecución 3 s, memoria de ejecución 256 MiB, memoria de compilación 512 MiB, salida del servidor 16 KiB por stream, 64 procesos, 256 archivos abiertos, 10 MiB por archivo, red deshabilitada y un trabajo concurrente. El adaptador además limitó el código a 64 KiB y el timeout HTTP a 20 s. La imagen fue `ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a`; runtimes observados: JavaScript `20.11.1` y Python `3.12.0`.
 
-No se deben convertir resultados `NOT RUN` en `PASS` sin evidencia JSON observada. La ejecución local no certifica el futuro entorno CD-018.
+La ejecución local no certifica el futuro entorno CD-018. En particular, la prueba de salida masiva produjo `time_limit_exceeded`/`SIGKILL` antes de stdout; se conserva como resultado no concluyente y no se presenta como cumplimiento demostrado del límite de salida.
