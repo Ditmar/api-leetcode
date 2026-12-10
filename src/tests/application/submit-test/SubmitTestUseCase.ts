@@ -1,3 +1,9 @@
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../../share/domain/errors';
 import { TestRepository } from '../../domain/repositories/TestRepository';
 
 interface AnswerInput {
@@ -19,29 +25,31 @@ export class SubmitTestUseCase {
     const session = await this.testRepo.getSessionById(sessionId);
 
     if (!session) {
-      throw new Error('Session not found');
+      throw new NotFoundError('Session not found');
     }
 
     if (String(session.userId) !== String(userId)) {
-      throw new Error('Unauthorized: Session does not belong to this user');
+      throw new ForbiddenError(
+        'Unauthorized: Session does not belong to this user'
+      );
     }
 
     if (new Date() > session.expiresAt) {
-      throw new Error('Session has expired');
+      throw new ForbiddenError('Session has expired');
     }
 
     if (!session.isActive) {
-      throw new Error('Session is not active');
+      throw new ValidationError('Session is not active');
     }
 
     if (session.testId !== testId) {
-      throw new Error('Session does not belong to this test');
+      throw new ValidationError('Session does not belong to this test');
     }
 
     const questions = await this.testRepo.getQuestionsByTestId(testId);
 
     if (questions.length === 0) {
-      throw new Error('Test has no questions');
+      throw new ConflictError('Test has no questions');
     }
 
     let totalScore = 0;

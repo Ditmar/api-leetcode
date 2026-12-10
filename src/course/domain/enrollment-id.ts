@@ -1,7 +1,9 @@
+import { ValidationError } from '../../share/domain/errors';
+
 export class EnrollmentId {
   constructor(private readonly value: string) {
     if (!value || value.trim() === '') {
-      throw new Error('Enrollment ID cannot be empty');
+      throw new ValidationError('Enrollment ID cannot be empty');
     }
   }
 

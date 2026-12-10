@@ -1,11 +1,13 @@
+import { ValidationError } from '../../share/domain/errors';
+
 export class AuthUserEmail {
   constructor(private readonly value: string) {
     if (!value || value.trim() === '') {
-      throw new Error('Email cannot be empty');
+      throw new ValidationError('Email cannot be empty');
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(value)) {
-      throw new Error('Invalid email format');
+      throw new ValidationError('Invalid email format');
     }
   }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+# [0.2.0-rc.9](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.8...v0.2.0-rc.9) (2026-12-10)
+
+
+### Features
+
+* **contests:** status by dates, register/unregister only when upcoming (API-037) ([#165](https://github.com/Ditmar/api-leetcode/issues/165)) ([478dc22](https://github.com/Ditmar/api-leetcode/commit/478dc221453b00a948782319fb7297bed3e65fc5))
+
+# [0.2.0-rc.8](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.7...v0.2.0-rc.8) (2026-12-10)
+
+# [0.2.0-rc.7](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.6...v0.2.0-rc.7) (2026-12-10)
+
 # [0.2.0-rc.6](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.5...v0.2.0-rc.6) (2026-12-09)
 
 
