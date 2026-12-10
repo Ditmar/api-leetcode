@@ -863,6 +863,114 @@ components:
           type: string
         message:
           type: string
+    ExploreTopic:
+      type: object
+      required: [id, title, description, category, difficulty, icon, totalProblems, progress]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Arrays and hashing
+        description:
+          type: string
+        category:
+          type: string
+          example: Data structures
+        difficulty:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        icon:
+          type: string
+          example: grid
+        totalProblems:
+          type: integer
+          example: 8
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Percentage of completed problems for the current user (0 without a token)
+    TopicProblem:
+      type: object
+      required: [id, slug, title, difficulty, completed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: two-sum
+        title:
+          type: string
+          example: Two Sum
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        completed:
+          type: boolean
+          description: Always false without a token
+    TopicDetail:
+      allOf:
+        - $ref: "#/components/schemas/ExploreTopic"
+        - type: object
+          required: [problems]
+          properties:
+            problems:
+              type: array
+              items:
+                $ref: "#/components/schemas/TopicProblem"
+    ExploreMetadata:
+      type: object
+      required: [categories, difficulties]
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+        difficulties:
+          type: array
+          items:
+            type: string
+            enum: [beginner, intermediate, advanced]
+    TopicProgressRequest:
+      type: object
+      required: [completed]
+      properties:
+        completed:
+          type: boolean
+    TopicProgress:
+      type: object
+      required: [topicId, problemId, completed, completedProblems, totalProblems, progress]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        problemId:
+          type: string
+          format: uuid
+        completed:
+          type: boolean
+        completedProblems:
+          type: integer
+        totalProblems:
+          type: integer
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+    ExploreError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: TOPIC_NOT_FOUND
+        message:
+          type: string
+        details:
+          type: object
 paths:
   /api/tests:
     get:
@@ -2309,4 +2417,178 @@ paths:
                 $ref: "#/components/schemas/CodeSubmissionError"
       security:
         - bearerAuth: []
+  /api/explore/topics:
+    get:
+      summary: List active explore topics
+      description: The token is optional. Without it, progress is 0.
+      tags:
+        - Explore
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: difficulty
+          schema:
+            type: string
+            enum: [beginner, intermediate, advanced]
+          description: Case-insensitive
+      responses:
+        "200":
+          description: Topics with totalProblems and progress
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ExploreTopic"
+        "400":
+          description: Invalid filter (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+        "401":
+          description: The token was sent but it is not valid
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+  /api/explore/metadata:
+    get:
+      summary: Categories and difficulties for the explore filters
+      tags:
+        - Explore
+      responses:
+        "200":
+          description: Filter values
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ExploreMetadata"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+  /api/explore/topics/{id}:
+    get:
+      summary: One active topic with its problems
+      description: The token is optional. Without it, completed is false.
+      tags:
+        - Explore
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Topic found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/TopicDetail"
+        "400":
+          description: The id is not a UUID (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+        "401":
+          description: The token was sent but it is not valid
+        "404":
+          description: Topic not found (TOPIC_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+  /api/explore/topics/{topicId}/problems/{problemId}:
+    patch:
+      summary: Mark a problem of a topic as completed or not completed
+      description: Safe to repeat. Returns the new progress of the topic for the current user.
+      tags:
+        - Explore
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: problemId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopicProgressRequest"
+      responses:
+        "200":
+          description: New progress of the topic
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/TopicProgress"
+        "400":
+          description: Invalid id or body (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+        "401":
+          description: Missing or invalid token (answered by the shared AuthMiddleware as { error, message })
+        "404":
+          description: Topic not found (TOPIC_NOT_FOUND) or the problem is not part of the topic (TOPIC_PROBLEM_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreError"
 tags: []
