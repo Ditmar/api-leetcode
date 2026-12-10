@@ -1,8 +1,9 @@
+import { ValidationError } from '../../../share/domain/errors';
 import { ContestStatus } from '../value-objects/contest-status.vo';
 
 const MAX_CONTEST_DURATION_MINS = 10080;
 
-class ContestValidationError extends Error {
+class ContestValidationError extends ValidationError {
   constructor(message: string) {
     super(message);
     this.name = 'ContestValidationError';
@@ -28,7 +29,8 @@ export class Contest {
     private readonly title: string,
     private readonly description: string,
     private readonly difficulty: string,
-    private readonly status: ContestStatus,
+    // Kept for compatibility with existing data; getStatus() uses the dates.
+    private readonly storedStatus: ContestStatus,
     private readonly startTime: Date,
     private readonly endTime: Date,
     private readonly durationMins: number,
@@ -55,8 +57,14 @@ export class Contest {
     return this.difficulty;
   }
 
-  getStatus(): ContestStatus {
-    return this.status;
+  /** Calculated from startTime/endTime (API-037); the stored status is ignored. */
+  getStatus(now: Date = new Date()): ContestStatus {
+    return ContestStatus.fromDates(this.startTime, this.endTime, now);
+  }
+
+  /** Problems stay hidden until the contest starts (API-037). */
+  canShowProblems(now: Date = new Date()): boolean {
+    return !this.getStatus(now).isUpcoming();
   }
 
   getStartTime(): Date {
@@ -107,7 +115,7 @@ export class Contest {
     problems?: ContestProblem[]
   ): Contest {
     if (endTime <= startTime) {
-      throw new Error('End time must be after start time');
+      throw new ContestValidationError('End time must be after start time');
     }
 
     if (durationMins <= 0 || durationMins > MAX_CONTEST_DURATION_MINS) {

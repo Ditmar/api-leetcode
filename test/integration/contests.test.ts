@@ -42,7 +42,13 @@ describe('/api/contests', () => {
 
     it('filters by status', async () => {
       await createContest(prisma, { title: 'Next week', status: 'upcoming' });
-      await createContest(prisma, { title: 'Last week', status: 'past' });
+      // API-037: the status comes from the dates, so a past contest needs past dates.
+      await createContest(prisma, {
+        title: 'Last week',
+        status: 'past',
+        startTime: new Date(Date.now() - 8 * DAY),
+        endTime: new Date(Date.now() - 7 * DAY),
+      });
       const res = await api().get('/api/contests?status=past');
       expect(res.body.data.map((c: { title: string }) => c.title)).toEqual([
         'Last week',

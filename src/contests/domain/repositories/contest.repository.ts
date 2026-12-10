@@ -18,4 +18,7 @@ export abstract class ContestRepository {
   abstract getById(id: string): Promise<Contest | null>;
   abstract create(contest: Contest, problemIds?: string[]): Promise<Contest>;
   abstract getStats(): Promise<ContestStats>;
+  abstract isRegistered(contestId: string, userId: string): Promise<boolean>;
+  abstract register(contestId: string, userId: string): Promise<void>;
+  abstract unregister(contestId: string, userId: string): Promise<void>;
 }

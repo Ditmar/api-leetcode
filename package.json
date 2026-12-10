@@ -1,6 +1,6 @@
 {
   "name": "api-leetcode",
-  "version": "0.2.0-rc.6",
+  "version": "0.2.0-rc.8",
   "description": "Express API with TypeScript",
   "main": "dist/index.js",
   "scripts": {

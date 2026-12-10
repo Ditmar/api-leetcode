@@ -1,10 +1,14 @@
+import { ValidationError } from '../../share/domain/errors';
+
 export class CourseDescription {
   constructor(private readonly value: string) {
     if (!value || value.trim() === '') {
-      throw new Error('Course description cannot be empty');
+      throw new ValidationError('Course description cannot be empty');
     }
     if (value.length > 1000) {
-      throw new Error('Course description cannot exceed 1000 characters');
+      throw new ValidationError(
+        'Course description cannot exceed 1000 characters'
+      );
     }
   }
   getValue(): string {

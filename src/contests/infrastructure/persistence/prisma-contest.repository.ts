@@ -22,11 +22,29 @@ type RawContest = PrismaContest & {
 export class PrismaContestRepository implements ContestRepository {
   constructor(private prisma: PrismaClient) {}
 
-  async getAll(params: GetContestsParams): Promise<Contest[]> {
-    const where: Prisma.ContestWhereInput = {};
-    if (params.status) {
-      where.status = params.status;
+  /**
+   * API-037: status filters use the dates, not the stored status column.
+   */
+  private whereForStatus(
+    status: string,
+    now: Date = new Date()
+  ): Prisma.ContestWhereInput {
+    switch (status) {
+      case 'upcoming':
+        return { startTime: { gt: now } };
+      case 'active':
+        return { startTime: { lte: now }, endTime: { gt: now } };
+      case 'past':
+        return { endTime: { lte: now } };
+      default:
+        return {};
     }
+  }
+
+  async getAll(params: GetContestsParams): Promise<Contest[]> {
+    const where: Prisma.ContestWhereInput = params.status
+      ? this.whereForStatus(params.status)
+      : {};
 
     const contests = await this.prisma.contest.findMany({
       where,
@@ -96,23 +114,16 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async getStats(): Promise<ContestStats> {
+    const now = new Date();
     const [live, upcoming, past, totalRegistrations] = await Promise.all([
       this.prisma.contest.count({
-        where: {
-          status: 'active',
-          isActive: true,
-        },
+        where: { ...this.whereForStatus('active', now), isActive: true },
       }),
       this.prisma.contest.count({
-        where: {
-          status: 'upcoming',
-          isActive: true,
-        },
+        where: { ...this.whereForStatus('upcoming', now), isActive: true },
       }),
       this.prisma.contest.count({
-        where: {
-          status: 'past',
-        },
+        where: this.whereForStatus('past', now),
       }),
       this.prisma.contestRegistration.count(),
     ]);
@@ -123,6 +134,28 @@ export class PrismaContestRepository implements ContestRepository {
       past,
       totalRegistrations,
     };
+  }
+
+  async isRegistered(contestId: string, userId: string): Promise<boolean> {
+    const registration = await this.prisma.contestRegistration.findUnique({
+      where: { contestId_userId: { contestId, userId } },
+    });
+    return registration !== null;
+  }
+
+  async register(contestId: string, userId: string): Promise<void> {
+    // upsert avoids a unique-key error if the user registers twice at once.
+    await this.prisma.contestRegistration.upsert({
+      where: { contestId_userId: { contestId, userId } },
+      update: {},
+      create: { contestId, userId },
+    });
+  }
+
+  async unregister(contestId: string, userId: string): Promise<void> {
+    await this.prisma.contestRegistration.deleteMany({
+      where: { contestId, userId },
+    });
   }
 
   private mapToDomain(raw: RawContest): Contest {
