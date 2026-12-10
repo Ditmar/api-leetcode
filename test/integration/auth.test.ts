@@ -39,6 +39,26 @@ describe('/api/auth', () => {
       expect(stored.password).not.toBe('Password123!');
     });
 
+    it('accepts `username` instead of `name` (API-028 contract)', async () => {
+      const res = await api()
+        .post('/api/auth/signup')
+        .send({
+          username: 'bobby',
+          email: 'bob@test.dev',
+          password: 'Password123!',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.user).toMatchObject({
+        username: 'bobby',
+        email: 'bob@test.dev',
+      });
+      const stored = await prisma.user.findUniqueOrThrow({
+        where: { email: 'bob@test.dev' },
+      });
+      expect(stored.name).toBe('bobby');
+    });
+
     it('answers 409 when the email already exists', async () => {
       await createUser(prisma, { email: 'bob@test.dev' });
       const res = await api()
