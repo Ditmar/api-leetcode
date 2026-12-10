@@ -1,3 +1,4 @@
+import { ForbiddenError, ValidationError } from '../../../share/domain/errors';
 import { TestRepository } from '../../domain/repositories/TestRepository';
 import { toPublicQuestionDto } from '../dtos/public-question.dto';
 
@@ -8,24 +9,24 @@ export class GetQuestionsUseCase {
     const session = await this.testRepo.getSessionById(sessionId);
 
     if (!session) {
-      throw new Error('Invalid session');
+      throw new ValidationError('Invalid session');
     }
 
     if (String(session.userId) !== String(userId)) {
-      throw new Error('Unauthorized: Session does not belong to user');
+      throw new ForbiddenError('Unauthorized: Session does not belong to user');
     }
 
     if (!session.isActive) {
-      throw new Error('Session is not active');
+      throw new ValidationError('Session is not active');
     }
 
     const now = new Date();
     if (now > session.expiresAt) {
-      throw new Error('Session has expired');
+      throw new ForbiddenError('Session has expired');
     }
 
     if (session.testId !== testId) {
-      throw new Error('Session does not match test');
+      throw new ValidationError('Session does not match test');
     }
 
     const remainingTime = Math.max(

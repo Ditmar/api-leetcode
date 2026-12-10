@@ -47,7 +47,79 @@ npm run format
 npm run dev
 ```
 
-The server will run at `http://localhost:3000`
+By default, the API runs at:
+
+```text
+http://localhost:3000
+```
+
+The HTTP port can be changed through the `PORT` environment variable.
+
+**Note:** Database connection and migration commands require an accessible PostgreSQL database. Unit tests using mocks or in-memory repositories may run without a database connection, depending on the test.
+
+## Configuration
+
+The application uses the `config` package to manage its settings.
+
+Relevant configuration files:
+
+- `config/default.json`: Default application settings.
+- `config/custom-environment-variables.json`: Mapping between configuration properties and environment variables.
+- `config/test.json`: Test-specific configuration.
+- `prisma.config.ts`: Prisma configuration, including environment loading, schema location, migrations directory, and database connection settings.
+
+### Environment Variables
+
+The application recognizes the following 14 environment variables, as defined in `config/custom-environment-variables.json`.
+
+| Variable | Description | Default in `config/default.json` |
+| --- | --- | --- |
+| `PORT` | HTTP server port. | `3000` |
+| `NODE_ENV` | Application environment; controls whether Swagger UI is enabled. | `development` |
+| `LOG_LEVEL` | Application logging level. | `info` |
+| `DATABASE_URL` | PostgreSQL connection string used by Prisma. | Not defined |
+| `JWT_SECRET` | Secret used to sign JWT access tokens. | Not defined |
+| `JWT_EXPIRES_IN` | Access token expiration configuration. | `30000` |
+| `JWT_SALT_ROUNDS` | Number of password hashing rounds. | `10` |
+| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. | `604800000` |
+| `CORS_ORIGIN` | Allowed cross-origin request origin(s). | Not defined |
+| `TRUST_PROXY` | Express trust proxy setting. | Not defined |
+| `RATE_LIMIT_WINDOW_MS` | General rate-limit window in milliseconds. | Not defined |
+| `RATE_LIMIT_MAX` | General request limit per rate-limit window. | Not defined |
+| `AUTH_RATE_LIMIT_MAX` | Authentication request limit per rate-limit window. | Not defined |
+| `REQUEST_TIMEOUT_MS` | Request timeout in milliseconds. | Not defined |
+
+**Important:** `NODE_ENV` is mapped to `app.nodeEnv` by `config/custom-environment-variables.json`. Setting `NODE_ENV=production` prevents Swagger UI from being registered at `/docs`. The separate `ENV` variable is not used by this configuration.
+
+"Not defined" means no value is provided in `config/default.json`; it does not imply that no other configuration source or runtime fallback exists. Check the validation and security configuration before deploying.
+
+## API Documentation
+
+The OpenAPI 3.0 specification is maintained in:
+
+[`openapi.yaml`](./openapi.yaml)
+
+In non-production environments, the interactive Swagger UI is available at:
+
+```text
+http://localhost:3000/docs
+```
+
+The documentation includes available endpoints, request parameters, request bodies, response schemas, status codes, and example payloads.
+
+Swagger UI is not registered when `config.app.nodeEnv` is set to `production`. The documentation URL is `/docs` (previously `/api-docs`).
+
+### API Endpoint Groups
+
+| Module | Main Routes | Description |
+| --- | --- | --- |
+| Health | `/`, `/health`, `/health/live`, `/health/ready` | Application information, liveness, and readiness checks. |
+| Authentication | `/api/auth` | User registration, login, token refresh, logout, and authenticated profile. |
+| Problems | `/api/problems` | Coding problem listing, retrieval, and management. |
+| Courses | `/api/courses` | Course retrieval and enrollment. |
+| Contests | `/api/contests` | Contest retrieval, creation, and registration. |
+| Tests | `/api/tests` | Test retrieval, session creation, and submission. |
+| Submissions | `/api/submissions`, `/api/submissions/run`, `/api/submissions/{id}`, `/api/users/{id}/submissions` | Durable Run/Submit intake (`202/pending`), owner-only results and paginated submit history. |
 
 ### Production
 
@@ -124,6 +196,49 @@ Returns HTTP 503 when the database is unavailable:
 ```
 
 
+### Course lessons and progress
+
+| Method | Route | Access | What it does |
+| --- | --- | --- | --- |
+| `GET` | `/api/courses/:id/lessons` | Token | An enrolled user gets every lesson in order. A user who is not enrolled gets only the first lesson (it is free). Each lesson has `completed` for the current user, and `meta` has `enrolled` and `totalLessons`. |
+| `POST` | `/api/courses/:id/lessons/:lessonId/complete` | Token, enrolled | Marks the lesson as completed and returns the new progress. Completing the same lesson twice does not change the progress. |
+| `GET` | `/api/courses/me/courses` | Token | Each course has `numberOfLessons`, `completedLessons` and `progressPercentage`. |
+
+Errors: `400` for an invalid ID, `401` without a token, `403` when the user is not enrolled, `404` when the course (or the lesson in that course) does not exist or the course is inactive.
+
+- `progressPercentage` is `completed lessons / lessons * 100`, rounded. It is `0` when the course has no lessons.
+- `numberOfLessons` is not a column anymore: it is the real count of the course lessons, so it always matches them. A course without lessons has `numberOfLessons: 0`.
+- Example data: `npm run db:seed:lessons` creates one course with four lessons. It can run many times. In production it only runs with `ALLOW_SEED=true`.
+
+## 📈 Monitoring
+
+When production fails, look in this order:
+
+1. **Sentry** (error tracking): every server error (HTTP 5xx) appears with the `request_id` tag. Use the request ID to find the same request in the logs. The API returns it in the `X-Request-Id` response header: it keeps the one the client sends (letters, numbers, `.`, `_` and `-`, up to 128 characters) or creates a new one.
+2. **Logs**: search for `Slow request` (requests of `SLOW_REQUEST_MS` or more) and `Slow database query` (queries of `SLOW_QUERY_MS` or more). Both default to 1000 ms.
+3. **Health endpoints**: `/health/live` and `/health/ready`.
+
+### Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SENTRY_DSN` | empty | Sentry project DSN. Empty turns error tracking off. |
+| `SLOW_REQUEST_MS` | `1000` | Requests that take this long or more are logged as `Slow request`. |
+| `SLOW_QUERY_MS` | `1000` | Database queries that take this long or more are logged as `Slow database query`. |
+
+Only server errors (HTTP 5xx) are sent to Sentry. Before sending, the API removes request bodies, headers, cookies, query strings, users, breadcrumbs and the source lines of stack frames, and it filters keys such as `password`, `token`, `secret`, `authorization`, `cookie` and `code`. Slow query logs never include query parameters.
+
+### Alerts
+
+| Alert | Signal | Rule |
+| --- | --- | --- |
+| API down | `GET /health/live` | The check fails or does not answer 200 for 2 minutes. |
+| Error rate high | Sentry | More than 10 server errors in 5 minutes. |
+| Database not ready | `GET /health/ready` | It answers 503 for 2 minutes. |
+
+These rules are defined here. They are created in Sentry and in the hosting uptime monitor, and the runbook (`CD-015`) says who receives them.
+
+
 ## 🛡️ Git Hooks
 
 This project uses Husky to automatically run:
@@ -159,7 +274,7 @@ Tests use [Vitest](https://vitest.dev/) (and Supertest for route tests, once the
 ### Requirements
 
 - Node.js `>=22.20.0`
-- `npm install` (no database or Docker is needed for the current tests)
+- `npm install` (no database or Docker is needed for `npm test`; the integration tests need PostgreSQL, see below)
 
 ### Scripts
 
@@ -185,18 +300,74 @@ test/
     └── helpers/                  # In-memory fakes (e.g. refresh token repository)
 ```
 
-- Test files end with `.test.ts` and live in the root `test/` folder.
-- `vitest.config.mts` sets `NODE_ENV=test`, so `config/test.json` is loaded.
-- Use cases are tested with in-memory repositories, so no real database is used.
-- Route tests (login, `me`, refresh, logout) will be added after API-021.
+Follow the testing conventions already used by the repository.
+
+Tests should cover the relevant business rules, expected results, and error conditions.
+### Integration tests (API-024)
+
+`test/integration/` calls the **real routes** (Supertest + `createApp` + `createContainer`) against a **real PostgreSQL**. They catch wrong status codes, wrong response shapes, missing migrations and access-control bugs.
+
+```bash
+# 1. A throwaway database (its name must contain "test": every file empties all tables)
+docker run -d --name leetcode-test-db -p 5433:5432 \
+  -e POSTGRES_USER=leetcode -e POSTGRES_PASSWORD=leetcode -e POSTGRES_DB=leetcode_test postgres:16
+
+# 2. Run them (the global setup runs `prisma migrate deploy` first)
+DATABASE_URL=postgresql://leetcode:leetcode@localhost:5433/leetcode_test npm run test:integration
+```
+
+- `npm test` does **not** run them (no database needed). CI runs them in the `integration` job with a Postgres service.
+- Data comes from factories (`test/integration/support/factories.ts`), not from the seed, so each test creates only what it needs. Tables are emptied before every test.
+- Rate limits are raised for this run (`RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`), because all requests come from one IP.
+- `SKIP_MIGRATE=true` skips the migration step when the schema is already applied.
+
+| File | Routes |
+| :-- | :-- |
+| `health.test.ts` | `/`, `/health`, `/health/live`, `/health/ready`, unknown routes |
+| `auth.test.ts` | `/api/auth/signup`, `login`, `me`, `refresh`, `logout` |
+| `courses.test.ts` | `/api/courses`, `/:id`, `/:id/enroll`, `/me/courses` |
+| `tests.test.ts` | `/api/tests`, `/:id`, `/:id/start`, `/:id/questions`, `/:id/submit` |
+| `problems.test.ts` | `/api/problems` (list, tags, stats, detail, slug, create, update, delete) |
+| `contests.test.ts` | `/api/contests` (list, stats, detail, register, create) |
+| `submissions.test.ts` | `/api/submissions`, `/:id`, `/api/users/:id/submissions` |
+
+Every route has at least one success test and one failure test, and access control is checked. API-031 returns `404` for another user's submission or history so ownership is not disclosed; other modules retain their own access-error contracts.
+
+**Known bugs** are written as `it.fails('KNOWN BUG <ticket>: …')`: the test describes the correct behavior and is expected to fail today. When the ticket is fixed, Vitest reports it as passing unexpectedly → remove `.fails`.
+
+| Test | Today | Ticket |
+| :-- | :-- | :-- |
+| A refresh token cannot be used twice | `200` | API-009 |
+| Enrolling in an unknown course → `404` | `500` | API-013 |
+| Submitting a test twice → `409` without DB details | `400` + Prisma text | API-014 |
+| `x-user-id` alone is not a login | `201` | API-001 |
+| A normal user cannot create problems | `201` | API-026 |
+| Empty contest body → `400` without DB details | `500` + Prisma text | API-008 |
+| Unknown problem in a submission → `404` | `400` + Prisma text | API-031 |
+| Submission JSON uses `id`, `status` (not `_id`) | `_id`, `_status`… | API-031 |
+
+
+### 7. Run project checks
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+Also validate the API specification:
 
 ## 🤝 Contributing
 
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+### ⚙️ Piston Code Executor & `wallTimeMs`
+
+The API integrates with a self-hosted **Piston** instance via the `CodeRunner` port (`src/domain/code-runner/code-runner.interface.ts`) and `PistonCodeRunner` adapter (`src/infrastructure/code-runner/piston-code-runner.ts`).
+
+- **Configuration Variables**: `PISTON_URL`, `PISTON_TOKEN`, `PISTON_COMPILE_TIMEOUT_MS`, `PISTON_RUN_TIMEOUT_MS`, `PISTON_MEMORY_LIMIT_BYTES`, `PISTON_MAX_OUTPUT_SIZE_BYTES`, `PISTON_MAX_CODE_SIZE_BYTES`, and `PISTON_LANGUAGE_MAP`.
+- **Wall Time (`wallTimeMs`)**: Every `RunCodeResult` reports the `performance.now()` duration of the successful Piston attempt, including response reading and excluding failed attempts and retry backoff. See [`docs/code-runner.md`](./docs/code-runner.md) for architecture details and [`docs/piston-integration.md`](./docs/piston-integration.md) for the reproducible local procedure.
+
+
+## Contribution and Release Workflow
 
 ## 📄 License
 
@@ -276,3 +447,69 @@ docker build -t api-leetcode:latest .
 ```bash
 docker run --rm -p 3000:3000 --env-file .env api-leetcode:latest
 ```
+
+Configure the hosting provider to run this command when starting the service.
+
+The hosting environment must provide the configured HTTP port and database connectivity.
+
+### 6. Deployment Verification
+
+After deployment, verify the application's health endpoints:
+
+```text
+GET /health
+GET /health/live
+GET /health/ready
+```
+
+Confirm that the API responds correctly and that database-dependent functionality works as expected.
+
+Swagger UI is not exposed at `/docs` when the application configuration uses the `production` environment.
+
+### Security Considerations
+
+- Use HTTPS for public API traffic.
+- Store secrets in the hosting provider's secure environment configuration.
+- Restrict PostgreSQL access to trusted services.
+- Keep dependencies updated and review reported security vulnerabilities.
+- Review authentication and authorization before exposing the API publicly.
+
+**Important:** The current test-session endpoints use an `x-user-id` header that does not cryptographically authenticate users. These endpoints must be protected with proper authentication and authorization before public production use.
+
+### Deployment Status
+
+These instructions describe the deployment procedure supported by the repository scripts and Prisma configuration. A complete production deployment has not been verified as part of API-039.
+
+## License
+
+ISC, as declared in `package.json`.
+
+## Problems module (API-029)
+
+`/api/problems` follows the ADR-003 contract: success `{ data, meta? }`, errors `{ code, message, details? }`, lowercase `difficulty` (`easy | medium | hard`; queries and bodies accept any case).
+
+| Route | Auth | Notes |
+| :-- | :-- | :-- |
+| `GET /api/problems` | optional | `search`, `difficulty`, `tag`, `status`, `page`, `pageSize` (1–100). Ordered by `number`. |
+| `GET /api/problems/tags` | public | Tags of visible problems, sorted. |
+| `GET /api/problems/stats` | optional | `total` + `byDifficulty` for everyone; `solved`, `attempted`, `unsolved` when logged in. |
+| `GET /api/problems/:id` · `/slug/:slug` | optional | Detail with `examples` and `starterCodes`. |
+| `POST` · `PATCH /:id` · `DELETE /:id` | required | Create (409 `PROBLEM_SLUG_TAKEN`), update, soft delete. Roles come with API-026. |
+
+- **Optional auth:** without `Authorization` the request is anonymous. If a token is sent it must be valid (401 otherwise), so the BFF can refresh instead of silently showing the anonymous view.
+- **Status** (`solved`, `attempted`, `unsolved`) comes from `problem_submissions` of the logged-in user. Anonymous users have nothing solved or attempted.
+- **Visible problems** are active (not soft-deleted) and published. Drafts (`isPublished: false`) and deleted problems answer `404 PROBLEM_NOT_FOUND`.
+- **Never sent to the client (API-016):** `expectedOutput`, hidden test cases, test cases that are not examples, `outputTolerance`, `ignoreOrder`. Response DTOs are white lists.
+- **Judge data (X-004):** `functionName`, test case `input` as a JSON list of arguments, `expectedOutput` as JSON, optional `outputTolerance` and `ignoreOrder`.
+- **Migration** `20261203120000_problems_module` keeps existing rows: problems get a `number` by creation date, `problems.tags` (TEXT[]) moves to `tags` + `problem_tags`, test case input/output become JSON strings, and non-example test cases become hidden.
+- Example data for problems belongs to the seed (API-027).
+
+## Architecture
+
+See the [architecture overview](https://github.com/Ditmar/leetcode-spa/blob/next/docs/architecture.md) for how the SPA, the API and the CD repository fit together, the folder rules, and where to put new code.
+
+## Piston startup and timing
+
+`PISTON_REQUIRED` defaults to `false`, so the API can start while Piston is not installed. Set it to `true` to validate Piston runtimes before accepting requests and exit non-zero when validation fails. Environment values `true` and `false` are parsed explicitly.
+
+`wallTimeMs` is measured with `performance.now()` for the successful Piston attempt only, including response reading and excluding failed attempts and retry backoff. See [docs/code-runner.md](./docs/code-runner.md) and [docs/piston-integration.md](./docs/piston-integration.md).

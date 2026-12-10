@@ -1,3 +1,4 @@
+import { NotFoundError } from '../../../share/domain/errors';
 import { TestRepository } from '../../domain/repositories/TestRepository';
 
 export class GetTestByIdUseCase {
@@ -7,7 +8,7 @@ export class GetTestByIdUseCase {
     const test = await this.testRepo.getById(id);
 
     if (!test) {
-      throw new Error('Test not found');
+      throw new NotFoundError('Test not found');
     }
 
     const questions = test.questions || [];

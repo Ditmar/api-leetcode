@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { TestController } from '../controller/TestController';
-import { authMiddleware } from '../../../share/infrastructure/middleware/auth.middleware';
+import { AuthMiddleware } from '../../../auth/infrastructure/middleware/auth-middleware';
 
 export const createTestRoutes = (controller: TestController): Router => {
   const router = Router();
@@ -83,7 +83,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.post('/:id/start', authMiddleware, (req, res) =>
+  router.post('/:id/start', AuthMiddleware.validateToken, (req, res) =>
     controller.startTest(req, res)
   );
 
@@ -114,7 +114,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.get('/:id/questions', authMiddleware, (req, res) =>
+  router.get('/:id/questions', AuthMiddleware.validateToken, (req, res) =>
     controller.getQuestions(req, res)
   );
 
@@ -147,7 +147,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.post('/:id/submit', authMiddleware, (req, res) =>
+  router.post('/:id/submit', AuthMiddleware.validateToken, (req, res) =>
     controller.submitTest(req, res)
   );
 

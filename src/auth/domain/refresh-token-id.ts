@@ -1,3 +1,4 @@
+import { ValidationError } from '../../share/domain/errors';
 import { v4 as uuidv4, validate as uuidValidate } from 'uuid';
 
 export class RefreshTokenId {
@@ -5,7 +6,7 @@ export class RefreshTokenId {
 
   constructor(value?: string) {
     if (value && !uuidValidate(value)) {
-      throw new Error('Invalid UUID format for RefreshTokenId');
+      throw new ValidationError('Invalid UUID format for RefreshTokenId');
     }
     this.value = value || uuidv4();
   }

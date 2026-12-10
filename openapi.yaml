@@ -18,7 +18,7 @@ components:
   schemas:
     PaginationMeta:
       type: object
-      required: [total, page, limit, totalPages]
+      required: [ total, page, limit, totalPages ]
       properties:
         total:
           type: integer
@@ -114,7 +114,7 @@ components:
           type: string
         difficulty:
           type: string
-          enum: [EASY, MEDIUM, HARD]
+          enum: [ EASY, MEDIUM, HARD ]
         tags:
           type: array
           items:
@@ -132,7 +132,7 @@ components:
         slug: "two-sum"
         title: "Two Sum"
         difficulty: EASY
-        tags: ["arrays", "hash-table"]
+        tags: [ "arrays", "hash-table" ]
         acceptedCount: 80
         submissionCount: 100
         acceptanceRate: 80
@@ -163,7 +163,7 @@ components:
           type: string
         difficulty:
           type: string
-          enum: [EASY, MEDIUM, HARD]
+          enum: [ EASY, MEDIUM, HARD ]
         tags:
           type: array
           items:
@@ -187,7 +187,7 @@ components:
           description: Only public test cases are included.
           items:
             type: object
-            required: [id, input, explanation, order]
+            required: [ id, input, explanation, order ]
             properties:
               id:
                 type: string
@@ -203,7 +203,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, language, code]
+            required: [ id, language, code ]
             properties:
               id:
                 type: string
@@ -218,24 +218,24 @@ components:
         title: Two Sum
         difficulty: EASY
         tags:
-        - arrays
-        - hash-table
+          - arrays
+          - hash-table
         acceptedCount: 80
         submissionCount: 100
         acceptanceRate: 80
         isActive: true
         description: Find the indices of two numbers that add up to the target.
         constraints:
-        - 2 <= nums.length <= 10000
+          - 2 <= nums.length <= 10000
         testCases:
-        - id: 550e8400-e29b-41d4-a716-446655440001
-          input: '[2,7,11,15], 9'
-          explanation: The first two numbers add up to 9.
-          order: 1
+          - id: 550e8400-e29b-41d4-a716-446655440001
+            input: '[2,7,11,15], 9'
+            explanation: The first two numbers add up to 9.
+            order: 1
         starterCodes:
-        - id: 550e8400-e29b-41d4-a716-446655440002
-          language: javascript
-          code: function twoSum(nums, target) {}
+          - id: 550e8400-e29b-41d4-a716-446655440002
+            language: javascript
+            code: function twoSum(nums, target) {}
     CreateProblemRequest:
       type: object
       required:
@@ -404,15 +404,15 @@ components:
         createdAt: '2026-11-26T12:00:00Z'
         updatedAt: '2026-11-26T12:00:00Z'
         problems:
-        - id: 550e8400-e29b-41d4-a716-446655440011
-          problemId: 550e8400-e29b-41d4-a716-446655440000
-          order: 1
-          points: 100
-          problem:
-            id: 550e8400-e29b-41d4-a716-446655440000
-            title: Two Sum
-            description: Find two numbers that add up to the target.
-            difficulty: EASY
+          - id: 550e8400-e29b-41d4-a716-446655440011
+            problemId: 550e8400-e29b-41d4-a716-446655440000
+            order: 1
+            points: 100
+            problem:
+              id: 550e8400-e29b-41d4-a716-446655440000
+              title: Two Sum
+              description: Find two numbers that add up to the target.
+              difficulty: EASY
     CreateContestRequest:
       type: object
       required:
@@ -465,9 +465,9 @@ components:
         endTime: '2026-12-01T16:00:00Z'
         prize: null
         problems:
-        - problemId: 550e8400-e29b-41d4-a716-446655440000
-          order: 1
-          points: 100
+          - problemId: 550e8400-e29b-41d4-a716-446655440000
+            order: 1
+            points: 100
     RegisterResponse:
       type: object
       properties:
@@ -683,8 +683,9 @@ components:
             incorrect: 1
             total: 2
           submittedAt: "2026-11-26T12:00:00Z"
-    CreateSubmissionRequest:
+    CodeSubmissionRequest:
       type: object
+      additionalProperties: false
       required:
         - problemId
         - language
@@ -692,52 +693,176 @@ components:
       properties:
         problemId:
           type: string
-          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
         language:
           type: string
           enum:
             - javascript
-            - typescript
             - python
-            - java
-            - cpp
-            - c
-            - go
-            - rust
-          example: javascript
         code:
           type: string
+          minLength: 1
           maxLength: 20000
-          example: console.log('Hello, world!');
-    SubmissionResponse:
+          description: Also limited to 20000 UTF-8 bytes; nonblank.
+    QueuedCodeSubmission:
       type: object
+      required:
+        - data
       properties:
-        _id:
+        data:
+          type: object
+          required:
+            - submissionId
+            - status
+          properties:
+            submissionId:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum:
+                - pending
+    CodeSubmission:
+      type: object
+      required:
+        - id
+        - problemId
+        - language
+        - code
+        - status
+        - submittedAt
+        - totalTests
+        - passedTests
+        - testResults
+      properties:
+        id:
           type: string
           format: uuid
-        _problemId:
+        problemId:
           type: string
-        _userId:
+          format: uuid
+        language:
           type: string
-        _language:
+        code:
           type: string
-        _code:
-          type: string
-        _status:
+        status:
           type: string
           enum:
             - pending
+            - running
             - accepted
-            - rejected
-        _runtime:
-          type: number
-          nullable: true
-        _memory:
-          type: number
-          nullable: true
-        _createdAt:
+            - wrong_answer
+            - runtime_error
+            - compile_error
+            - time_limit_exceeded
+            - system_error
+        submittedAt:
           type: string
           format: date-time
+        runtime:
+          type: number
+        memory:
+          type: number
+        totalTests:
+          type: integer
+        passedTests:
+          type: integer
+        testResults:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                  - passed
+                properties:
+                  passed:
+                    type: boolean
+                description: "Hidden or unrecognized case: no inputs, outputs or diagnostics."
+              - type: object
+                additionalProperties: false
+                required:
+                  - passed
+                  - input
+                  - expectedOutput
+                  - actualOutput
+                properties:
+                  passed:
+                    type: boolean
+                  input:
+                    type: string
+                  expectedOutput:
+                    type: string
+                  actualOutput:
+                    type: string
+                  runtime:
+                    type: number
+                  stdout:
+                    type: string
+                    maxLength: 4096
+                    description: At most 4096 characters; harness capture is bounded to 4096 UTF-8 bytes.
+    CodeSubmissionPage:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: object
+          required:
+            - items
+            - total
+            - totalPages
+            - page
+            - limit
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/CodeSubmission"
+            total:
+              type: integer
+              minimum: 0
+            totalPages:
+              type: integer
+              minimum: 0
+            page:
+              type: integer
+              minimum: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 100
+        meta:
+          type: object
+          required:
+            - totalCount
+            - pageCount
+            - currentPage
+            - perPage
+          properties:
+            totalCount:
+              type: integer
+              minimum: 0
+            pageCount:
+              type: integer
+              minimum: 0
+            currentPage:
+              type: integer
+              minimum: 1
+            perPage:
+              type: integer
+              minimum: 1
+    CodeSubmissionError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
 paths:
   /api/tests:
     get:
@@ -829,7 +954,7 @@ paths:
                                 nullable: true
                       difficulty:
                         type: string
-                        enum: [EASY, MEDIUM, HARD]
+                        enum: [ EASY, MEDIUM, HARD ]
                       duration:
                         type: integer
                       isActive:
@@ -1018,7 +1143,7 @@ paths:
                               type: string
                             type:
                               type: string
-                              enum: [MCQ, PROGRAMMING]
+                              enum: [ MCQ, PROGRAMMING ]
                             text:
                               type: string
                             difficulty:
@@ -1159,7 +1284,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, meta]
+                required: [ data, meta ]
                 properties:
                   data:
                     type: array
@@ -1167,7 +1292,7 @@ paths:
                       $ref: "#/components/schemas/ProblemResponse"
                   meta:
                     type: object
-                    required: [page, pageSize, total, totalPages]
+                    required: [ page, pageSize, total, totalPages ]
                     properties:
                       page:
                         type: integer
@@ -1201,7 +1326,7 @@ paths:
                 slug: "two-sum"
                 title: "Two Sum"
                 difficulty: EASY
-                tags: ["arrays", "hash-table"]
+                tags: [ "arrays", "hash-table" ]
                 acceptedCount: 0
                 submissionCount: 0
                 acceptanceRate: 0
@@ -1256,7 +1381,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [total, solved, attempted, unsolved]
+                required: [ total, solved, attempted, unsolved ]
                 properties:
                   total:
                     type: integer
@@ -1744,7 +1869,7 @@ paths:
           description: Invalid or expired token
   /:
     get:
-      tags: [Health]
+      tags: [ Health ]
       summary: Get basic API information
       security: []
       responses:
@@ -1754,7 +1879,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [message, timestamp, endpoints]
+                required: [ message, timestamp, endpoints ]
                 properties:
                   message:
                     type: string
@@ -1777,7 +1902,7 @@ paths:
                   courses: /api/courses
   /health/live:
     get:
-      tags: [Health]
+      tags: [ Health ]
       summary: Check whether the process is running
       security: []
       responses:
@@ -1787,11 +1912,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, uptime]
+                required: [ status, uptime ]
                 properties:
                   status:
                     type: string
-                    enum: [OK]
+                    enum: [ OK ]
                   uptime:
                     type: number
               example:
@@ -1799,7 +1924,7 @@ paths:
                 uptime: 123.456
   /health:
     get:
-      tags: [Health]
+      tags: [ Health ]
       summary: Temporary compatibility check
       description: Temporary endpoint for existing health monitors. Prefer /health/live.
       deprecated: true
@@ -1811,11 +1936,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, uptime]
+                required: [ status, uptime ]
                 properties:
                   status:
                     type: string
-                    enum: [OK]
+                    enum: [ OK ]
                   uptime:
                     type: number
               example:
@@ -1823,7 +1948,7 @@ paths:
                 uptime: 123.456
   /health/ready:
     get:
-      tags: [Health]
+      tags: [ Health ]
       summary: Check PostgreSQL availability
       security: []
       responses:
@@ -1833,14 +1958,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, database]
+                required: [ status, database ]
                 properties:
                   status:
                     type: string
-                    enum: [ready]
+                    enum: [ ready ]
                   database:
                     type: string
-                    enum: [connected]
+                    enum: [ connected ]
               example:
                 status: ready
                 database: connected
@@ -1850,224 +1975,338 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, database]
+                required: [ status, database ]
                 properties:
                   status:
                     type: string
-                    enum: [unavailable]
+                    enum: [ unavailable ]
                   database:
                     type: string
-                    enum: [disconnected]
+                    enum: [ disconnected ]
               example:
                 status: unavailable
                 database: disconnected
   /api/submissions:
     post:
-      tags: [Submissions]
-      summary: Create and process a code submission
-      description: The user is identified through the JWT; do not include userId in the request body.
-      security:
-        - bearerAuth: []
+      tags:
+        - Code submissions
+      summary: Queue a submit attempt
+      description: Atomically commits a pending submission and outbox job before returning 202. A separate
+        durable worker executes it; no student code runs in HTTP. Submit grades all configured
+        cases; hidden rows return pass/fail only. CODE_EXECUTION_QUEUE_ENABLED defaults to false;
+        503 means nothing was accepted. Enable only after target-environment Piston, broker and
+        migrations are verified.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateSubmissionRequest"
-            example:
-              problemId: "550e8400-e29b-41d4-a716-446655440000"
-              language: javascript
-              code: "console.log('Hello, world!');"
+              $ref: "#/components/schemas/CodeSubmissionRequest"
       responses:
-        "201":
-          description: Submission created and processed
+        "202":
+          description: Durably accepted
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SubmissionResponse"
-              example:
-                _id: "34e37c0e-3946-4fa2-b816-cf7c2704d1f1"
-                _problemId: "550e8400-e29b-41d4-a716-446655440000"
-                _userId: "2c09672c-8eb2-4fbc-990a-377b29a6e351"
-                _language: javascript
-                _code: "console.log('Hello, world!');"
-                _status: pending
-                _runtime: null
-                _memory: null
-                _createdAt: "2026-11-23T12:00:00.000Z"
+                $ref: "#/components/schemas/QueuedCodeSubmission"
         "400":
-          description: Invalid data or missing user identifier
+          description: Invalid payload or filters
           content:
             application/json:
               schema:
-                type: object
-                required: [message]
-                properties:
-                  message:
-                    type: string
-              example:
-                message: Invalid submission payload
+                $ref: "#/components/schemas/CodeSubmissionError"
         "401":
-          description: Missing or invalid token (JWT middleware)
-        "500":
-          description: Error creating or processing the submission
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [message]
-                properties:
-                  message:
-                    type: string
-              example:
-                message: Internal server error
-  /api/submissions/{id}:
-    get:
-      tags: [Submissions]
-      summary: Get own submission by ID
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          example: "34e37c0e-3946-4fa2-b816-cf7c2704d1f1"
-      responses:
-        "200":
-          description: Submission found and owned by the authenticated user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SubmissionResponse"
-              example:
-                _id: "34e37c0e-3946-4fa2-b816-cf7c2704d1f1"
-                _problemId: "550e8400-e29b-41d4-a716-446655440000"
-                _userId: "2c09672c-8eb2-4fbc-990a-377b29a6e351"
-                _language: javascript
-                _code: "console.log('Hello, world!');"
-                _status: accepted
-                _runtime: 12
-                _memory: 1024
-                _createdAt: "2026-11-23T12:00:00.000Z"
-        "401":
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Authentication required }
-        "403":
-          description: Submission belongs to another user
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Forbidden }
+          description: JWT required
         "404":
-          description: Submission not found
+          description: Missing, unpublished or not owned; ownership is not disclosed
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Submission not found }
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "429":
+          description: "3 pending jobs or 10 requests/minute reached; Retry-After: 60"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+          headers:
+            Retry-After:
+              description: Seconds before retrying intake.
+              schema:
+                type: integer
+                example: 60
         "500":
-          description: Internal error
+          description: Unexpected intake failure
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Internal server error }
-  /api/users/{id}/submissions:
-    get:
-      tags: [Submissions]
-      summary: List a user's submissions
-      description: Only the authenticated user's submissions can be retrieved. Returns an array without pagination metadata.
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "503":
+          description: Queue disabled or storage unavailable; no false acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
       security:
         - bearerAuth: []
+    get:
+      tags:
+        - Code submissions
+      summary: List own submit history (practice runs excluded)
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          example: "2c09672c-8eb2-4fbc-990a-377b29a6e351"
         - in: query
           name: page
           schema:
             type: integer
             minimum: 1
+            maximum: 100000
             default: 1
-          example: 1
         - in: query
           name: limit
           schema:
             type: integer
             minimum: 1
+            maximum: 100
             default: 20
-          example: 20
+        - in: query
+          name: problemId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: language
+          schema:
+            type: string
+            enum:
+              - javascript
+              - python
+              - java
+              - cpp
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              - pending
+              - running
+              - accepted
+              - wrong_answer
+              - runtime_error
+              - compile_error
+              - time_limit_exceeded
+              - system_error
       responses:
         "200":
-          description: Array of user submissions
+          description: Own submit history; practice runs are excluded.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/SubmissionResponse"
-              example:
-                - _id: "34e37c0e-3946-4fa2-b816-cf7c2704d1f1"
-                  _problemId: "550e8400-e29b-41d4-a716-446655440000"
-                  _userId: "2c09672c-8eb2-4fbc-990a-377b29a6e351"
-                  _language: javascript
-                  _code: "console.log('Hello, world!');"
-                  _status: accepted
-                  _runtime: 12
-                  _memory: 1024
-                  _createdAt: "2026-11-23T12:00:00.000Z"
+                $ref: "#/components/schemas/CodeSubmissionPage"
         "400":
-          description: Invalid pagination parameters
+          description: Invalid payload or filters
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: page and limit must be positive integers }
+                $ref: "#/components/schemas/CodeSubmissionError"
         "401":
-          description: Authentication required
+          description: JWT required
+        "503":
+          description: Queue disabled or storage unavailable; no false acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+      security:
+        - bearerAuth: []
+  /api/submissions/{id}:
+    get:
+      tags:
+        - Code submissions
+      summary: Read own submission or practice run
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Owned result
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  message: { type: string }
-              example: { message: Authentication required }
-        "403":
-          description: Cannot retrieve another user's submissions
+                  data:
+                    $ref: "#/components/schemas/CodeSubmission"
+        "400":
+          description: Invalid payload or filters
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Forbidden }
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "401":
+          description: JWT required
+        "404":
+          description: Missing, unpublished or not owned; ownership is not disclosed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "503":
+          description: Queue disabled or storage unavailable; no false acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+      security:
+        - bearerAuth: []
+  /api/users/{id}/submissions:
+    get:
+      tags:
+        - Code submissions
+      summary: List own submit history through the compatibility route
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: problemId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: language
+          schema:
+            type: string
+            enum:
+              - javascript
+              - python
+              - java
+              - cpp
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              - pending
+              - running
+              - accepted
+              - wrong_answer
+              - runtime_error
+              - compile_error
+              - time_limit_exceeded
+              - system_error
+      responses:
+        "200":
+          description: Own submit history; practice runs are excluded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionPage"
+        "400":
+          description: Invalid payload or filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "401":
+          description: JWT required
+        "404":
+          description: Missing, unpublished or not owned; ownership is not disclosed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "503":
+          description: Queue disabled or storage unavailable; no false acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+      description: The path id must equal the authenticated user ID; another user returns 404. Same
+        filters and pagination as GET /api/submissions. Practice runs are excluded.
+      security:
+        - bearerAuth: []
+  /api/submissions/run:
+    post:
+      tags:
+        - Code submissions
+      summary: Queue a visible-example run attempt
+      description: Atomically commits a pending submission and outbox job before returning 202. A separate
+        durable worker executes it; no student code runs in HTTP. Run grades visible examples only
+        and is excluded from submission history and progress. CODE_EXECUTION_QUEUE_ENABLED defaults
+        to false; 503 means nothing was accepted. Enable only after target-environment Piston,
+        broker and migrations are verified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeSubmissionRequest"
+      responses:
+        "202":
+          description: Durably accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueuedCodeSubmission"
+        "400":
+          description: Invalid payload or filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "401":
+          description: JWT required
+        "404":
+          description: Missing, unpublished or not owned; ownership is not disclosed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "429":
+          description: "3 pending jobs or 10 requests/minute reached; Retry-After: 60"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+          headers:
+            Retry-After:
+              description: Seconds before retrying intake.
+              schema:
+                type: integer
+                example: 60
         "500":
-          description: Internal error
+          description: Unexpected intake failure
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message: { type: string }
-              example: { message: Internal server error }
+                $ref: "#/components/schemas/CodeSubmissionError"
+        "503":
+          description: Queue disabled or storage unavailable; no false acceptance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSubmissionError"
+      security:
+        - bearerAuth: []
 tags: []

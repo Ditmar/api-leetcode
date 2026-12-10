@@ -10,6 +10,9 @@ import type {
   GetCoursesResult,
 } from '../../src/course/domain/repository/course-repository';
 import type { EnrollmentRepository } from '../../src/course/domain/repository/enrollment-repository';
+import type { LessonRepository } from '../../src/course/domain/repository/lesson-repository';
+import { CourseCompleteLesson } from '../../src/course/application/course-complete-lesson/course-complete-lesson';
+import { CourseGetLessons } from '../../src/course/application/course-get-lessons/course-get-lessons';
 import { CourseEnroll } from '../../src/course/application/course-enroll/course-enroll';
 import { CourseGetAll } from '../../src/course/application/course-get-all/course-get-all';
 import { CourseGetById } from '../../src/course/application/course-get-by-id/course-get-by-id';
@@ -52,6 +55,7 @@ const buildDependencies = (
   checkDatabase: () => Promise<void> = async () => {}
 ): AppDependencies => {
   const enrollmentRepository = unused<EnrollmentRepository>();
+  const lessonRepository = unused<LessonRepository>();
 
   const controllers: Controllers = {
     auth: unused<Controllers['auth']>(),
@@ -63,7 +67,21 @@ const buildDependencies = (
       new CourseGetAll(courseRepository),
       new CourseGetById(courseRepository),
       new CourseEnroll(enrollmentRepository),
-      new CourseGetByUser(enrollmentRepository, courseRepository)
+      new CourseGetByUser(
+        enrollmentRepository,
+        courseRepository,
+        lessonRepository
+      ),
+      new CourseGetLessons(
+        courseRepository,
+        enrollmentRepository,
+        lessonRepository
+      ),
+      new CourseCompleteLesson(
+        courseRepository,
+        enrollmentRepository,
+        lessonRepository
+      )
     ),
   };
 
