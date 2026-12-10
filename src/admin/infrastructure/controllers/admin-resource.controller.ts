@@ -31,8 +31,8 @@ export class AdminResourceController<
   U extends z.ZodType,
 > {
   constructor(
-    private readonly name: string,
-    private readonly service: AdminResourceService<T, z.infer<C>, z.infer<U>>,
+    protected readonly name: string,
+    protected readonly service: AdminResourceService<T, z.infer<C>, z.infer<U>>,
     private readonly schemas: AdminResourceSchemas<C, U>
   ) {}
 

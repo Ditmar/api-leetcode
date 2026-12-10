@@ -1,70 +1,45 @@
-import jwt from 'jsonwebtoken';
-import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { config } from '@config';
-import type { AppDependencies } from '../../src/app';
-import type { Controllers } from '../../src/container';
-import { ManageCompanies } from '../../src/admin/application/manage-companies';
-import { ManageCourses } from '../../src/admin/application/manage-courses';
-import { ManageTags } from '../../src/admin/application/manage-tags';
-import { AdminController } from '../../src/admin/infrastructure/controllers/admin.controller';
-import {
+import { ADMIN, MISSING_ID, USER, buildAdminApp } from './build-admin-app';
+import type {
   FakeCompanyRepository,
   FakeCourseRepository,
   FakeTagRepository,
 } from './fake-admin-repositories';
 
-// Only the admin controller is called in these tests.
-const unused = <T>(): T => ({}) as T;
-
-const token = (role: 'USER' | 'ADMIN') =>
-  `Bearer ${jwt.sign(
-    { id: 'user-1', email: 'someone@test.dev', role },
-    config.JWT.secret,
-    { algorithm: 'HS256', expiresIn: 3600 }
-  )}`;
-const ADMIN = token('ADMIN');
-const USER = token('USER');
-const MISSING_ID = '00000000-0000-4000-8000-000000000000';
-
 let tags: FakeTagRepository;
 let companies: FakeCompanyRepository;
 let courses: FakeCourseRepository;
-let api: () => ReturnType<typeof request>;
+let api: Awaited<ReturnType<typeof buildAdminApp>>['api'];
 
 beforeEach(async () => {
-  tags = new FakeTagRepository();
-  companies = new FakeCompanyRepository();
-  courses = new FakeCourseRepository();
-  const controllers: Controllers = {
-    auth: unused<Controllers['auth']>(),
-    course: unused<Controllers['course']>(),
-    tests: unused<Controllers['tests']>(),
-    contests: unused<Controllers['contests']>(),
-    problems: unused<Controllers['problems']>(),
-    submissions: unused<Controllers['submissions']>(),
-    explore: unused<Controllers['explore']>(),
-    admin: new AdminController(
-      new ManageTags(tags),
-      new ManageCompanies(companies),
-      new ManageCourses(courses)
-    ),
-  };
-  const deps: AppDependencies = { controllers, checkDatabase: async () => {} };
-  const { createApp } = await import('../../src/app');
-  const app = createApp(deps);
-  api = () => request(app);
+  const built = await buildAdminApp();
+  ({ tags, companies, courses } = built.repos);
+  api = built.api;
 });
 
 describe('admin routes: access (API-034)', () => {
-  const routes: [method: 'get' | 'post' | 'patch' | 'delete', path: string][] =
-    ['tags', 'companies', 'courses'].flatMap(resource => [
-      ['get', `/api/admin/${resource}`] as const,
-      ['get', `/api/admin/${resource}/${MISSING_ID}`] as const,
-      ['post', `/api/admin/${resource}`] as const,
-      ['patch', `/api/admin/${resource}/${MISSING_ID}`] as const,
-      ['delete', `/api/admin/${resource}/${MISSING_ID}`] as const,
-    ]);
+  type Route = [
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+  ];
+  const question = `/api/admin/tests/${MISSING_ID}/questions`;
+  const routes: Route[] = [
+    ...['tags', 'companies', 'courses', 'tests'].flatMap(
+      (resource): Route[] => [
+        ['get', `/api/admin/${resource}`],
+        ['get', `/api/admin/${resource}/${MISSING_ID}`],
+        ['post', `/api/admin/${resource}`],
+        ['patch', `/api/admin/${resource}/${MISSING_ID}`],
+        ['delete', `/api/admin/${resource}/${MISSING_ID}`],
+      ]
+    ),
+    ['post', `/api/admin/tests/${MISSING_ID}/copy`],
+    ['get', question],
+    ['post', question],
+    ['get', `${question}/${MISSING_ID}`],
+    ['put', `${question}/${MISSING_ID}`],
+    ['delete', `${question}/${MISSING_ID}`],
+  ];
 
   it.each(routes)('%s %s answers 401 without a token', async (method, path) => {
     const response = await api()[method](path);

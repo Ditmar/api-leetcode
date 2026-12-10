@@ -15,10 +15,21 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  *   PATCH  /{resource}/{id}  update → `{ data }`
  *   DELETE /{resource}/{id}  delete → 204
  *
+ * Resources: tags, companies, courses, tests.
+ *
  * Delete rules:
- *   - courses: soft delete (`isActive = false`); restore with PATCH `{ isActive: true }`.
+ *   - courses and tests: soft delete (`isActive = false`); restore with PATCH `{ isActive: true }`.
  *   - companies: 409 COMPANY_IN_USE while the company has tests.
  *   - tags: 409 TAG_IN_USE while a problem uses the tag.
+ *
+ * Questions of a test (full question in the body, `type` MCQ or PROGRAMMING):
+ *   GET    /tests/{testId}/questions               list, in order
+ *   POST   /tests/{testId}/questions               create → 201
+ *   GET    /tests/{testId}/questions/{questionId}  detail
+ *   PUT    /tests/{testId}/questions/{questionId}  replace
+ *   DELETE /tests/{testId}/questions/{questionId}  delete → 204
+ * Once a user started the test, these writes answer 409 TEST_LOCKED.
+ * `POST /tests/{id}/copy` makes an inactive copy (new version) with all questions.
  *
  * @swagger
  * tags:
@@ -26,7 +37,7 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  *     description: Content management for administrators (role ADMIN)
  * /api/admin/{resource}:
  *   parameters:
- *     - { in: path, name: resource, required: true, schema: { type: string, enum: [tags, companies, courses] } }
+ *     - { in: path, name: resource, required: true, schema: { type: string, enum: [tags, companies, courses, tests] } }
  *   get:
  *     summary: List a resource (also inactive courses)
  *     tags: [Admin]
@@ -52,7 +63,7 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  *       409: { description: TAG_NAME_TAKEN }
  * /api/admin/{resource}/{id}:
  *   parameters:
- *     - { in: path, name: resource, required: true, schema: { type: string, enum: [tags, companies, courses] } }
+ *     - { in: path, name: resource, required: true, schema: { type: string, enum: [tags, companies, courses, tests] } }
  *     - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
  *   get:
  *     summary: Read one item
@@ -78,6 +89,72 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  *       204: { description: Deleted }
  *       404: { description: Not found }
  *       409: { description: TAG_IN_USE or COMPANY_IN_USE }
+ * /api/admin/tests/{id}/copy:
+ *   post:
+ *     summary: Copy a test with its questions (new inactive version)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { type: object, properties: { name: { type: string } } }
+ *     responses:
+ *       201: { description: "`{ data }` the new test" }
+ *       404: { description: TEST_NOT_FOUND }
+ * /api/admin/tests/{testId}/questions:
+ *   parameters:
+ *     - { in: path, name: testId, required: true, schema: { type: string, format: uuid } }
+ *   get:
+ *     summary: List the questions of a test, with correct answers
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       404: { description: TEST_NOT_FOUND }
+ *   post:
+ *     summary: Add a question
+ *     description: |
+ *       MCQ: `{ type: MCQ, text, difficulty, selectionMode: SINGLE|MULTIPLE, options: [{ id, text }], correctAnswer: [id] }`,
+ *       at least 2 options and 1 correct answer; SINGLE has exactly 1.
+ *       PROGRAMMING: `{ type: PROGRAMMING, text, difficulty, programmingData: { starterCode?, testCases: [{ input, expectedOutput, explanation?, isExample? }] } }`.
+ *       Optional: `points` (default 1), `timeLimit` in seconds, `order` (default last).
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       201: { description: "`{ data }`" }
+ *       400: { description: VALIDATION_ERROR }
+ *       404: { description: TEST_NOT_FOUND }
+ *       409: { description: TEST_LOCKED (users already took the test) }
+ * /api/admin/tests/{testId}/questions/{questionId}:
+ *   parameters:
+ *     - { in: path, name: testId, required: true, schema: { type: string, format: uuid } }
+ *     - { in: path, name: questionId, required: true, schema: { type: string, format: uuid } }
+ *   get:
+ *     summary: Read a question
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       404: { description: TEST_NOT_FOUND or QUESTION_NOT_FOUND }
+ *   put:
+ *     summary: Replace a question (same body as POST)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       400: { description: VALIDATION_ERROR }
+ *       404: { description: TEST_NOT_FOUND or QUESTION_NOT_FOUND }
+ *       409: { description: TEST_LOCKED }
+ *   delete:
+ *     summary: Delete a question
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       204: { description: Deleted }
+ *       404: { description: TEST_NOT_FOUND or QUESTION_NOT_FOUND }
+ *       409: { description: TEST_LOCKED }
  */
 export const createAdminRouter = (controller: AdminController): Router => {
   const router = Router();
@@ -86,6 +163,21 @@ export const createAdminRouter = (controller: AdminController): Router => {
   mountResource(router, '/tags', () => controller.tags);
   mountResource(router, '/companies', () => controller.companies);
   mountResource(router, '/courses', () => controller.courses);
+  mountResource(router, '/tests', () => controller.tests);
+  router.post('/tests/:id/copy', (req, res) => controller.tests.copy(req, res));
+
+  const questions = '/tests/:testId/questions';
+  router.get(questions, (req, res) => controller.questions.list(req, res));
+  router.post(questions, (req, res) => controller.questions.create(req, res));
+  router.get(`${questions}/:questionId`, (req, res) =>
+    controller.questions.get(req, res)
+  );
+  router.put(`${questions}/:questionId`, (req, res) =>
+    controller.questions.replace(req, res)
+  );
+  router.delete(`${questions}/:questionId`, (req, res) =>
+    controller.questions.remove(req, res)
+  );
 
   return router;
 };

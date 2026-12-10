@@ -47,3 +47,30 @@ export class CourseNotFoundError extends NotFoundError {
     super(`Course ${id} not found`, { code: 'COURSE_NOT_FOUND' });
   }
 }
+
+export class TestNotFoundError extends NotFoundError {
+  constructor(id: string) {
+    super(`Test ${id} not found`, { code: 'TEST_NOT_FOUND' });
+  }
+}
+
+export class QuestionNotFoundError extends NotFoundError {
+  constructor(id: string) {
+    super(`Question ${id} not found in this test`, {
+      code: 'QUESTION_NOT_FOUND',
+    });
+  }
+}
+
+/**
+ * Users already started this test, so its questions are frozen: their answers and
+ * scores point to them. Copy the test (`POST /api/admin/tests/{id}/copy`) instead.
+ */
+export class TestLockedError extends ConflictError {
+  constructor(sessionCount: number, submissionCount: number) {
+    super(
+      'Users already took this test; its questions cannot change. Copy the test to make a new version',
+      { code: 'TEST_LOCKED', details: { sessionCount, submissionCount } }
+    );
+  }
+}

@@ -54,3 +54,148 @@ export const updateCourseBody = z
     isActive: z.boolean().optional(),
   })
   .refine(atLeastOneField, NOTHING_TO_UPDATE);
+
+// ---------- Tests ----------
+
+/** `easy`, `Easy` and `EASY` are the same; stored in upper case like the seed data. */
+const difficulty = z.preprocess(
+  value => (typeof value === 'string' ? value.trim().toUpperCase() : value),
+  z.enum(['EASY', 'MEDIUM', 'HARD'])
+);
+
+const testFields = {
+  name: z.string().trim().min(3).max(150),
+  description: z.string().trim().min(1).max(5000),
+  companyId: z.uuid('companyId must be a UUID').nullable(),
+  difficulty,
+  /** Minutes. */
+  duration: z.number().int().min(1).max(600),
+  isActive: z.boolean(),
+};
+
+export const createTestBody = z.strictObject({
+  ...testFields,
+  companyId: testFields.companyId.optional(),
+  isActive: testFields.isActive.optional(),
+});
+
+export const updateTestBody = z
+  .strictObject(testFields)
+  .partial()
+  .refine(atLeastOneField, NOTHING_TO_UPDATE);
+
+export const copyTestBody = z.strictObject({
+  name: testFields.name.optional(),
+});
+
+// ---------- Questions ----------
+
+export const questionParams = z.object({
+  testId: z.uuid('testId must be a UUID'),
+  questionId: z.uuid('questionId must be a UUID'),
+});
+
+export const testIdParam = questionParams.pick({ testId: true });
+
+/** Same rule as the grader (`grade-selection.ts`): trim, ASCII upper case. */
+const optionId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .transform(id => id.replace(/[a-z]/g, letter => letter.toUpperCase()));
+
+const questionFields = {
+  text: z.string().trim().min(1).max(10000),
+  difficulty,
+  points: z.number().int().min(1).max(100).default(1),
+  /** Seconds. */
+  timeLimit: z.number().int().min(5).max(7200).nullable().default(null),
+  order: z.number().int().min(0).max(10000).optional(),
+};
+
+const duplicates = (ids: string[]) =>
+  ids.filter((id, index) => ids.indexOf(id) !== index);
+
+const mcqQuestion = z
+  .strictObject({
+    ...questionFields,
+    type: z.literal('MCQ'),
+    selectionMode: z.enum(['SINGLE', 'MULTIPLE']),
+    options: z
+      .array(
+        z.strictObject({
+          id: optionId,
+          text: z.string().trim().min(1).max(1000),
+        })
+      )
+      .min(2, 'An MCQ question needs at least 2 options')
+      .max(10),
+    correctAnswer: z
+      .array(optionId)
+      .min(1, 'An MCQ question needs at least 1 correct answer'),
+  })
+  .superRefine((question, ctx) => {
+    const optionIds = question.options.map(option => option.id);
+    const repeatedOptions = duplicates(optionIds);
+    if (repeatedOptions.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: `Option ids must be unique: ${repeatedOptions.join(', ')}`,
+      });
+    }
+    if (duplicates(question.correctAnswer).length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['correctAnswer'],
+        message: 'Correct answers must be unique',
+      });
+    }
+    const unknown = question.correctAnswer.filter(
+      id => !optionIds.includes(id)
+    );
+    if (unknown.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['correctAnswer'],
+        message: `Not an option id: ${unknown.join(', ')}`,
+      });
+    }
+    if (
+      question.selectionMode === 'SINGLE' &&
+      question.correctAnswer.length !== 1
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['correctAnswer'],
+        message: 'A SINGLE question has exactly 1 correct answer',
+      });
+    }
+  });
+
+const programmingQuestion = z.strictObject({
+  ...questionFields,
+  type: z.literal('PROGRAMMING'),
+  programmingData: z.strictObject({
+    starterCode: z.string().max(20000).nullable().optional(),
+    testCases: z
+      .array(
+        z.strictObject({
+          input: z.string().max(10000),
+          expectedOutput: z.string().max(10000),
+          explanation: z.string().max(2000).nullable().optional(),
+          isExample: z.boolean().optional(),
+        })
+      )
+      .min(1, 'A programming question needs at least 1 test case')
+      .max(100),
+    expectedOutput: z.unknown().optional(),
+  }),
+});
+
+/** Create and replace use the full question; `type` picks the rules. */
+export const questionBody = z.discriminatedUnion('type', [
+  mcqQuestion,
+  programmingQuestion,
+]);

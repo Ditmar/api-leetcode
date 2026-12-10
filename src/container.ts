@@ -11,11 +11,15 @@ import { RefreshTokenPrismaRepository } from './auth/infrastructure/repository/r
 
 import { ManageCompanies } from './admin/application/manage-companies';
 import { ManageCourses } from './admin/application/manage-courses';
+import { ManageQuestions } from './admin/application/manage-questions';
 import { ManageTags } from './admin/application/manage-tags';
+import { ManageTests } from './admin/application/manage-tests';
 import { AdminController } from './admin/infrastructure/controllers/admin.controller';
 import { PrismaCompanyAdminRepository } from './admin/infrastructure/persistence/prisma-company-admin.repository';
 import { PrismaCourseAdminRepository } from './admin/infrastructure/persistence/prisma-course-admin.repository';
+import { PrismaQuestionAdminRepository } from './admin/infrastructure/persistence/prisma-question-admin.repository';
 import { PrismaTagAdminRepository } from './admin/infrastructure/persistence/prisma-tag-admin.repository';
+import { PrismaTestAdminRepository } from './admin/infrastructure/persistence/prisma-test-admin.repository';
 
 import { CreateContestUseCase } from './contests/application/use-cases/create-contest.use-case';
 import { GetContestByIdUseCase } from './contests/application/use-cases/get-contest-by-id.use-case';
@@ -101,6 +105,8 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     config.execution.queueEnabled
   );
   const topicRepository = new PrismaTopicRepository(prisma);
+  const adminCompanyRepository = new PrismaCompanyAdminRepository(prisma);
+  const adminTestRepository = new PrismaTestAdminRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -169,10 +175,15 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetExploreMetadataUseCase(topicRepository),
       new UpdateTopicProgressUseCase(topicRepository)
     ),
-    admin: new AdminController(
-      new ManageTags(new PrismaTagAdminRepository(prisma)),
-      new ManageCompanies(new PrismaCompanyAdminRepository(prisma)),
-      new ManageCourses(new PrismaCourseAdminRepository(prisma))
-    ),
+    admin: new AdminController({
+      tags: new ManageTags(new PrismaTagAdminRepository(prisma)),
+      companies: new ManageCompanies(adminCompanyRepository),
+      courses: new ManageCourses(new PrismaCourseAdminRepository(prisma)),
+      tests: new ManageTests(adminTestRepository, adminCompanyRepository),
+      questions: new ManageQuestions(
+        adminTestRepository,
+        new PrismaQuestionAdminRepository(prisma)
+      ),
+    }),
   };
 };

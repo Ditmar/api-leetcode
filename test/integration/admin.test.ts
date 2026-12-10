@@ -105,4 +105,89 @@ describe('/api/admin (API-034)', () => {
     const publicList = await api().get('/api/courses');
     expect(JSON.stringify(publicList.body)).not.toContain(course.id);
   });
+
+  it('tests: build a full test by API, lock it after a session, copy it', async () => {
+    const auth = bearer(await admin());
+    const user = await createUser(prisma);
+
+    const created = await api()
+      .post('/api/admin/tests')
+      .set('Authorization', auth)
+      .send({
+        name: 'Warm-up',
+        description: 'Two questions',
+        difficulty: 'easy',
+        duration: 20,
+      });
+    expect(created.status).toBe(201);
+    const testId = created.body.data.id;
+
+    const mcq = await api()
+      .post(`/api/admin/tests/${testId}/questions`)
+      .set('Authorization', auth)
+      .send({
+        type: 'MCQ',
+        text: 'Pick the even number',
+        difficulty: 'easy',
+        selectionMode: 'SINGLE',
+        options: [
+          { id: 'a', text: '3' },
+          { id: 'b', text: '4' },
+        ],
+        correctAnswer: ['b'],
+      });
+    const code = await api()
+      .post(`/api/admin/tests/${testId}/questions`)
+      .set('Authorization', auth)
+      .send({
+        type: 'PROGRAMMING',
+        text: 'Sum two numbers',
+        difficulty: 'medium',
+        programmingData: {
+          testCases: [{ input: '1 2', expectedOutput: '3', isExample: true }],
+        },
+      });
+    expect(mcq.status).toBe(201);
+    expect(code.status).toBe(201);
+
+    const stored = await prisma.question.findMany({
+      where: { testId },
+      orderBy: { order: 'asc' },
+    });
+    expect(stored.map(q => [q.type, q.order, q.selectionMode])).toEqual([
+      ['MCQ', 1, 'SINGLE'],
+      ['PROGRAMMING', 2, null],
+    ]);
+    expect(stored[0]?.correctAnswer).toEqual(['B']);
+
+    // A user starts the test: its questions are frozen from now on.
+    await prisma.testSession.create({
+      data: {
+        testId,
+        userId: user.id,
+        expiresAt: new Date(Date.now() + 20 * 60_000),
+      },
+    });
+    const locked = await api()
+      .delete(`/api/admin/tests/${testId}/questions/${mcq.body.data.id}`)
+      .set('Authorization', auth);
+    expect(locked.status).toBe(409);
+    expect(locked.body.code).toBe('TEST_LOCKED');
+
+    const copy = await api()
+      .post(`/api/admin/tests/${testId}/copy`)
+      .set('Authorization', auth)
+      .send({ name: 'Warm-up v2' });
+    expect(copy.status).toBe(201);
+    expect(copy.body.data).toMatchObject({
+      isActive: false,
+      questionCount: 2,
+      sessionCount: 0,
+    });
+    const copied = await prisma.question.findMany({
+      where: { testId: copy.body.data.id },
+      orderBy: { order: 'asc' },
+    });
+    expect(copied.map(q => q.correctAnswer)).toEqual([['B'], null]);
+  });
 });
