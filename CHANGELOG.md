@@ -1,5 +1,7 @@
 # Changelog
 
+# [0.2.0-rc.10](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.9...v0.2.0-rc.10) (2026-12-10)
+
 # [0.2.0-rc.9](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.8...v0.2.0-rc.9) (2026-12-10)
 
 
