@@ -605,7 +605,6 @@ components:
           example: "550e8400-e29b-41d4-a716-446655440001"
         answers:
           type: array
-          minItems: 1
           maxItems: 100
           items:
             type: object

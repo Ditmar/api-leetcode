@@ -78,7 +78,7 @@ describe('domain errors extend the shared hierarchy', () => {
 });
 
 describe('status no longer depends on message text or case', () => {
-  it('"Session is not active" is a 400 regardless of casing', async () => {
+  it('closed session is a 409', async () => {
     const useCase = new GetQuestionsUseCase({
       getSessionById: async () => ({
         userId: 'u',
@@ -88,7 +88,8 @@ describe('status no longer depends on message text or case', () => {
       }),
     } as never);
     await expect(useCase.execute('t', 's', 'u')).rejects.toMatchObject({
-      statusCode: 400,
+      statusCode: 409,
+      code: 'CLOSED',
     });
   });
 

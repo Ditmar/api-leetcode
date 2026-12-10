@@ -87,7 +87,6 @@ export const testSchemas = {
       sessionId: { type: 'string', format: 'uuid' },
       answers: {
         type: 'array',
-        minItems: 1,
         maxItems: 100,
         items: {
           type: 'object',
@@ -110,8 +109,8 @@ export const testSchemas = {
               deprecated: true,
               description: 'Legacy representation of a one-element selection.',
             },
-            code: { type: 'string' },
-            language: { type: 'string' },
+            code: { type: 'string', maxLength: 50000 },
+            language: { type: 'string', maxLength: 50 },
           },
         },
       },
