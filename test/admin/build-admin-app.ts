@@ -7,6 +7,7 @@ import { ManageCompanies } from '../../src/admin/application/manage-companies';
 import { ManageCourses } from '../../src/admin/application/manage-courses';
 import { ManageQuestions } from '../../src/admin/application/manage-questions';
 import { ManageTags } from '../../src/admin/application/manage-tags';
+import { ManageTestCases } from '../../src/admin/application/manage-test-cases';
 import { ManageTests } from '../../src/admin/application/manage-tests';
 import { AdminController } from '../../src/admin/infrastructure/controllers/admin.controller';
 import {
@@ -14,6 +15,7 @@ import {
   FakeCourseRepository,
   FakeQuestionRepository,
   FakeTagRepository,
+  FakeTestCaseRepository,
   FakeTestRepository,
 } from './fake-admin-repositories';
 
@@ -38,6 +40,7 @@ export async function buildAdminApp() {
     companies: new FakeCompanyRepository(),
     courses: new FakeCourseRepository(),
     questions: new FakeQuestionRepository(),
+    testCases: new FakeTestCaseRepository(),
     tests: undefined as unknown as FakeTestRepository,
   };
   repos.tests = new FakeTestRepository(repos.questions);
@@ -56,6 +59,7 @@ export async function buildAdminApp() {
       courses: new ManageCourses(repos.courses),
       tests: new ManageTests(repos.tests, repos.companies),
       questions: new ManageQuestions(repos.tests, repos.questions),
+      testCases: new ManageTestCases(repos.testCases),
     }),
   };
   const deps: AppDependencies = { controllers, checkDatabase: async () => {} };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PrismaHarnessProblemSource } from '../../src/code-harness/infrastructure/prisma-harness-problem.source';
 import {
   bearer,
   createCompany,
@@ -189,5 +190,38 @@ describe('/api/admin (API-034)', () => {
       orderBy: { order: 'asc' },
     });
     expect(copied.map(q => q.correctAnswer)).toEqual([['B'], null]);
+  });
+  it('problem test cases: the judge reads what the admin saves', async () => {
+    const auth = bearer(await admin());
+    const problem = await createProblem(prisma);
+    const base = `/api/admin/problems/${problem.id}/test-cases`;
+
+    const created = await api()
+      .post(base)
+      .set('Authorization', auth)
+      .send({ input: [[1, 1], 2], expectedOutput: null });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ order: 3, isHidden: true });
+
+    const list = await api().get(base).set('Authorization', auth);
+    expect(list.body.data).toHaveLength(3);
+
+    const judged = await new PrismaHarnessProblemSource(prisma).load(
+      problem.id,
+      'submit'
+    );
+    expect(judged?.cases[judged.cases.length - 1]).toMatchObject({
+      id: created.body.data.id,
+      input: [[1, 1], 2],
+      expectedOutput: null,
+      hidden: true,
+    });
+
+    const [example] = list.body.data;
+    const lastExample = await api()
+      .delete(`${base}/${example.id}`)
+      .set('Authorization', auth);
+    expect(lastExample.status).toBe(409);
+    expect(lastExample.body.code).toBe('PROBLEM_NEEDS_EXAMPLE');
   });
 });

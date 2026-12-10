@@ -202,3 +202,63 @@ export interface QuestionAdminRepository {
   replace(questionId: string, input: QuestionInput): Promise<AdminQuestion>;
   delete(questionId: string): Promise<void>;
 }
+
+// ---------- Problem test cases ----------
+
+/** Any JSON value (the judge compares JSON, see X-004). */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+/** The judge reads at most this many cases per problem. */
+export const MAX_TEST_CASES_PER_PROBLEM = 100;
+
+export interface AdminTestCase {
+  id: string;
+  problemId: string;
+  /** Argument list for the student's function, e.g. `[[2, 7, 11, 15], 9]`. */
+  input: JsonValue[];
+  expectedOutput: JsonValue;
+  explanation: string | null;
+  /** Shown in the problem description. */
+  isExample: boolean;
+  /** Only the judge sees it. */
+  isHidden: boolean;
+  order: number;
+}
+
+export interface TestCaseInput {
+  input: JsonValue[];
+  expectedOutput: JsonValue;
+  explanation: string | null;
+  isExample: boolean;
+  isHidden: boolean;
+  order: number;
+}
+
+/** What the client sends: `isHidden` defaults to `!isExample`, `order` to last. */
+export interface TestCaseDraft {
+  input: JsonValue[];
+  expectedOutput: JsonValue;
+  explanation?: string | null;
+  isExample?: boolean;
+  isHidden?: boolean;
+  order?: number;
+}
+
+export interface TestCaseAdminRepository {
+  /** Active or not; drafts included. */
+  problemExists(problemId: string): Promise<boolean>;
+  listByProblem(problemId: string): Promise<AdminTestCase[]>;
+  findById(
+    problemId: string,
+    testCaseId: string
+  ): Promise<AdminTestCase | null>;
+  create(problemId: string, input: TestCaseInput): Promise<AdminTestCase>;
+  replace(testCaseId: string, input: TestCaseInput): Promise<AdminTestCase>;
+  delete(testCaseId: string): Promise<void>;
+}

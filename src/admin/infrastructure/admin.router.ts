@@ -31,6 +31,15 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  * Once a user started the test, these writes answer 409 TEST_LOCKED.
  * `POST /tests/{id}/copy` makes an inactive copy (new version) with all questions.
  *
+ * Test cases of a problem (problems themselves: `POST|PATCH|DELETE /api/problems`):
+ *   GET    /problems/{problemId}/test-cases               list, in judge order
+ *   POST   /problems/{problemId}/test-cases               create → 201
+ *   GET    /problems/{problemId}/test-cases/{testCaseId}  detail
+ *   PUT    /problems/{problemId}/test-cases/{testCaseId}  replace
+ *   DELETE /problems/{problemId}/test-cases/{testCaseId}  delete → 204
+ * A problem keeps one visible example (409 PROBLEM_NEEDS_EXAMPLE) and at most
+ * 100 cases (409 TOO_MANY_TEST_CASES).
+ *
  * @swagger
  * tags:
  *   - name: Admin
@@ -155,6 +164,56 @@ import type { AdminResourceController } from './controllers/admin-resource.contr
  *       204: { description: Deleted }
  *       404: { description: TEST_NOT_FOUND or QUESTION_NOT_FOUND }
  *       409: { description: TEST_LOCKED }
+ * /api/admin/problems/{problemId}/test-cases:
+ *   parameters:
+ *     - { in: path, name: problemId, required: true, schema: { type: string, format: uuid } }
+ *   get:
+ *     summary: List the test cases of a problem, hidden ones included
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       404: { description: PROBLEM_NOT_FOUND }
+ *   post:
+ *     summary: Add a test case
+ *     description: |
+ *       `{ input: [JSON arguments], expectedOutput: JSON, explanation?, isExample?, isHidden?, order? }`.
+ *       `isHidden` defaults to `!isExample`; an example cannot be hidden.
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       201: { description: "`{ data }`" }
+ *       400: { description: VALIDATION_ERROR }
+ *       404: { description: PROBLEM_NOT_FOUND }
+ *       409: { description: TOO_MANY_TEST_CASES }
+ * /api/admin/problems/{problemId}/test-cases/{testCaseId}:
+ *   parameters:
+ *     - { in: path, name: problemId, required: true, schema: { type: string, format: uuid } }
+ *     - { in: path, name: testCaseId, required: true, schema: { type: string, format: uuid } }
+ *   get:
+ *     summary: Read a test case
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       404: { description: PROBLEM_NOT_FOUND or TEST_CASE_NOT_FOUND }
+ *   put:
+ *     summary: Replace a test case (same body as POST)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "`{ data }`" }
+ *       400: { description: VALIDATION_ERROR }
+ *       404: { description: PROBLEM_NOT_FOUND or TEST_CASE_NOT_FOUND }
+ *       409: { description: PROBLEM_NEEDS_EXAMPLE }
+ *   delete:
+ *     summary: Delete a test case
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       204: { description: Deleted }
+ *       404: { description: PROBLEM_NOT_FOUND or TEST_CASE_NOT_FOUND }
+ *       409: { description: PROBLEM_NEEDS_EXAMPLE }
  */
 export const createAdminRouter = (controller: AdminController): Router => {
   const router = Router();
@@ -177,6 +236,19 @@ export const createAdminRouter = (controller: AdminController): Router => {
   );
   router.delete(`${questions}/:questionId`, (req, res) =>
     controller.questions.remove(req, res)
+  );
+
+  const testCases = '/problems/:problemId/test-cases';
+  router.get(testCases, (req, res) => controller.testCases.list(req, res));
+  router.post(testCases, (req, res) => controller.testCases.create(req, res));
+  router.get(`${testCases}/:testCaseId`, (req, res) =>
+    controller.testCases.get(req, res)
+  );
+  router.put(`${testCases}/:testCaseId`, (req, res) =>
+    controller.testCases.replace(req, res)
+  );
+  router.delete(`${testCases}/:testCaseId`, (req, res) =>
+    controller.testCases.remove(req, res)
   );
 
   return router;

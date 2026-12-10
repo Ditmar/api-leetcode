@@ -23,6 +23,7 @@ describe('admin routes: access (API-034)', () => {
     path: string,
   ];
   const question = `/api/admin/tests/${MISSING_ID}/questions`;
+  const testCase = `/api/admin/problems/${MISSING_ID}/test-cases`;
   const routes: Route[] = [
     ...['tags', 'companies', 'courses', 'tests'].flatMap(
       (resource): Route[] => [
@@ -39,6 +40,11 @@ describe('admin routes: access (API-034)', () => {
     ['get', `${question}/${MISSING_ID}`],
     ['put', `${question}/${MISSING_ID}`],
     ['delete', `${question}/${MISSING_ID}`],
+    ['get', testCase],
+    ['post', testCase],
+    ['get', `${testCase}/${MISSING_ID}`],
+    ['put', `${testCase}/${MISSING_ID}`],
+    ['delete', `${testCase}/${MISSING_ID}`],
   ];
 
   it.each(routes)('%s %s answers 401 without a token', async (method, path) => {

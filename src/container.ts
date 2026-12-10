@@ -13,12 +13,14 @@ import { ManageCompanies } from './admin/application/manage-companies';
 import { ManageCourses } from './admin/application/manage-courses';
 import { ManageQuestions } from './admin/application/manage-questions';
 import { ManageTags } from './admin/application/manage-tags';
+import { ManageTestCases } from './admin/application/manage-test-cases';
 import { ManageTests } from './admin/application/manage-tests';
 import { AdminController } from './admin/infrastructure/controllers/admin.controller';
 import { PrismaCompanyAdminRepository } from './admin/infrastructure/persistence/prisma-company-admin.repository';
 import { PrismaCourseAdminRepository } from './admin/infrastructure/persistence/prisma-course-admin.repository';
 import { PrismaQuestionAdminRepository } from './admin/infrastructure/persistence/prisma-question-admin.repository';
 import { PrismaTagAdminRepository } from './admin/infrastructure/persistence/prisma-tag-admin.repository';
+import { PrismaTestCaseAdminRepository } from './admin/infrastructure/persistence/prisma-test-case-admin.repository';
 import { PrismaTestAdminRepository } from './admin/infrastructure/persistence/prisma-test-admin.repository';
 
 import { CreateContestUseCase } from './contests/application/use-cases/create-contest.use-case';
@@ -184,6 +186,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
         adminTestRepository,
         new PrismaQuestionAdminRepository(prisma)
       ),
+      testCases: new ManageTestCases(new PrismaTestCaseAdminRepository(prisma)),
     }),
   };
 };

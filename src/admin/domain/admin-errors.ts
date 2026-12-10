@@ -74,3 +74,35 @@ export class TestLockedError extends ConflictError {
     );
   }
 }
+
+export class ProblemNotFoundError extends NotFoundError {
+  constructor(id: string) {
+    super(`Problem ${id} not found`, { code: 'PROBLEM_NOT_FOUND' });
+  }
+}
+
+export class TestCaseNotFoundError extends NotFoundError {
+  constructor(id: string) {
+    super(`Test case ${id} not found in this problem`, {
+      code: 'TEST_CASE_NOT_FOUND',
+    });
+  }
+}
+
+/** Same rule as `POST /api/problems`: students need one visible example. */
+export class ProblemNeedsExampleError extends ConflictError {
+  constructor() {
+    super('A problem must keep at least one visible example test case', {
+      code: 'PROBLEM_NEEDS_EXAMPLE',
+    });
+  }
+}
+
+export class TooManyTestCasesError extends ConflictError {
+  constructor(max: number) {
+    super(`A problem can have at most ${max} test cases`, {
+      code: 'TOO_MANY_TEST_CASES',
+      details: { max },
+    });
+  }
+}

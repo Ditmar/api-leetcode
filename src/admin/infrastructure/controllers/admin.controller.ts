@@ -2,6 +2,7 @@ import type { ManageCompanies } from '../../application/manage-companies';
 import type { ManageCourses } from '../../application/manage-courses';
 import type { ManageQuestions } from '../../application/manage-questions';
 import type { ManageTags } from '../../application/manage-tags';
+import type { ManageTestCases } from '../../application/manage-test-cases';
 import type { ManageTests } from '../../application/manage-tests';
 import {
   createCompanyBody,
@@ -12,6 +13,7 @@ import {
 } from '../admin.schemas';
 import { AdminQuestionsController } from './admin-questions.controller';
 import { AdminResourceController } from './admin-resource.controller';
+import { AdminTestCasesController } from './admin-test-cases.controller';
 import { AdminTestsController } from './admin-tests.controller';
 
 export interface AdminUseCases {
@@ -20,6 +22,7 @@ export interface AdminUseCases {
   courses: ManageCourses;
   tests: ManageTests;
   questions: ManageQuestions;
+  testCases: ManageTestCases;
 }
 
 /** All admin resources, one controller each (API-034). */
@@ -29,6 +32,7 @@ export class AdminController {
   readonly courses;
   readonly tests;
   readonly questions;
+  readonly testCases;
 
   constructor(useCases: AdminUseCases) {
     this.tags = new AdminResourceController('tag', useCases.tags, {
@@ -46,5 +50,6 @@ export class AdminController {
     });
     this.tests = new AdminTestsController(useCases.tests);
     this.questions = new AdminQuestionsController(useCases.questions);
+    this.testCases = new AdminTestCasesController(useCases.testCases);
   }
 }

@@ -5,6 +5,7 @@ import type {
   AdminQuestion,
   AdminTag,
   AdminTest,
+  AdminTestCase,
   CompanyAdminRepository,
   CompanyInput,
   CourseAdminRepository,
@@ -15,6 +16,8 @@ import type {
   QuestionInput,
   TagAdminRepository,
   TestAdminRepository,
+  TestCaseAdminRepository,
+  TestCaseInput,
   TestInput,
 } from '../../src/admin/domain/admin-content';
 
@@ -262,4 +265,59 @@ function toRow(
     createdAt: new Date(),
     updatedAt: new Date(),
   };
+}
+
+export class FakeTestCaseRepository implements TestCaseAdminRepository {
+  readonly problems = new Set<string>();
+  readonly rows: AdminTestCase[] = [];
+
+  /** A problem with one visible example, like `POST /api/problems` requires. */
+  seedProblem(): { problemId: string; exampleId: string } {
+    const problemId = randomUUID();
+    this.problems.add(problemId);
+    const example = this.push(problemId, {
+      input: [1, 2],
+      expectedOutput: 3,
+      explanation: null,
+      isExample: true,
+      isHidden: false,
+      order: 1,
+    });
+    return { problemId, exampleId: example.id };
+  }
+
+  async problemExists(problemId: string) {
+    return this.problems.has(problemId);
+  }
+  async listByProblem(problemId: string) {
+    return this.rows
+      .filter(row => row.problemId === problemId)
+      .sort((a, b) => a.order - b.order);
+  }
+  async findById(problemId: string, testCaseId: string) {
+    return (
+      this.rows.find(
+        row => row.id === testCaseId && row.problemId === problemId
+      ) ?? null
+    );
+  }
+  async create(problemId: string, input: TestCaseInput) {
+    return this.push(problemId, input);
+  }
+  async replace(testCaseId: string, input: TestCaseInput) {
+    const row = this.rows.find(testCase => testCase.id === testCaseId)!;
+    return Object.assign(row, input);
+  }
+  async delete(testCaseId: string) {
+    this.rows.splice(
+      this.rows.findIndex(row => row.id === testCaseId),
+      1
+    );
+  }
+
+  private push(problemId: string, input: TestCaseInput): AdminTestCase {
+    const row = { id: randomUUID(), problemId, ...input };
+    this.rows.push(row);
+    return row;
+  }
 }

@@ -199,3 +199,33 @@ export const questionBody = z.discriminatedUnion('type', [
   mcqQuestion,
   programmingQuestion,
 ]);
+
+// ---------- Problem test cases ----------
+
+export const testCaseParams = z.object({
+  problemId: z.uuid('problemId must be a UUID'),
+  testCaseId: z.uuid('testCaseId must be a UUID'),
+});
+
+export const problemIdParam = testCaseParams.pick({ problemId: true });
+
+/** Create and replace use the full test case (same fields as `POST /api/problems`). */
+export const testCaseBody = z
+  .strictObject({
+    /** JSON argument list for the student's function, e.g. `[[2, 7, 11, 15], 9]`. */
+    input: z.array(z.json()).max(20),
+    /** Any JSON value, `null` included, but the field is required. */
+    expectedOutput: z.json(),
+    explanation: z.string().trim().max(2000).nullable().optional(),
+    isExample: z.boolean().optional(),
+    isHidden: z.boolean().optional(),
+    order: z.number().int().min(0).max(10000).optional(),
+  })
+  .refine(body => !(body.isExample && body.isHidden), {
+    path: ['isHidden'],
+    message: 'An example test case cannot be hidden',
+  })
+  .refine(body => JSON.stringify(body).length <= 100_000, {
+    path: ['_'],
+    message: 'The test case is too large (max 100 KB)',
+  });
