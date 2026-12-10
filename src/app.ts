@@ -13,6 +13,7 @@ import { configureSwagger } from './config/swagger.config';
 import { globalLimiter } from './share/infrastructure/middleware/rate-limit.middleware';
 import { createTimeoutMiddleware } from './share/infrastructure/middleware/timeout.middleware';
 import { createRequestLogger } from './share/infrastructure/middleware/request-logger.middleware';
+import { errorHandler } from './share/infrastructure/middleware/error-handler';
 import { requestIdMiddleware } from './share/infrastructure/middleware/request-id.middleware';
 import { createSlowRequestMiddleware } from './share/infrastructure/middleware/slow-request.middleware';
 import {
@@ -116,12 +117,12 @@ export const createApp = (deps: AppDependencies): Application => {
 
   app.use('*', (req: Request, res: Response) => {
     res.status(404).json({
-      error: 'Route not found',
-      path: req.originalUrl,
+      code: 'NOT_FOUND',
+      message: 'Route not found',
     });
   });
-
   app.use(sentryErrorReporter);
+  app.use(errorHandler);
 
   return app;
 };

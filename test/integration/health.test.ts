@@ -44,8 +44,8 @@ describe('health and fallback routes', () => {
     const res = await api().get('/api/does-not-exist');
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
-      error: 'Route not found',
-      path: '/api/does-not-exist',
+      code: 'NOT_FOUND',
+      message: 'Route not found',
     });
   });
 });

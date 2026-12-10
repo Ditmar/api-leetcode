@@ -211,4 +211,40 @@ describe('API-041 sentryErrorReporter', () => {
     expect(sentry.captureException).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith(error);
   });
+  it('does not report domain errors with 401 or 404 status codes to Sentry', () => {
+    const next = vi.fn();
+    class InvalidCredentialsError extends Error {
+      constructor() {
+        super('Invalid credentials');
+        this.name = 'InvalidCredentialsError';
+      }
+    }
+    class ContestNotFoundError extends Error {
+      constructor() {
+        super('Contest not found');
+        this.name = 'ContestNotFoundError';
+      }
+    }
+
+    const authError = new InvalidCredentialsError();
+    const contestError = new ContestNotFoundError();
+
+    sentryErrorReporter(
+      authError,
+      buildRequest(),
+      { locals: {} } as unknown as Response,
+      next
+    );
+    sentryErrorReporter(
+      contestError,
+      buildRequest(),
+      { locals: {} } as unknown as Response,
+      next
+    );
+
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(authError);
+    expect(next).toHaveBeenCalledWith(contestError);
+  });
+
 });

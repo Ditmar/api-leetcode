@@ -1,4 +1,6 @@
 import * as Sentry from '@sentry/node';
+import { getStatusCode } from '../middleware/error-handler';
+
 import { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import { config } from '@config';
 import { getRequestId } from './request-id';
@@ -75,7 +77,10 @@ export const flushSentry = async (timeoutMs = 2000): Promise<void> => {
 const statusOf = (err: unknown): number => {
   const candidate = err as { status?: unknown; statusCode?: unknown };
   const status = candidate?.status ?? candidate?.statusCode;
-  return typeof status === 'number' ? status : 500;
+  if (typeof status === 'number') {
+    return status;
+  }
+  return getStatusCode(err);
 };
 
 const routeOf = (req: Request): string =>

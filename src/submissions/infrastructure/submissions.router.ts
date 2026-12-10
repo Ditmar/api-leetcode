@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
 import { QueuedSubmissionsController } from './controllers/queued-submissions.controller';
+import { asyncHandler } from '../../share/infrastructure/middleware/async-handler';
 
 export const createSubmissionsRouter = (
   controller: QueuedSubmissionsController
@@ -10,27 +11,27 @@ export const createSubmissionsRouter = (
   submissionsRouter.post(
     '/submissions',
     AuthMiddleware.validateToken,
-    (req, res) => controller.create(req, res, 'submit')
+    asyncHandler((req, res) => controller.create(req, res, 'submit'))
   );
   submissionsRouter.post(
     '/submissions/run',
     AuthMiddleware.validateToken,
-    (req, res) => controller.create(req, res, 'run')
+    asyncHandler((req, res) => controller.create(req, res, 'run'))
   );
   submissionsRouter.get(
     '/submissions',
     AuthMiddleware.validateToken,
-    (req, res) => controller.list(req, res)
+    asyncHandler((req, res) => controller.list(req, res))
   );
   submissionsRouter.get(
     '/submissions/:id',
     AuthMiddleware.validateToken,
-    (req, res) => controller.getById(req, res)
+    asyncHandler((req, res) => controller.getById(req, res))
   );
   submissionsRouter.get(
     '/users/:id/submissions',
     AuthMiddleware.validateToken,
-    (req, res) => controller.getByUserId(req, res)
+    asyncHandler((req, res) => controller.getByUserId(req, res))
   );
 
   return submissionsRouter;

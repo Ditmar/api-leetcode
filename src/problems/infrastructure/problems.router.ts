@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
 import { ProblemsController } from './controllers/problems.controller';
+import { asyncHandler } from '../../share/infrastructure/middleware/async-handler';
 
 /**
  * Problems module (API-029). Reads are public; with a valid `Authorization` header
@@ -46,8 +47,10 @@ export const createProblemsRouter = (
    *       401:
    *         description: An Authorization header was sent but the token is invalid or expired
    */
-  problemsRouter.get('/', optionalAuth, (req, res) =>
-    controller.list(req, res)
+  problemsRouter.get(
+    '/',
+    optionalAuth,
+    asyncHandler((req, res) => controller.list(req, res))
   );
 
   /**
@@ -67,7 +70,10 @@ export const createProblemsRouter = (
    *               properties:
    *                 data: { type: array, items: { type: string }, example: [Array, Hash Table] }
    */
-  problemsRouter.get('/tags', (req, res) => controller.tags(req, res));
+  problemsRouter.get(
+    '/tags',
+    asyncHandler((req, res) => controller.tags(req, res))
+  );
 
   /**
    * @swagger
@@ -88,8 +94,10 @@ export const createProblemsRouter = (
    *       401:
    *         description: An Authorization header was sent but the token is invalid or expired
    */
-  problemsRouter.get('/stats', optionalAuth, (req, res) =>
-    controller.stats(req, res)
+  problemsRouter.get(
+    '/stats',
+    optionalAuth,
+    asyncHandler((req, res) => controller.stats(req, res))
   );
 
   /**
@@ -114,8 +122,10 @@ export const createProblemsRouter = (
    *         description: PROBLEM_NOT_FOUND (also for drafts and deleted problems)
    *         content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
    */
-  problemsRouter.get('/slug/:slug', optionalAuth, (req, res) =>
-    controller.getBySlug(req, res)
+  problemsRouter.get(
+    '/slug/:slug',
+    optionalAuth,
+    asyncHandler((req, res) => controller.getBySlug(req, res))
   );
 
   /**
@@ -140,8 +150,10 @@ export const createProblemsRouter = (
    *         description: PROBLEM_NOT_FOUND (also for drafts and deleted problems)
    *         content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
    */
-  problemsRouter.get('/:id', optionalAuth, (req, res) =>
-    controller.getById(req, res)
+  problemsRouter.get(
+    '/:id',
+    optionalAuth,
+    asyncHandler((req, res) => controller.getById(req, res))
   );
 
   /**
@@ -173,8 +185,10 @@ export const createProblemsRouter = (
    *         description: PROBLEM_SLUG_TAKEN
    *         content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
    */
-  problemsRouter.post('/', requireAuth, (req, res) =>
-    controller.create(req, res)
+  problemsRouter.post(
+    '/',
+    requireAuth,
+    asyncHandler((req, res) => controller.create(req, res))
   );
 
   /**
@@ -204,8 +218,10 @@ export const createProblemsRouter = (
    *       401: { description: Not logged in }
    *       404: { description: PROBLEM_NOT_FOUND }
    */
-  problemsRouter.patch('/:id', requireAuth, (req, res) =>
-    controller.update(req, res)
+  problemsRouter.patch(
+    '/:id',
+    requireAuth,
+    asyncHandler((req, res) => controller.update(req, res))
   );
 
   /**
@@ -222,8 +238,10 @@ export const createProblemsRouter = (
    *       401: { description: Not logged in }
    *       404: { description: PROBLEM_NOT_FOUND }
    */
-  problemsRouter.delete('/:id', requireAuth, (req, res) =>
-    controller.remove(req, res)
+  problemsRouter.delete(
+    '/:id',
+    requireAuth,
+    asyncHandler((req, res) => controller.remove(req, res))
   );
 
   return problemsRouter;
