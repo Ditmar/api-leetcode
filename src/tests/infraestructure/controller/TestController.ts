@@ -1,3 +1,4 @@
+import { isAppError } from '../../../share/domain/errors';
 import logger from '@logger';
 import { Request, Response } from 'express';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
@@ -50,14 +51,6 @@ const answerBatch = z.object({
     )
     .max(100),
 });
-
-const sessionErrorStatus = {
-  NOT_FOUND: 404,
-  EXPIRED: 403,
-  CLOSED: 409,
-  INVALID_ANSWERS: 400,
-  UNAVAILABLE: 503,
-};
 
 export class TestController {
   constructor(
@@ -146,7 +139,7 @@ export class TestController {
 
   private sendSessionError(res: Response, error: unknown): void {
     if (error instanceof TestSessionError) {
-      res.status(sessionErrorStatus[error.code]).json({
+      res.status(error.statusCode).json({
         success: false,
         code:
           error.code === 'NOT_FOUND' &&
@@ -163,6 +156,12 @@ export class TestController {
         code: 'INVALID_ANSWERS',
         error: error.message,
       });
+      return;
+    }
+    if (isAppError(error)) {
+      res
+        .status(error.statusCode)
+        .json({ success: false, code: error.code, error: error.message });
       return;
     }
     (res.req.log ?? logger).error({ err: error }, 'Error in test session');
@@ -315,15 +314,7 @@ export class TestController {
         data: result,
       });
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const status = errorMessage === 'Test not found' ? 404 : 500;
-      if (status === 500)
-        (req.log ?? logger).error({ err: error }, 'Error in getTestById');
-      res.status(status).json({
-        success: false,
-        error: status === 500 ? 'Internal server error' : errorMessage,
-      });
+      this.sendSessionError(res, error);
     }
   }
 
@@ -355,19 +346,7 @@ export class TestController {
         data: result,
       });
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      const status = errorMessage.includes('not found')
-        ? 404
-        : errorMessage.includes('not active')
-          ? 400
-          : 500;
-      if (status === 500)
-        (req.log ?? logger).error({ err: error }, 'Error in startTest');
-      res.status(status).json({
-        success: false,
-        error: status === 500 ? 'Internal server error' : errorMessage,
-      });
+      this.sendSessionError(res, error);
     }
   }
 

@@ -115,3 +115,10 @@ JavaScript/Python suites as well as the existing queue/worker tests.
 API-033 #87 and API-015 #69 are included work. The maintainer still needs to
 confirm merge coordination with #144/#158/#176. No dependency approval, target
 Piston validation, deployment or execution-flag change is implied.
+
+### Refresh after API-007
+
+Rebased onto API next 4f657f7 (v0.2.0-rc.7). Session errors now extend the shared
+AppError hierarchy and the tests controller reads typed status codes, preserving
+API-007 while retaining private owner 404s, recovery, idempotency and grading
+outside transactions. No execution flags or deployment configuration changed.
