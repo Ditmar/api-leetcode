@@ -14,6 +14,7 @@ import { GetContestByIdUseCase } from './contests/application/use-cases/get-cont
 import { GetContestStatsUseCase } from './contests/application/use-cases/get-contest-stats.use-case';
 import { GetContestsUseCase } from './contests/application/use-cases/get-contests.use-case';
 import { RegisterForContestUseCase } from './contests/application/use-cases/register-for-contest.use-case';
+import { UnregisterFromContestUseCase } from './contests/application/use-cases/unregister-from-contest.use-case';
 import { ContestsController } from './contests/infrastructure/controllers/contests.controller';
 import { PrismaContestRepository } from './contests/infrastructure/persistence/prisma-contest.repository';
 
@@ -44,9 +45,20 @@ import { QueueSubmission } from './submissions/application/queue-submission';
 import { QueuedSubmissionsController } from './submissions/infrastructure/controllers/queued-submissions.controller';
 import { PrismaQueuedSubmissionStore } from './submissions/infrastructure/persistence/prisma-queued-submission.store';
 
+import { GetExploreMetadataUseCase } from './explore/application/use-cases/get-explore-metadata.use-case';
+import { GetTopicByIdUseCase } from './explore/application/use-cases/get-topic-by-id.use-case';
+import { GetTopicsUseCase } from './explore/application/use-cases/get-topics.use-case';
+import { UpdateTopicProgressUseCase } from './explore/application/use-cases/update-topic-progress.use-case';
+import { ExploreController } from './explore/infrastructure/controllers/explore.controller';
+import { PrismaTopicRepository } from './explore/infrastructure/persistence/prisma-topic.repository';
+
 import { GetQuestionsUseCase } from './tests/application/get-questions/GetQuestionsUseCase';
 import { GetTestByIdUseCase } from './tests/application/get-test-by-id/GetTestByIdUseCase';
+import { GetTestHistoryUseCase } from './tests/application/get-test-history/GetTestHistoryUseCase';
+import { GetTestResultUseCase } from './tests/application/get-test-result/GetTestResultUseCase';
+import { GetTestSessionUseCase } from './tests/application/get-test-session/GetTestSessionUseCase';
 import { GetTestsUseCase } from './tests/application/get-tests/GetTestsUseCase';
+import { SaveTestAnswersUseCase } from './tests/application/save-test-answers/SaveTestAnswersUseCase';
 import { StartTestUseCase } from './tests/application/start-test/StartTestUseCase';
 import { SubmitTestUseCase } from './tests/application/submit-test/SubmitTestUseCase';
 import { TestController } from './tests/infraestructure/controller/TestController';
@@ -59,6 +71,7 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: QueuedSubmissionsController;
+  explore: ExploreController;
 }
 
 /**
@@ -78,6 +91,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     prisma,
     config.execution.queueEnabled
   );
+  const topicRepository = new PrismaTopicRepository(prisma);
 
   return {
     auth: new ExpressAuthController(
@@ -112,14 +126,19 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetTestByIdUseCase(testRepository),
       new StartTestUseCase(testRepository),
       new GetQuestionsUseCase(testRepository),
-      new SubmitTestUseCase(testRepository)
+      new SubmitTestUseCase(testRepository),
+      new GetTestSessionUseCase(testRepository),
+      new SaveTestAnswersUseCase(testRepository),
+      new GetTestResultUseCase(testRepository),
+      new GetTestHistoryUseCase(testRepository)
     ),
     contests: new ContestsController(
       new GetContestsUseCase(contestRepository),
       new GetContestByIdUseCase(contestRepository),
       new CreateContestUseCase(contestRepository),
-      new RegisterForContestUseCase(contestRepository, prisma),
-      new GetContestStatsUseCase(contestRepository)
+      new RegisterForContestUseCase(contestRepository),
+      new GetContestStatsUseCase(contestRepository),
+      new UnregisterFromContestUseCase(contestRepository)
     ),
     problems: new ProblemsController(
       new GetProblemsUseCase(problemRepository),
@@ -134,6 +153,12 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     submissions: new QueuedSubmissionsController(
       new QueueSubmission(submissionStore),
       submissionStore
+    ),
+    explore: new ExploreController(
+      new GetTopicsUseCase(topicRepository),
+      new GetTopicByIdUseCase(topicRepository),
+      new GetExploreMetadataUseCase(topicRepository),
+      new UpdateTopicProgressUseCase(topicRepository)
     ),
   };
 };

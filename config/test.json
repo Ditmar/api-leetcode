@@ -1,3 +1,4 @@
+
 {
   "app": {
     "port": 3000,
@@ -9,9 +10,9 @@
   },
   "JWT": {
     "secret": "test-jwt-secret-32-char-minimum-value",
-    "expiresIn": 30000,
+    "accessTtlSeconds": 900,
     "saltRounds": 10,
-    "refreshTokenExpiresIn": 604800000
+    "refreshTtlSeconds": 604800
   },
   "PISTON_URL": "http://localhost:2000",
   "PISTON_REQUIRED": false,

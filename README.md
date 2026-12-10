@@ -1,26 +1,17 @@
-# api-leetcode
+# Express API with TypeScript
 
-REST API for a coding practice platform inspired by LeetCode. The application provides authentication, coding problems, courses, contests, tests, and solution submissions.
+A basic REST API built with Express.js and TypeScript, configured with ESLint, Prettier, and Husky to maintain code quality.
 
-## Technologies
+## 🚀 Features
 
-- Node.js **>= 22.20.0** and TypeScript
-- Express 4
-- PostgreSQL 13 for the local Docker environment
-- Prisma ORM 6
-- JWT authentication for protected endpoints using `AuthMiddleware.validateToken`
-- Vitest for automated testing
-- Swagger UI and OpenAPI 3.0 for API documentation
-- ESLint, Prettier, and Husky for code quality
+- **Express.js** - Fast and minimalist web framework
+- **TypeScript** - Static typing for JavaScript
+- **ESLint** - Static code analysis to identify problems
+- **Prettier** - Automatic code formatter
+- **Husky** - Git hooks to automate tasks before commits
+- **Nodemon** - Automatic reload during development
 
-## Requirements
-
-- Node.js **>= 22.20.0** and npm
-- Docker with Docker Compose to run the provided local database, or access to an existing PostgreSQL instance
-
-## Local Installation and Setup
-
-### 1. Install dependencies
+## 📦 Installation
 
 ```bash
 npm install
@@ -40,14 +31,14 @@ LOG_LEVEL=info
 DATABASE_URL="postgresql://your_username:your_password@localhost:5432/leetcode_db"
 
 JWT_SECRET="replace_with_a_long_random_access_token_secret"
-JWT_EXPIRES_IN=30000
-JWT_REFRESH_TOKEN_EXPIRES_IN=604800000
+JWT_ACCESS_TTL_SECONDS=900
+JWT_REFRESH_TTL_SECONDS=604800
 JWT_SALT_ROUNDS=10
 ```
 
 Replace all example credentials and secrets with appropriate values for your environment.
 
-The token expiration values shown above match the current repository defaults. Verify the units expected by the implementation before changing them.
+Both token lifetimes are configured in seconds and must be positive integers. The API converts the refresh token lifetime to milliseconds when calculating its expiration date.
 
 **Security:** Never commit `.env` files, passwords, or real authentication secrets to Git.
 
@@ -64,33 +55,28 @@ Configure `POSTGRES_USER` and `POSTGRES_PASSWORD` consistently with your `DATABA
 Start the database:
 
 ```bash
-npm run db:up
+# Development - Starts the server with automatic reload
+npm run dev
+
+# Build - Compiles TypeScript to JavaScript
+npm run build
+
+# Production - Runs the compiled version
+npm start
+
+# Linting - Analyzes code for problems
+npm run lint
+
+# Linting with automatic fixes
+npm run lint:fix
+
+# Format - Applies consistent code formatting
+npm run format
 ```
 
-The Docker Compose configuration defines:
+## 🚀 Usage
 
-- Container: `leetcode-db`
-- Database: `leetcode_db`
-- Local port: `5432`
-
-An existing PostgreSQL instance can be used instead of Docker.
-
-### 4. Generate the Prisma Client and run migrations
-
-```bash
-npx prisma generate
-npm run prisma:migrate
-```
-
-The `prisma:migrate` script executes:
-
-```bash
-npx prisma migrate dev
-```
-
-**Important:** This command is intended for development databases. Do not use `prisma migrate dev` directly in production.
-
-### 5. Start the development server
+### Development
 
 ```bash
 npm run dev
@@ -128,9 +114,9 @@ The application recognizes the following 14 environment variables, as defined in
 | `LOG_LEVEL` | Application logging level. | `info` |
 | `DATABASE_URL` | PostgreSQL connection string used by Prisma. | Not defined |
 | `JWT_SECRET` | Secret used to sign JWT access tokens. | Not defined |
-| `JWT_EXPIRES_IN` | Access token expiration configuration. | `30000` |
+| `JWT_ACCESS_TTL_SECONDS` | Access token lifetime in seconds (15 minutes). | `900` |
 | `JWT_SALT_ROUNDS` | Number of password hashing rounds. | `10` |
-| `JWT_REFRESH_TOKEN_EXPIRES_IN` | Refresh token expiration configuration. | `604800000` |
+| `JWT_REFRESH_TTL_SECONDS` | Refresh token lifetime in seconds (7 days). | `604800` |
 | `CORS_ORIGIN` | Allowed cross-origin request origin(s). | Not defined |
 | `TRUST_PROXY` | Express trust proxy setting. | Not defined |
 | `RATE_LIMIT_WINDOW_MS` | General rate-limit window in milliseconds. | Not defined |
@@ -141,6 +127,32 @@ The application recognizes the following 14 environment variables, as defined in
 **Important:** `NODE_ENV` is mapped to `app.nodeEnv` by `config/custom-environment-variables.json`. Setting `NODE_ENV=production` prevents Swagger UI from being registered at `/docs`. The separate `ENV` variable is not used by this configuration.
 
 "Not defined" means no value is provided in `config/default.json`; it does not imply that no other configuration source or runtime fallback exists. Check the validation and security configuration before deploying.
+
+### Application Environments
+
+- `development`: Human-readable logs and Swagger enabled.
+- `test`: Test configuration with fake credentials.
+- `production`: JSON logs, strict secret validation and Swagger disabled.
+
+Docker uses `NODE_ENV=production` for both pre-production and production deployments.
+
+### Production Security
+
+The credentials in `.env.example` are intended exclusively for local development.
+
+`JWT_SECRET` is required outside test mode. Production requires a unique secret of at least 32 characters and rejects known insecure values.
+
+`DATABASE_URL` is required in production.
+
+Never reuse the example signing key or local database credentials in production.
+
+Generate a unique signing secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit `.env` files or production secrets to the repository.
 
 ## API Documentation
 
@@ -170,78 +182,29 @@ Swagger UI is not registered when `config.app.nodeEnv` is set to `production`. T
 | Tests | `/api/tests` | Test retrieval, session creation, and submission. |
 | Submissions | `/api/submissions`, `/api/submissions/run`, `/api/submissions/{id}`, `/api/users/{id}/submissions` | Durable Run/Submit intake (`202/pending`), owner-only results and paginated submit history. |
 
-For detailed endpoint contracts, refer to `openapi.yaml`.
-
-### Authentication and Current Security Behavior
-
-Endpoints marked with `bearerAuth` in the OpenAPI specification require an access token:
-
-```http
-Authorization: Bearer <token>
-```
-
-The following authentication endpoints do not require an access JWT:
-
-- `POST /api/auth/signup`
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
-
-The logout endpoint receives a `refreshToken` in its JSON request body and does not currently use JWT authentication middleware on its route.
-
-#### Important Security Limitation: Test Endpoints
-
-The following endpoints currently rely on middleware that reads the `x-user-id` request header:
-
-- `POST /api/tests/{id}/start`
-- `GET /api/tests/{id}/questions`
-- `POST /api/tests/{id}/submit`
-
-This header-based mechanism **does not cryptographically verify user identity** and must not be considered equivalent to JWT authentication.
-
-**Do not use this header as proof of identity in a public production deployment without first implementing proper authentication and authorization.**
-
-## Available npm Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the development server using Nodemon. |
-| `npm run build` | Compile TypeScript and resolve path aliases with `tsc-alias`. |
-| `npm start` | Run the compiled application from `dist/index.js`. |
-| `npm run lint` | Run ESLint on `src/**/*.ts`. |
-| `npm run lint:fix` | Run ESLint with automatic fixes. |
-| `npm run format` | Format TypeScript files using Prettier. |
-| `npm test` | Run automated tests once using Vitest. |
-| `npm run test:watch` | Run Vitest in watch mode. |
-| `npm run test:coverage` | Run tests with coverage reporting. |
-| `npm run db:up` | Start the local PostgreSQL database using Docker Compose. |
-| `npm run prisma:migrate` | Run Prisma development migrations. |
-
-### Build and Run
-
-To build the application:
+### Production
 
 ```bash
 npm run build
-```
-
-To start the compiled application:
-
-```bash
 npm start
 ```
 
-## Code Quality and Testing
+## 📁 Project Structure
 
-Run the following checks before submitting changes:
-
-```bash
-npm run lint
-
-# Linting with automatic fixes
-npm run lint:fix
-
-# Format - Applies consistent code formatting
-npm run format
+```
+hex/
+├── src/
+│   └── index.ts          # Main entry point
+├── dist/                 # Compiled files (generated)
+├── .husky/              # Git hooks
+├── .gitignore           # Files ignored by Git
+├── .npmrc               # Local npm configuration
+├── .prettierrc          # Prettier configuration
+├── .eslintrc.js         # ESLint configuration
+├── nodemon.json         # Nodemon configuration
+├── package.json         # Dependencies and scripts
+├── tsconfig.json        # TypeScript configuration
+└── README.md            # This file
 ```
 
 ## 🔧 Available Endpoints
@@ -253,15 +216,7 @@ Basic test endpoint
 ```json
 {
   "message": "API is working correctly! 🚀",
-  "timestamp": "2026-12-03T10:00:00.000Z",
-  "endpoints": {
-    "health": "/health",
-    "healthLive": "/health/live",
-    "healthReady": "/health/ready",
-    "auth": "/api/auth",
-    "tests": "/api/tests",
-    "courses": "/api/courses"
-  }
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -399,7 +354,7 @@ This project uses Husky to automatically run:
 
 ## 🧪 How to test
 
-Tests use Vitest and Supertest for automated unit and HTTP route testing.
+Tests use [Vitest](https://vitest.dev/) (and Supertest for route tests, once the app wiring from API-021 is ready).
 
 ### Requirements
 
@@ -411,180 +366,60 @@ Tests use Vitest and Supertest for automated unit and HTTP route testing.
 ```bash
 # Run all tests once (used by CI)
 npm test
-npm run build
+
+# Watch mode while developing
+npm run test:watch
+
+# Run tests and print a coverage report for src/auth
+npm run test:coverage
 ```
 
-Automated tests are implemented with Vitest. Some tests use mocks or in-memory repositories, while integration tests may require additional services.
+### Where the tests live
 
-### Line Ending Considerations
-
-On Windows, ESLint and Prettier may report errors such as:
-
-```text
-Delete ␍
 ```
-
-These errors indicate a mismatch between CRLF and LF line endings.
-
-Before applying automatic fixes, review the repository's formatting conventions and avoid introducing unrelated changes across existing source files.
-
-For a temporary, non-modifying lint check that accepts the current file line endings, run:
-
-```bash
-npx eslint "src/**/*.ts" --rule 'prettier/prettier: ["error", {"endOfLine": "auto"}]'
-```
-
-This command does not modify the repository configuration.
-
-**Note:** This temporary check does not replace fixing the underlying line-ending inconsistency. The standard `npm run lint` command should pass before the project considers its default lint configuration fully validated.
-
-### OpenAPI Validation
-
-Validate the OpenAPI specification locally:
-
-```bash
-npx --yes @apidevtools/swagger-cli@4.0.4 validate openapi.yaml
-```
-
-This command checks the structure and references of `openapi.yaml`.
-
-It does not guarantee that every endpoint contract matches the runtime implementation.
-
-The command is not currently defined as an npm script in `package.json`.
-
-### GitHub Actions Validation
-
-The repository includes an OpenAPI validation workflow:
-
-```text
-.github/workflows/openapi.yml
-```
-
-The workflow runs when a Pull Request targets `next` or `master` and modifies either:
-
-- `openapi.yaml`
-- `.github/workflows/openapi.yml`
-
-It can also be triggered manually through GitHub Actions.
-
-The workflow uses Node.js 22 and validates the OpenAPI specification with `swagger-cli`.
-
-## Repository Structure
-
-```text
-api-leetcode/
-├── .github/
-│   └── workflows/             # GitHub Actions workflows
-├── config/                    # Application and environment configuration
-├── local-database/            # Local PostgreSQL Docker configuration
-├── prisma/                    # Prisma schema and database migrations
-├── src/
-│   ├── auth/                  # Authentication module
-│   ├── problems/              # Coding problems module
-│   ├── course/                # Courses module
-│   ├── contests/              # Contests module
-│   ├── tests/                 # Tests module
-│   ├── submissions/           # Solution submissions module
-│   ├── share/                 # Shared infrastructure and utilities
-│   ├── config/                # Swagger and application configuration
-│   ├── app.ts                 # Express app and route registration
-│   ├── container.ts           # Dependency injection and controllers
-│   └── index.ts               # Application startup entry point
-├── test/                      # Automated tests
-├── openapi.yaml               # OpenAPI 3.0 specification
-├── prisma.config.ts           # Prisma configuration
-├── package.json               # Dependencies and npm scripts
-└── README.md                  # Project documentation
-```
-
-## How to Create a New Module
-
-The project organizes its features into modules under `src/`, separating business logic from application and infrastructure concerns.
-
-To implement a new module, follow the existing repository conventions.
-
-### 1. Create the module directory
-
-Create a directory under `src/` using the module name.
-
-For example:
-
-```text
-src/new-module/
-```
-
-### 2. Organize the module layers
-
-Use the following structure when appropriate:
-
-```text
-src/new-module/
-├── domain/
-├── application/
-└── infrastructure/
-```
-
-Responsibilities:
-
-- **`domain/`**: Domain entities, business rules, and repository interfaces.
-- **`application/`**: Use cases, application services, and Data Transfer Objects (DTOs).
-- **`infrastructure/`**: HTTP controllers, routes, database repositories, and external service adapters.
-
-Adapt the structure to the actual requirements of the module while following existing project conventions.
-
-### 3. Implement the business logic
-
-Define the required domain models and application use cases.
-
-Keep business logic independent from Express controllers and Prisma-specific persistence details whenever possible.
-
-Use repository interfaces or other abstractions to separate application logic from infrastructure implementations.
-
-### 4. Implement HTTP routes
-
-Create the required controllers and routes under the infrastructure layer.
-
-Register the module router in `src/app.ts`.
-
-Create and inject the required controllers through
-`src/container.ts`.
-
-Keep `src/index.ts` as the application startup entry point.
-
-Apply the appropriate authentication, authorization, and validation mechanisms to each endpoint.
-
-### 5. Update the OpenAPI specification
-
-Document every new or modified endpoint in:
-
-```text
-openapi.yaml
-```
-
-Include, as applicable:
-
-- HTTP method and path
-- Operation summary and description
-- Path and query parameters
-- Authentication requirements
-- Request body schemas
-- Successful responses
-- Error responses
-- Request and response examples
-
-Validate the specification after making changes.
-
-### 6. Add automated tests
-
-Create tests under:
-
-```text
 test/
+├── tsconfig.json                 # Type-checking for tests (resolves @config)
+└── auth/
+    ├── domain/                   # Value objects: email, password
+    ├── application/              # Use cases: signup, login
+    └── helpers/                  # In-memory fakes (e.g. refresh token repository)
 ```
 
 Follow the testing conventions already used by the repository.
 
 Tests should cover the relevant business rules, expected results, and error conditions.
+## Company test answers
+
+After starting a company test, fetch its questions with
+GET /api/tests/:id/questions?sessionId=<sessionId>. Each MCQ exposes selectionMode (SINGLE or
+MULTIPLE) and the public option IDs. Submit answers to
+POST /api/tests/:id/submit with the authenticated session ID:
+
+    {
+      "sessionId": "22222222-2222-4222-8222-222222222222",
+      "answers": [
+        {
+          "questionId": "33333333-3333-4333-8333-333333333333",
+          "selectedOptions": ["A", "C"]
+        }
+      ]
+    }
+
+SINGLE allows at most one selection. MULTIPLE accepts any subset of the
+available options. IDs are trimmed and ASCII letters are uppercased. Other
+characters are compared exactly. Blank, unknown or repeated
+IDs after normalization return HTTP 400. An empty selection scores zero.
+The order of IDs does not affect scoring. For a key of A and C, A alone scores
+zero and A with C earns all the question's points.
+
+During the transition, selectedOption is accepted as a one-element selection.
+Sending both fields in the same answer returns HTTP 400. Programming answers
+continue to use code and language.
+
+When integrating API-014, pass selectedOptions and the grading result to the
+transactional submission operation. When integrating API-033, align autosave,
+session recovery and result reads with selectedOptions and selectionMode.
+
 ### Integration tests (API-024)
 
 `test/integration/` calls the **real routes** (Supertest + `createApp` + `createContainer`) against a **real PostgreSQL**. They catch wrong status codes, wrong response shapes, missing migrations and access-control bugs.
@@ -639,13 +474,7 @@ npm run build
 
 Also validate the API specification:
 
-```bash
-npx --yes @apidevtools/swagger-cli@4.0.4 validate openapi.yaml
-```
-
-If the standard lint command fails because of existing CRLF line-ending inconsistencies, investigate the issue without automatically reformatting unrelated files.
-
-Refer to the existing modules, especially `src/problems/`, for practical examples of the project's architecture and conventions.
+## 🤝 Contributing
 
 ### ⚙️ Piston Code Executor & `wallTimeMs`
 
@@ -657,72 +486,62 @@ The API integrates with a self-hosted **Piston** instance via the `CodeRunner` p
 
 ## Contribution and Release Workflow
 
-The repository uses the following shared branches:
+## 📄 License
 
-- **`next`**: Integration branch for approved changes.
-- **`master`**: Stable release branch.
+This project is under the ISC License.
 
-### Contributing
+## How it works the configuration
 
-1. Create or use a feature branch following the `feature/...` naming convention.
-2. Implement the changes associated with the assigned issue.
-3. Add or update tests and documentation when necessary.
-4. Run the applicable lint, test, build, and OpenAPI validation checks.
-5. Update the feature branch against `origin/next` using the rebase procedure agreed upon by the team.
-6. Open a Pull Request targeting `next`, following the team's review process.
+api-leetcode
+| config
+  | default.json  # Default Base configuration
+  | custom-environment-variables.json
+  | test.json # Test environment
 
-**Do not push feature changes directly to `next` or `master`.**
+The configuration files are managed using the `config` package. Each file corresponds to a specific environment:
+## how decide the environment
+the library config automatically detects the environment based on the `NODE_ENV` environment variable. If `NODE_ENV` is not set, it defaults to `default.json`.
+
+🏷️ Versioning and Releases
+
+This project uses release-it together with
+Conventional Commits (angular preset) to automate versioning, changelog generation, and
+Git tags.
+
+Branch flow
 
 
-### Versioning and Releases
+next — integration branch where approved PRs are merged. Every push triggers
+.github/workflows/release-next.yml, which automatically generates a release candidate
+(x.y.z-rc.N) with its corresponding tag.
+master — release branch. Merging next → master triggers
+.github/workflows/release-master.yml, which generates the stable version (x.y.z),
+its tag, and updates CHANGELOG.md.
 
-The project uses `release-it` and Conventional Commits to automate versioning, changelog generation, and Git tags.
 
-**Branch flow:**
+PR → merge to next → automatic RC (0.1.0-rc.1, rc.2, ...)
+                 ↓
+        merge next → master → stable version (0.1.0) + CHANGELOG.md
 
-- `next`: Integration branch for approved pull requests. The release workflow generates release candidates (`x.y.z-rc.N`).
-- `master`: Stable release branch. Merging `next` into `master` triggers the stable release workflow.
+How the version bump is calculated
 
-The version increment is determined by commit messages:
+The bump (major/minor/patch) is determined automatically from commit messages:
 
-| Commit prefix | Version increment |
-| --- | --- |
-| `fix:` | Patch |
-| `feat:` | Minor |
-| `feat!:` or `BREAKING CHANGE` | Major |
-| `chore:`, `docs:`, `refactor:` | No direct increment |
+Commit prefixBumpfix:patchfeat:minorfeat!: / BREAKING CHANGEmajorchore:, docs:, refactor:, etc.no direct bump, but listed in the changelog
 
-**Avoiding duplicate tags and versions**
+Avoiding duplicate tags/versions
 
-Both workflows fetch Git tags before running `release-it` and skip release commits to prevent an infinite release loop.
+Both workflows run git fetch --tags before executing release-it, and skip themselves
+whenever the triggering commit is already a chore: release ... commit (this prevents an
+infinite loop between the release commit and the pipeline itself).
 
-### Docker Image
+Local commands
 
-The image `ditmar/api-leetcode:<version>` is built and pushed by the release workflow after a new version is created.
+bashnpm run release:rc   # manually generate an RC (normally done by the pipeline on next)
+npm run release      # manually generate a stable version (normally done by the pipeline on master)
 
-Docker Hub tags are immutable, so each published image needs a new version.
+Commit convention
 
-### Required Secrets
-
-- `RELEASE_TOKEN`: A fine-grained personal access token from a repository administrator, limited to this repository with `Contents: Read and write`. Configure it under GitHub Actions secrets because protected branches require review.
-- `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: Credentials used to publish the Docker image.
-
-### Local Release Commands
-
-The following scripts exist in `package.json`:
-
-```bash
-npm run release:rc
-npm run release
-```
-
-The release workflows normally handle publishing automatically. Manual releases should only be performed by authorized maintainers.
-
-### Commit Convention
-
-Examples of Conventional Commits:
-
-```text
 feat(auth): add Google login
 fix(api): fix timeout on submissions endpoint
 chore: release v0.1.0
@@ -755,61 +574,29 @@ For production, pay particular attention to:
 - `CORS_ORIGIN` configured to allow the intended SPA origin.
 - `TRUST_PROXY` appropriate to the hosting provider's reverse-proxy setup.
 - `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, and `REQUEST_TIMEOUT_MS` based on the deployed environment's security requirements.
-- `JWT_EXPIRES_IN`, `JWT_REFRESH_TOKEN_EXPIRES_IN`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
+- `JWT_ACCESS_TTL_SECONDS`, `JWT_REFRESH_TTL_SECONDS`, and `JWT_SALT_ROUNDS` as required by the authentication configuration.
 - `PORT` and `LOG_LEVEL` appropriate to the hosting environment.
 
 Do not assume that variables without a default in `config/default.json` are optional. Check the application's configuration validation and runtime requirements before deploying.
 
-Never commit production credentials or secrets to the repository.
+## Docker (Local Production Test)
 
-### 3. Install Dependencies and Build
-
-From the repository root, install the dependencies required for building the application:
+1. Start the local database:
 
 ```bash
-npm ci
+npm run db:up
 ```
 
-Generate the Prisma Client:
+2. Build the Docker image:
 
 ```bash
-npx prisma generate
+docker build -t api-leetcode:latest .
 ```
 
-Build the TypeScript application:
+3. Run the API container against the local database (on Windows/Mac Docker Desktop, use `host.docker.internal` instead of `localhost` in `DATABASE_URL`):
 
 ```bash
-npm run build
-```
-
-The compiled application is generated in the `dist/` directory.
-
-### 4. Apply Database Migrations
-
-Before starting the application, apply existing Prisma migrations to the target database:
-
-```bash
-npx prisma migrate deploy
-```
-
-This command applies pending migrations without creating new development migrations.
-
-Ensure that the database is accessible and that its credentials are configured correctly.
-
-Use a database backup and review pending migrations before updating an existing production database.
-
-### 5. Start the Application
-
-Start the compiled application:
-
-```bash
-npm start
-```
-
-The command executes:
-
-```bash
-node dist/index.js
+docker run --rm -p 3000:3000 --env-file .env api-leetcode:latest
 ```
 
 Configure the hosting provider to run this command when starting the service.

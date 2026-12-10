@@ -95,9 +95,39 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *         description: No autorizado
    *       404:
    *         description: Concurso no encontrado
+   *       409:
+   *         description: El concurso ya empezó o terminó
    */
   router.post('/:id/register', AuthMiddleware.validateToken, (req, res) =>
     controller.registerForContest(req, res)
+  );
+
+  /**
+   * @swagger
+   * /api/contests/{id}/register:
+   *   delete:
+   *     summary: Cancelar la inscripción a un concurso
+   *     description: Solo se permite mientras el concurso está en estado upcoming.
+   *     tags: [Contests]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string }
+   *     responses:
+   *       200:
+   *         description: Inscripción cancelada
+   *       401:
+   *         description: No autorizado
+   *       404:
+   *         description: Concurso no encontrado o el usuario no estaba inscrito
+   *       409:
+   *         description: El concurso ya empezó o terminó
+   */
+  router.delete('/:id/register', AuthMiddleware.validateToken, (req, res) =>
+    controller.unregisterFromContest(req, res)
   );
 
   /**

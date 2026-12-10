@@ -1,9 +1,11 @@
+import { ValidationError } from '../../../share/domain/errors';
+
 export type ContestStatusType = 'upcoming' | 'active' | 'past';
 
 export class ContestStatus {
   constructor(private readonly value: ContestStatusType) {
     if (!['upcoming', 'active', 'past'].includes(value)) {
-      throw new Error(`Invalid contest status: ${value}`);
+      throw new ValidationError(`Invalid contest status: ${value}`);
     }
   }
 
@@ -33,6 +35,23 @@ export class ContestStatus {
 
   static past(): ContestStatus {
     return new ContestStatus('past');
+  }
+
+  /**
+   * API-037: the status is always calculated from the dates on the server,
+   * never trusted from the database or the client.
+   * - upcoming: now < startTime
+   * - active:   startTime <= now < endTime
+   * - past:     now >= endTime
+   */
+  static fromDates(
+    startTime: Date,
+    endTime: Date,
+    now: Date = new Date()
+  ): ContestStatus {
+    if (now < startTime) return ContestStatus.upcoming();
+    if (now < endTime) return ContestStatus.active();
+    return ContestStatus.past();
   }
 
   static from(value: string): ContestStatus {

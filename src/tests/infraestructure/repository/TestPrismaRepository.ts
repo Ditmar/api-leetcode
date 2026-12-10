@@ -1,19 +1,245 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import type { PrismaClient, Prisma } from '@prisma/client';
 import {
   TestRepository,
   GetTestsParams,
   GetTestsResult,
-  Answer,
+  AnswerInput,
   SessionWithRelations,
+  SubmittedTest,
+  TestHistoryEntry,
+  WritableSession,
 } from '../../domain/repositories/TestRepository';
 import { Test } from '../../domain/entities/Test';
 import { TestSession } from '../../domain/entities/TestSession';
-import { Submission } from '../../domain/entities/Submission';
+import { TestSessionError } from '../../domain/entities/TestSessionError';
 import { Question } from '../../domain/entities/Question';
 import { splitProgrammingData } from '../../domain/entities/ProgrammingData';
 
 export class TestPrismaRepository implements TestRepository {
   constructor(private prisma: PrismaClient) {}
+
+  async getActiveSession(testId: string, userId: string, now: Date) {
+    const session = await this.prisma.testSession.findFirst({
+      where: {
+        testId,
+        userId,
+        isActive: true,
+        expiresAt: { gt: now },
+        submission: null,
+      },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        answers: {
+          where: { question: { testId } },
+          select: {
+            questionId: true,
+            selectedOptions: true,
+            code: true,
+            language: true,
+          },
+          orderBy: { questionId: 'asc' },
+        },
+      },
+    });
+    if (!session) return null;
+    return {
+      ...session,
+      answers: session.answers.map(answer => this.toAnswerInput(answer)),
+    };
+  }
+
+  async withWritableSession<T>(
+    {
+      testId,
+      sessionId,
+      userId,
+    }: { testId: string; sessionId: string; userId: string },
+    operation: (session: WritableSession) => Promise<T>
+  ): Promise<T> {
+    return this.prisma.$transaction(
+      async tx => {
+        // Serialize answer writes and submission for the same session.
+        const [locked] = await tx.$queryRaw<
+          Array<{ isActive: boolean; expiresAt: Date }>
+        >`
+        SELECT is_active AS "isActive", expires_at AS "expiresAt"
+        FROM test_sessions
+        WHERE id = ${sessionId} AND test_id = ${testId} AND user_id = ${userId}
+        FOR UPDATE
+      `;
+        if (!locked)
+          throw new TestSessionError('NOT_FOUND', 'Session not found');
+
+        const submission = await tx.submission.findUnique({
+          where: { sessionId },
+          select: { id: true },
+        });
+        if (submission || !locked.isActive) {
+          throw new TestSessionError('CLOSED', 'Session is already closed');
+        }
+        const assertNotExpired = () => {
+          if (locked.expiresAt.getTime() <= Date.now()) {
+            throw new TestSessionError('EXPIRED', 'Session has expired');
+          }
+        };
+        assertNotExpired();
+
+        return operation({
+          getQuestions: () => this.getQuestionsByTestId(testId, tx),
+          getAnswers: async () => {
+            const answers = await tx.answer.findMany({
+              where: { sessionId, question: { testId } },
+              select: {
+                questionId: true,
+                selectedOptions: true,
+                code: true,
+                language: true,
+              },
+            });
+            return answers.map(answer => this.toAnswerInput(answer));
+          },
+          saveAnswers: async answers => {
+            assertNotExpired();
+            for (const answer of answers) {
+              const values = {
+                selectedOptions: answer.selectedOptions,
+                code: answer.code ?? null,
+                language: answer.language ?? null,
+                isCorrect: answer.isCorrect ?? null,
+                points: answer.points ?? null,
+                answeredAt: new Date(),
+              };
+              await tx.answer.upsert({
+                where: {
+                  sessionId_questionId: {
+                    sessionId,
+                    questionId: answer.questionId,
+                  },
+                },
+                create: { sessionId, questionId: answer.questionId, ...values },
+                update: values,
+              });
+            }
+          },
+          complete: async data => {
+            const created = await tx.submission.create({
+              data: {
+                testId,
+                sessionId,
+                userId,
+                score: data.score,
+                maxScore: data.maxScore,
+                breakdown: data.breakdown as Prisma.InputJsonArray,
+              },
+            });
+            await tx.testSession.update({
+              where: { id: sessionId },
+              data: { isActive: false },
+            });
+            return { ...created, breakdown: data.breakdown };
+          },
+        });
+      },
+      { isolationLevel: 'ReadCommitted' }
+    );
+  }
+
+  private toAnswerInput(answer: {
+    questionId: string;
+    selectedOptions: string[];
+    code: string | null;
+    language: string | null;
+  }): AnswerInput {
+    return {
+      questionId: answer.questionId,
+      selectedOptions: answer.selectedOptions,
+      code: answer.code ?? undefined,
+      language: answer.language ?? undefined,
+    };
+  }
+
+  async getOwnedSubmission(
+    submissionId: string,
+    userId: string
+  ): Promise<SubmittedTest | null> {
+    const submission = await this.prisma.submission.findUnique({
+      where: { id: submissionId, userId, session: { userId } },
+      select: {
+        id: true,
+        score: true,
+        maxScore: true,
+        submittedAt: true,
+        test: {
+          select: {
+            id: true,
+            name: true,
+            questions: {
+              orderBy: [{ order: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                type: true,
+                text: true,
+                points: true,
+                options: true,
+                correctAnswer: true,
+              },
+            },
+          },
+        },
+        session: {
+          select: {
+            answers: {
+              select: {
+                questionId: true,
+                selectedOptions: true,
+                code: true,
+                language: true,
+                isCorrect: true,
+                points: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!submission) return null;
+
+    const { test, session, ...result } = submission;
+    return {
+      ...result,
+      test: { id: test.id, name: test.name },
+      questions: test.questions,
+      answers: session.answers,
+    };
+  }
+
+  async getSubmissionHistory(
+    userId: string,
+    page: number,
+    limit: number
+  ): Promise<{ entries: TestHistoryEntry[]; total: number }> {
+    const where = { userId, session: { userId } };
+    const [entries, total] = await this.prisma.$transaction(
+      [
+        this.prisma.submission.findMany({
+          where,
+          orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+          select: {
+            id: true,
+            test: { select: { id: true, name: true } },
+            score: true,
+            maxScore: true,
+            submittedAt: true,
+          },
+        }),
+        this.prisma.submission.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' }
+    );
+    return { entries, total };
+  }
 
   async getAll(params: GetTestsParams): Promise<GetTestsResult> {
     const skip = (params.page - 1) * params.limit;
@@ -165,8 +391,11 @@ export class TestPrismaRepository implements TestRepository {
     };
   }
 
-  async getQuestionsByTestId(testId: string): Promise<Question[]> {
-    const questions = await this.prisma.question.findMany({
+  async getQuestionsByTestId(
+    testId: string,
+    db: Prisma.TransactionClient = this.prisma
+  ): Promise<Question[]> {
+    const questions = await db.question.findMany({
       where: { testId },
       orderBy: { order: 'asc' },
     });
@@ -185,6 +414,7 @@ export class TestPrismaRepository implements TestRepository {
         points: q.points,
         timeLimit: q.timeLimit,
         options: q.options as Record<string, unknown> | null,
+        selectionMode: q.selectionMode,
         correctAnswer: q.correctAnswer as string[] | null,
         programmingPublic: programming?.publicData ?? null,
         programmingPrivate: programming?.privateData ?? null,
@@ -202,6 +432,7 @@ export class TestPrismaRepository implements TestRepository {
       where: { id: sessionId },
       include: {
         test: true,
+        submission: { select: { id: true } },
         user: {
           select: {
             id: true,
@@ -220,98 +451,9 @@ export class TestPrismaRepository implements TestRepository {
       userId: session.userId,
       startedAt: session.startedAt,
       expiresAt: session.expiresAt,
-      isActive: session.isActive,
+      isActive: session.isActive && !session.submission,
       test: session.test,
       user: session.user,
     };
-  }
-
-  async createSubmission(
-    data: Omit<Submission, 'id' | 'submittedAt'>
-  ): Promise<Submission> {
-    try {
-      const created = await this.prisma.submission.create({
-        data: {
-          testId: data.testId,
-          sessionId: data.sessionId,
-          userId: data.userId,
-          score: data.score,
-          maxScore: data.maxScore,
-          breakdown: JSON.parse(JSON.stringify(data.breakdown)),
-        },
-      });
-
-      return {
-        id: created.id,
-        testId: created.testId,
-        sessionId: created.sessionId,
-        userId: created.userId,
-        score: created.score,
-        maxScore: created.maxScore,
-        breakdown: created.breakdown as unknown as Record<string, unknown>[],
-        submittedAt: created.submittedAt,
-      };
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2002') {
-          throw new Error('Submission already exists for this session');
-        }
-      }
-      throw error;
-    }
-  }
-
-  async saveAnswer(data: {
-    sessionId: string;
-    questionId: string;
-    selectedOption?: string;
-    code?: string;
-    language?: string;
-  }): Promise<Answer> {
-    const answer = await this.prisma.answer.create({
-      data: {
-        sessionId: data.sessionId,
-        questionId: data.questionId,
-        selectedOption: data.selectedOption,
-        code: data.code,
-        language: data.language,
-      },
-      include: {
-        question: true,
-      },
-    });
-
-    return {
-      id: answer.id,
-      sessionId: answer.sessionId,
-      questionId: answer.questionId,
-      selectedOption: answer.selectedOption || undefined,
-      code: answer.code || undefined,
-      language: answer.language || undefined,
-      isCorrect: answer.isCorrect || undefined,
-      points: answer.points || undefined,
-      answeredAt: answer.answeredAt,
-    };
-  }
-
-  async getAnswersBySessionId(sessionId: string): Promise<Answer[]> {
-    const answers = await this.prisma.answer.findMany({
-      where: { sessionId },
-      include: {
-        question: true,
-      },
-    });
-
-    return answers.map(a => ({
-      id: a.id,
-      sessionId: a.sessionId,
-      questionId: a.questionId,
-      selectedOption: a.selectedOption || undefined,
-      code: a.code || undefined,
-      language: a.language || undefined,
-      isCorrect: a.isCorrect || undefined,
-      points: a.points || undefined,
-      answeredAt: a.answeredAt,
-    }));
   }
 }

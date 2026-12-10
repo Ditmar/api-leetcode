@@ -29,6 +29,7 @@ model User {
   contestRegistrations ContestRegistration[]
   problemSubmissions   ProblemSubmission[]
   lessonCompletions    LessonCompletion[]
+  topicProgress        TopicProblemProgress[]
 
   @@map("users")
 }
@@ -97,6 +98,11 @@ model Test {
 // ============================================
 // MODELO - Question
 // ============================================
+enum SelectionMode {
+  SINGLE
+  MULTIPLE
+}
+
 model Question {
   id         String @id @default(uuid())
   testId     String @map("test_id")
@@ -107,9 +113,10 @@ model Question {
   timeLimit  Int?   @map("time_limit") // seconds, optional
   order      Int    @default(0)
 
-  // For MCQ — stored as JSON
-  options       Json? // [{ id: "A", text: "Option A" }, ...]
-  correctAnswer Json? @map("correct_answer") // ["A", "C"] for correct answers
+  // For MCQ
+  options       Json?           // [{ id: "A", text: "Option A" }, ...]
+  selectionMode SelectionMode? @map("selection_mode")
+  correctAnswer Json?          @map("correct_answer") // ["A", "C"] for correct answers
 
   // For Programming — stored as JSON
   programmingData Json? @map("programming_data")
@@ -161,7 +168,7 @@ model Answer {
   questionId String @map("question_id")
 
   // For MCQ
-  selectedOption String? @map("selected_option") // "A", "B", "C", etc.
+  selectedOptions String[] @default([]) @map("selected_options")
 
   // For Programming
   code     String? @db.Text
@@ -368,6 +375,7 @@ model Problem {
   starterCodes       StarterCode[]
   problemSubmissions ProblemSubmission[]
   lessons            Lesson[]
+  topicProblems      TopicProblem[]
 
   @@index([difficulty])
   @@index([isActive])
@@ -508,7 +516,61 @@ model ExecutionResult {
   @@map("execution_results")
 }
 
+
 enum Role {
   USER
   ADMIN
 }
+
+// ============================================
+// Explore (API-035): topics that group problems, and per-user progress
+// ============================================
+model Topic {
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  category    String
+  difficulty  String                          // 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
+  icon        String
+  position    Int      @default(0)            // order in the explore page
+  isActive    Boolean  @default(true)         @map("is_active")
+  createdAt   DateTime @default(now())        @map("created_at")
+  updatedAt   DateTime @updatedAt             @map("updated_at")
+
+  problems TopicProblem[]
+
+  @@index([category])
+  @@index([difficulty])
+  @@index([isActive])
+  @@map("topics")
+}
+
+model TopicProblem {
+  topicId   String @map("topic_id")
+  problemId String @map("problem_id")
+  position  Int    @default(0)               // order of the problem inside the topic
+
+  topic    Topic                  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  problem  Problem                @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  progress TopicProblemProgress[]
+
+  @@id([topicId, problemId])
+  @@index([problemId])
+  @@map("topic_problems")
+}
+
+// A row means "this user marked this problem of this topic as completed".
+model TopicProblemProgress {
+  userId      String   @map("user_id")
+  topicId     String   @map("topic_id")
+  problemId   String   @map("problem_id")
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicProblem TopicProblem @relation(fields: [topicId, problemId], references: [topicId, problemId], onDelete: Cascade)
+
+  @@id([userId, topicId, problemId])
+  @@index([topicId, problemId])
+  @@map("topic_problem_progress")
+}
+

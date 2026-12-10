@@ -54,7 +54,7 @@ export class AuthRefreshToken {
 
     // Generate new access token
     const accessTokenOptions: SignOptions = {
-      expiresIn: config.JWT.expiresIn,
+      expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
     };
 

@@ -1,9 +1,116 @@
 import { Router } from 'express';
 import { TestController } from '../controller/TestController';
-import { authMiddleware } from '../../../share/infrastructure/middleware/auth.middleware';
+import { AuthMiddleware } from '../../../auth/infrastructure/middleware/auth-middleware';
 
 export const createTestRoutes = (controller: TestController): Router => {
   const router = Router();
+
+  /**
+   * @swagger
+   * /api/tests/results/{submissionId}:
+   *   get:
+   *     summary: Consultar el resultado de una entrega propia
+   *     tags: [Tests]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: submissionId
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *     responses:
+   *       200:
+   *         description: Puntuación, fecha y revisión de la entrega
+   *       401:
+   *         description: Autenticación requerida
+   *       404:
+   *         description: Entrega no encontrada
+   * /api/tests/me/history:
+   *   get:
+   *     summary: Consultar el historial de entregas propias
+   *     tags: [Tests]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: query
+   *         name: page
+   *         schema: { type: integer, minimum: 1, default: 1 }
+   *       - in: query
+   *         name: limit
+   *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+   *     responses:
+   *       200:
+   *         description: Entregas paginadas de la más reciente a la más antigua
+   *       400:
+   *         description: Paginación inválida
+   *       401:
+   *         description: Autenticación requerida
+   */
+  router.get(
+    '/results/:submissionId',
+    AuthMiddleware.validateToken,
+    (req, res) => controller.getResult(req, res)
+  );
+  router.get('/me/history', AuthMiddleware.validateToken, (req, res) =>
+    controller.getHistory(req, res)
+  );
+
+  /**
+   * @swagger
+   * /api/tests/{id}/session:
+   *   get:
+   *     summary: Recuperar la sesión activa y sus respuestas guardadas
+   *     tags: [Tests]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *     responses:
+   *       200:
+   *         description: Sesión, respuestas guardadas y tiempo restante en segundos
+   *       401:
+   *         description: Autenticación requerida
+   *       404:
+   *         description: No existe una sesión activa y vigente para el usuario
+   * /api/tests/{id}/answers:
+   *   put:
+   *     summary: Guardar o actualizar respuestas de una sesión activa
+   *     tags: [Tests]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema: { $ref: '#/components/schemas/SubmitTestRequest' }
+   *     responses:
+   *       200:
+   *         description: Lote de respuestas guardado
+   *       400:
+   *         description: Lote inválido, con preguntas repetidas o ajenas al examen
+   *       401:
+   *         description: Autenticación requerida
+   *       403:
+   *         description: Sesión vencida
+   *       404:
+   *         description: Sesión no encontrada
+   *       409:
+   *         description: Sesión finalizada
+   */
+  router.get('/:id/session', AuthMiddleware.validateToken, (req, res) =>
+    controller.getSession(req, res)
+  );
+  router.put('/:id/answers', AuthMiddleware.validateToken, (req, res) =>
+    controller.saveAnswers(req, res)
+  );
 
   /**
    * @swagger
@@ -73,7 +180,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         required: true
    *         schema: { type: string }
    *     responses:
-   *       200:
+   *       201:
    *         description: Test iniciado
    *         content:
    *           application/json:
@@ -83,7 +190,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *       404:
    *         description: Test no encontrado
    */
-  router.post('/:id/start', authMiddleware, (req, res) =>
+  router.post('/:id/start', AuthMiddleware.validateToken, (req, res) =>
     controller.startTest(req, res)
   );
 
@@ -108,13 +215,23 @@ export const createTestRoutes = (controller: TestController): Router => {
    *             schema:
    *               type: object
    *               properties:
-   *                 questions: { type: array, items: { type: object } }
+   *                 success: { type: boolean }
+   *                 data:
+   *                   type: object
+   *                   properties:
+   *                     questions:
+   *                       type: array
+   *                       items: { $ref: '#/components/schemas/PublicQuestion' }
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Sesión vencida
    *       404:
-   *         description: Test no encontrado
+   *         description: Sesión no encontrada
+   *       409:
+   *         description: Sesión finalizada
    */
-  router.get('/:id/questions', authMiddleware, (req, res) =>
+  router.get('/:id/questions', AuthMiddleware.validateToken, (req, res) =>
     controller.getQuestions(req, res)
   );
 
@@ -137,17 +254,23 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         application/json:
    *           schema: { $ref: '#/components/schemas/SubmitTestRequest' }
    *     responses:
-   *       200:
+   *       201:
    *         description: Resultado del test
    *         content:
    *           application/json:
    *             schema: { $ref: '#/components/schemas/SubmitTestResponse' }
+   *       400:
+   *         description: Invalid answer selection or request
    *       401:
    *         description: No autorizado
+   *       403:
+   *         description: Sesión vencida
    *       404:
-   *         description: Test no encontrado
+   *         description: Sesión no encontrada
+   *       409:
+   *         description: Sesión finalizada
    */
-  router.post('/:id/submit', authMiddleware, (req, res) =>
+  router.post('/:id/submit', AuthMiddleware.validateToken, (req, res) =>
     controller.submitTest(req, res)
   );
 

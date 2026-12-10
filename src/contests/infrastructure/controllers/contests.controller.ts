@@ -4,6 +4,7 @@ import { GetContestByIdUseCase } from '../../application/use-cases/get-contest-b
 import { CreateContestUseCase } from '../../application/use-cases/create-contest.use-case';
 import { RegisterForContestUseCase } from '../../application/use-cases/register-for-contest.use-case';
 import { GetContestStatsUseCase } from '../../application/use-cases/get-contest-stats.use-case';
+import { UnregisterFromContestUseCase } from '../../application/use-cases/unregister-from-contest.use-case';
 import { ContestResponseDTO } from '../../application/dtos/contest-response.dto';
 import { Contest, ContestProblem } from '../../domain/entities/contest.entity';
 
@@ -18,7 +19,8 @@ export class ContestsController {
     private getContestByIdUseCase: GetContestByIdUseCase,
     private createContestUseCase: CreateContestUseCase,
     private registerForContestUseCase: RegisterForContestUseCase,
-    private getContestStatsUseCase: GetContestStatsUseCase
+    private getContestStatsUseCase: GetContestStatsUseCase,
+    private unregisterFromContestUseCase: UnregisterFromContestUseCase
   ) {}
 
   async getContests(req: Request, res: Response): Promise<void> {
@@ -184,19 +186,72 @@ export class ContestsController {
         data: result,
       });
     } catch (error) {
-      if (error instanceof Error && error.name === 'ContestNotFoundError') {
-        res.status(404).json({
+      this.handleRegistrationError(error, res);
+    }
+  }
+
+  async unregisterFromContest(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { user, userId } = req as AuthenticatedRequest;
+      const currentUserId = user?.id || userId;
+
+      if (!currentUserId) {
+        res.status(401).json({
           success: false,
-          error: error.message,
+          error: 'Authentication required',
         });
         return;
       }
 
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Internal server error',
+      const result = await this.unregisterFromContestUseCase.execute(
+        id as string,
+        currentUserId
+      );
+
+      res.status(200).json({
+        success: true,
+        data: result,
       });
+    } catch (error) {
+      this.handleRegistrationError(error, res);
     }
+  }
+
+  // API-037: 404 if the contest or registration does not exist,
+  // 409 if the contest is no longer upcoming.
+  private handleRegistrationError(error: unknown, res: Response): void {
+    if (
+      error instanceof Error &&
+      (error.name === 'ContestNotFoundError' ||
+        error.name === 'NotRegisteredError')
+    ) {
+      res.status(404).json({
+        success: false,
+        error: error.message,
+      });
+      return;
+    }
+
+    if (
+      error instanceof Error &&
+      error.name === 'ContestRegistrationClosedError'
+    ) {
+      res.status(409).json({
+        success: false,
+        error: error.message,
+      });
+      return;
+    }
+
+    res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Internal server error',
+    });
+  }
+
+  private visibleProblems(contest: Contest): ContestProblem[] {
+    return contest.canShowProblems() ? contest.getProblems() : [];
   }
 
   private mapToResponseDTO(contest: Contest): ContestResponseDTO {
@@ -213,7 +268,8 @@ export class ContestsController {
       isActive: contest.isActiveContest(),
       createdAt: contest.getCreatedAt().toISOString(),
       updatedAt: contest.getUpdatedAt().toISOString(),
-      problems: contest.getProblems().map((p: ContestProblem) => ({
+      // API-037: problems stay hidden until the contest starts.
+      problems: this.visibleProblems(contest).map((p: ContestProblem) => ({
         id: p.id,
         problemId: p.problemId,
         order: p.order,

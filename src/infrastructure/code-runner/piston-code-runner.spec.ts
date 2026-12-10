@@ -698,10 +698,9 @@ describe('Config Schema (Piston settings)', () => {
       database: { url: 'postgres://user:pass@localhost:5432/db' },
       JWT: {
         secret: '1234567890',
-        expiresIn: 30000,
+        accessTtlSeconds: 30,
         saltRounds: 10,
-        refreshTokenSecret: '1234567890',
-        refreshTokenExpiresIn: 60000,
+        refreshTtlSeconds: 60,
       },
     });
 
@@ -729,9 +728,9 @@ describe('Config Schema (Piston settings)', () => {
       app: { port: 3000, nodeEnv: 'test' },
       JWT: {
         secret: 'test-secret',
-        expiresIn: 30000,
+        accessTtlSeconds: 30,
         saltRounds: 10,
-        refreshTokenExpiresIn: 60000,
+        refreshTtlSeconds: 60,
       },
       PISTON_REQUIRED: value,
     });
@@ -745,9 +744,9 @@ describe('Config Schema (Piston settings)', () => {
         app: { port: 3000, nodeEnv: 'test' },
         JWT: {
           secret: 'test-secret',
-          expiresIn: 30000,
+          accessTtlSeconds: 30,
           saltRounds: 10,
-          refreshTokenExpiresIn: 60000,
+          refreshTtlSeconds: 60,
         },
         PISTON_REQUIRED: 'yes',
       })

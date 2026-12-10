@@ -1,5 +1,55 @@
 # Changelog
 
+# [0.2.0](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.15...v0.2.0) (2026-12-10)
+
+# [0.2.0-rc.15](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.14...v0.2.0-rc.15) (2026-12-10)
+
+# [0.2.0-rc.14](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.13...v0.2.0-rc.14) (2026-12-10)
+
+
+### Bug Fixes
+
+* **tests:** grade multiple-choice answers by exact selection ([#69](https://github.com/Ditmar/api-leetcode/issues/69)) ([#158](https://github.com/Ditmar/api-leetcode/issues/158)) ([8d6fd33](https://github.com/Ditmar/api-leetcode/commit/8d6fd33041aa6693eb986243ab56ac5cf9bd69f2))
+
+
+### Features
+
+* **API-033:** add test sessions, autosave, results and history ([#144](https://github.com/Ditmar/api-leetcode/issues/144)) ([ea76540](https://github.com/Ditmar/api-leetcode/commit/ea76540551ef9b4448890c5594046a7860db4039))
+
+# [0.2.0-rc.13](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.12...v0.2.0-rc.13) (2026-12-10)
+
+
+### Bug Fixes
+
+* **config:** standardize environment and JWT settings (API-011) ([#131](https://github.com/Ditmar/api-leetcode/issues/131)) ([f22d230](https://github.com/Ditmar/api-leetcode/commit/f22d230d41f7135a98716d19e655dea2ed6f81f8)), closes [#65](https://github.com/Ditmar/api-leetcode/issues/65)
+
+# [0.2.0-rc.12](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.11...v0.2.0-rc.12) (2026-12-10)
+
+
+### Features
+
+* **API-035:** build the explore topics module ([#140](https://github.com/Ditmar/api-leetcode/issues/140)) ([7eb883c](https://github.com/Ditmar/api-leetcode/commit/7eb883c64686d32583e3e3c3e02f1dcd92b74258)), closes [#89](https://github.com/Ditmar/api-leetcode/issues/89)
+
+# [0.2.0-rc.11](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.10...v0.2.0-rc.11) (2026-12-10)
+
+
+### Bug Fixes
+
+* replace fake authentication with JWT (API-001) ([#155](https://github.com/Ditmar/api-leetcode/issues/155)) ([f5402f0](https://github.com/Ditmar/api-leetcode/commit/f5402f0e7783b4fb7714bfbc555ec7c862a44638))
+
+# [0.2.0-rc.10](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.9...v0.2.0-rc.10) (2026-12-10)
+
+# [0.2.0-rc.9](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.8...v0.2.0-rc.9) (2026-12-10)
+
+
+### Features
+
+* **contests:** status by dates, register/unregister only when upcoming (API-037) ([#165](https://github.com/Ditmar/api-leetcode/issues/165)) ([478dc22](https://github.com/Ditmar/api-leetcode/commit/478dc221453b00a948782319fb7297bed3e65fc5))
+
+# [0.2.0-rc.8](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.7...v0.2.0-rc.8) (2026-12-10)
+
+# [0.2.0-rc.7](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.6...v0.2.0-rc.7) (2026-12-10)
+
 # [0.2.0-rc.6](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.5...v0.2.0-rc.6) (2026-12-09)
 
 
