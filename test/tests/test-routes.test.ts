@@ -55,7 +55,11 @@ describe('API-001 JWT authentication', () => {
       { execute: vi.fn() } as unknown as UseCases[1],
       { execute: startTest } as unknown as UseCases[2],
       { execute: getQuestions } as unknown as UseCases[3],
-      { execute: submitTest } as unknown as UseCases[4]
+      { execute: submitTest } as unknown as UseCases[4],
+      { execute: vi.fn() } as unknown as UseCases[5],
+      { execute: vi.fn() } as unknown as UseCases[6],
+      { execute: vi.fn() } as unknown as UseCases[7],
+      { execute: vi.fn() } as unknown as UseCases[8]
     );
 
     app = express();
@@ -147,7 +151,7 @@ describe('API-001 JWT authentication', () => {
     expect(submitTest).toHaveBeenCalledWith(
       TEST_ID,
       SESSION_ID,
-      answers,
+      [{ questionId: QUESTION_ID, selectedOptions: ['A'] }],
       USER_ID
     );
   });
