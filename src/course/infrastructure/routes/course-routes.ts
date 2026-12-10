@@ -100,6 +100,76 @@ export const createCourseRoutes = (
 
   /**
    * @swagger
+   * /api/courses/{id}/lessons:
+   *   get:
+   *     summary: Listar las lecciones de un curso
+   *     description: Los usuarios inscritos ven todas las lecciones. Quien no está inscrito solo ve la primera lección.
+   *     tags: [Courses]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *     responses:
+   *       200:
+   *         description: Lecciones del curso, con el progreso del usuario
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/LessonsResponse' }
+   *       400:
+   *         description: ID de curso inválido
+   *       401:
+   *         description: No autorizado
+   *       404:
+   *         description: Curso no encontrado
+   */
+  router.get('/:id/lessons', AuthMiddleware.validateToken, (req, res) =>
+    controller.getLessons(req, res)
+  );
+
+  /**
+   * @swagger
+   * /api/courses/{id}/lessons/{lessonId}/complete:
+   *   post:
+   *     summary: Marcar una lección como completada
+   *     description: Solo para usuarios inscritos. Es idempotente, completar dos veces la misma lección no cambia el progreso.
+   *     tags: [Courses]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *       - in: path
+   *         name: lessonId
+   *         required: true
+   *         schema: { type: string, format: uuid }
+   *     responses:
+   *       200:
+   *         description: Lección completada y progreso actualizado
+   *         content:
+   *           application/json:
+   *             schema: { $ref: '#/components/schemas/CompleteLessonResponse' }
+   *       400:
+   *         description: ID inválido
+   *       401:
+   *         description: No autorizado
+   *       403:
+   *         description: El usuario no está inscrito en el curso
+   *       404:
+   *         description: Curso o lección no encontrados
+   */
+  router.post(
+    '/:id/lessons/:lessonId/complete',
+    AuthMiddleware.validateToken,
+    (req, res) => controller.completeLesson(req, res)
+  );
+
+  /**
+   * @swagger
    * /api/courses/me/courses:
    *   get:
    *     summary: Obtener cursos en los que estoy inscrito

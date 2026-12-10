@@ -1,16 +1,33 @@
-import { validate } from 'class-validator';
-import { plainToInstance } from 'class-transformer';
-import { CreateProblemDto } from '../../application/dtos/create-problem.dto';
+import { Difficulty } from '../../domain/value-objects/difficulty.vo';
+import {
+  PROBLEM_STATUSES,
+  isProblemStatus,
+} from '../../domain/value-objects/problem-status.vo';
+import { MAX_PAGE_SIZE } from '../../application/dtos/get-problems.dto';
+import {
+  CreateProblemDto,
+  UpdateProblemDto,
+} from '../../application/dtos/create-problem.dto';
+import {
+  sendProblemError,
+  sendValidationError,
+  validBody,
+} from './problem-http';
 import type { Request, Response } from 'express';
-import type { GetProblemsUseCase } from '../../application/use-cases/get-problems.use-case';
+import type { GetProblemsDto } from '../../application/dtos/get-problems.dto';
+import type { CreateProblemUseCase } from '../../application/use-cases/create-problem.use-case';
+import type { DeleteProblemUseCase } from '../../application/use-cases/delete-problem.use-case';
 import type { GetProblemByIdUseCase } from '../../application/use-cases/get-problem-by-id.use-case';
 import type { GetProblemBySlugUseCase } from '../../application/use-cases/get-problem-by-slug.use-case';
-import type { GetTagsUseCase } from '../../application/use-cases/get-tags.use-case';
+import type { GetProblemsUseCase } from '../../application/use-cases/get-problems.use-case';
 import type { GetStatsUseCase } from '../../application/use-cases/get-stats.use-case';
-import type { CreateProblemUseCase } from '../../application/use-cases/create-problem.use-case';
+import type { GetTagsUseCase } from '../../application/use-cases/get-tags.use-case';
 import type { UpdateProblemUseCase } from '../../application/use-cases/update-problem.use-case';
-import type { ProblemRepository } from '../../domain/repositories/problem.repository';
 
+/**
+ * HTTP adapter for the problems module (API-029). Responses follow ADR-003:
+ * success `{ data, meta? }`, errors `{ code, message, details? }`, lowercase enums.
+ */
 export class ProblemsController {
   constructor(
     private readonly getProblems: GetProblemsUseCase,
@@ -20,105 +37,138 @@ export class ProblemsController {
     private readonly getStats: GetStatsUseCase,
     private readonly createProblem: CreateProblemUseCase,
     private readonly updateProblem: UpdateProblemUseCase,
-    private readonly problemRepository: ProblemRepository
+    private readonly deleteProblem: DeleteProblemUseCase
   ) {}
 
   async list(req: Request, res: Response): Promise<void> {
-    const { search, difficulty, tag, page, pageSize } = req.query;
-
-    if (
-      difficulty &&
-      !['EASY', 'MEDIUM', 'HARD'].includes(difficulty as string)
-    ) {
-      res.status(400).json({
-        message: `Invalid difficulty "${difficulty}". Must be EASY, MEDIUM or HARD`,
-      });
+    const query = parseListQuery(req.query, req.userId);
+    if ('error' in query) {
+      sendValidationError(res, 'Invalid query parameters', query.error);
       return;
     }
 
-    const result = await this.getProblems.execute({
-      search: search as string | undefined,
-      difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
-      tag: tag as string | undefined,
-      page: page ? parseInt(page as string) : undefined,
-      pageSize: pageSize ? parseInt(pageSize as string) : undefined,
-    });
-    res.json(result);
+    try {
+      res.json(await this.getProblems.execute(query));
+    } catch (error) {
+      sendProblemError(res, error, 'listing problems');
+    }
   }
 
   async getById(req: Request, res: Response): Promise<void> {
-    const id = req.params.id ?? '';
-    const result = await this.getProblemById.execute(id.toString());
-    res.json(result);
+    try {
+      const data = await this.getProblemById.execute(
+        String(req.params.id),
+        req.userId
+      );
+      res.json({ data });
+    } catch (error) {
+      sendProblemError(res, error, 'reading a problem');
+    }
   }
 
   async getBySlug(req: Request, res: Response): Promise<void> {
-    const slug = req.params.slug ?? '';
-    const result = await this.getProblemBySlug.execute(slug.toString());
-    res.json(result);
+    try {
+      const data = await this.getProblemBySlug.execute(
+        String(req.params.slug),
+        req.userId
+      );
+      res.json({ data });
+    } catch (error) {
+      sendProblemError(res, error, 'reading a problem');
+    }
   }
 
-  async tags(req: Request, res: Response): Promise<void> {
-    const result = await this.getTags.execute();
-    res.json(result);
+  async tags(_req: Request, res: Response): Promise<void> {
+    try {
+      res.json({ data: await this.getTags.execute() });
+    } catch (error) {
+      sendProblemError(res, error, 'listing tags');
+    }
   }
 
   async stats(req: Request, res: Response): Promise<void> {
-    const userId = (req as any).userId;
-    if (!userId) {
-      res.status(401).json({ message: 'Unauthorized' });
-      return;
+    try {
+      res.json({ data: await this.getStats.execute(req.userId) });
+    } catch (error) {
+      sendProblemError(res, error, 'reading problem stats');
     }
-    const result = await this.getStats.execute(userId);
-    res.json(result);
   }
 
   async create(req: Request, res: Response): Promise<void> {
-    const dto = plainToInstance(CreateProblemDto, req.body);
-    const errors = await validate(dto);
+    const dto = await validBody(res, CreateProblemDto, req.body);
+    if (!dto) return;
 
-    if (errors.length > 0) {
-      const flattenErrors = (
-        errs: typeof errors,
-        parentPath = ''
-      ): { field: string; constraints: Record<string, string> }[] => {
-        return errs.flatMap(e => {
-          const path = parentPath ? `${parentPath}.${e.property}` : e.property;
-          const own = e.constraints
-            ? [{ field: path, constraints: e.constraints }]
-            : [];
-          const nested = e.children?.length
-            ? flattenErrors(e.children, path)
-            : [];
-          return [...own, ...nested];
-        });
-      };
-
-      res.status(400).json({
-        message: 'Validation failed',
-        errors: flattenErrors(errors),
-      });
-      return;
+    try {
+      res.status(201).json({ data: await this.createProblem.execute(dto) });
+    } catch (error) {
+      sendProblemError(res, error, 'creating a problem');
     }
-
-    const result = await this.createProblem.execute(dto);
-    res.status(201).json(result);
   }
 
   async update(req: Request, res: Response): Promise<void> {
-    const id = req.params.id ?? '';
-    const result = await this.updateProblem.execute(id.toString(), req.body);
-    res.json(result);
+    const dto = await validBody(res, UpdateProblemDto, req.body);
+    if (!dto) return;
+
+    try {
+      const data = await this.updateProblem.execute(String(req.params.id), dto);
+      res.json({ data });
+    } catch (error) {
+      sendProblemError(res, error, 'updating a problem');
+    }
   }
 
   async remove(req: Request, res: Response): Promise<void> {
-    const id = req.params.id ?? '';
-    const existing = await this.getProblemById.execute(id.toString());
-    if (!existing) {
-      res.status(404).json({ message: `Problem with id ${id} not found` });
-      return;
+    try {
+      await this.deleteProblem.execute(String(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      sendProblemError(res, error, 'deleting a problem');
     }
-    await this.problemRepository.softDelete(id.toString());
-    res.status(204).send();
   }
+}
+
+type ListQuery = GetProblemsDto | { error: Record<string, string> };
+
+/** `?search&difficulty&tag&status&page&pageSize` → use case input, or field errors. */
+function parseListQuery(query: Request['query'], viewerId?: string): ListQuery {
+  const error: Record<string, string> = {};
+  const text = (name: string) =>
+    typeof query[name] === 'string' ? (query[name] as string) : undefined;
+  const positiveInt = (name: string, max?: number) => {
+    const raw = text(name);
+    if (raw === undefined) return undefined;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1 || (max && value > max)) {
+      error[name] = max
+        ? `${name} must be an integer between 1 and ${max}`
+        : `${name} must be a positive integer`;
+      return undefined;
+    }
+    return value;
+  };
+
+  const difficultyRaw = text('difficulty');
+  const difficulty = difficultyRaw
+    ? Difficulty.parse(difficultyRaw)
+    : undefined;
+  if (difficultyRaw && !difficulty) {
+    error.difficulty = 'difficulty must be easy, medium or hard';
+  }
+
+  const statusRaw = text('status');
+  if (statusRaw && !isProblemStatus(statusRaw)) {
+    error.status = `status must be ${PROBLEM_STATUSES.join(', ')}`;
+  }
+
+  const result: GetProblemsDto = {
+    search: text('search'),
+    tag: text('tag'),
+    difficulty: difficulty ?? undefined,
+    status: isProblemStatus(statusRaw) ? statusRaw : undefined,
+    page: positiveInt('page'),
+    pageSize: positiveInt('pageSize', MAX_PAGE_SIZE),
+    viewerId,
+  };
+
+  return Object.keys(error).length > 0 ? { error } : result;
 }

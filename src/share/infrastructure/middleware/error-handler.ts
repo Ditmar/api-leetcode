@@ -24,7 +24,7 @@ const isBodyParseError = (error: unknown): boolean => {
   );
 };
 
-const getStatusCode = (error: unknown): number => {
+export const getStatusCode = (error: unknown): number => {
   if (isPayloadTooLargeError(error)) {
     return 413;
   }

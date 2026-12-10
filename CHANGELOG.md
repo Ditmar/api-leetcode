@@ -1,5 +1,33 @@
 # Changelog
 
+# [0.2.0-rc.6](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.5...v0.2.0-rc.6) (2026-12-09)
+
+
+### Features
+
+* **API-031:** integrate durable queued grading and private results ([#167](https://github.com/Ditmar/api-leetcode/issues/167)) ([7cb5282](https://github.com/Ditmar/api-leetcode/commit/7cb5282a6856865504413b3415c20bd779dce902))
+
+# [0.2.0-rc.5](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.4...v0.2.0-rc.5) (2026-12-09)
+
+
+### Features
+
+* **monitoring:** add error tracking and slow request and query logging (API-041) ([#137](https://github.com/Ditmar/api-leetcode/issues/137)) ([a3b2546](https://github.com/Ditmar/api-leetcode/commit/a3b2546d80ebadf7a8dc17b0e628bfdaaa85510b))
+
+# [0.2.0-rc.4](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.3...v0.2.0-rc.4) (2026-12-09)
+
+
+### Features
+
+* **course:** add lessons and progress to courses (API-036) ([#169](https://github.com/Ditmar/api-leetcode/issues/169)) ([4379ee4](https://github.com/Ditmar/api-leetcode/commit/4379ee4c945d85f6e6769c69e053df89b2731844))
+
+# [0.2.0-rc.3](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.2...v0.2.0-rc.3) (2026-12-09)
+
+
+### Features
+
+* **API-044:** add function harness and external result comparison ([#166](https://github.com/Ditmar/api-leetcode/issues/166)) ([afc2cd3](https://github.com/Ditmar/api-leetcode/commit/afc2cd3132498d6573087dec612bf0afda3b7e57)), closes [#84](https://github.com/Ditmar/api-leetcode/issues/84) [#116](https://github.com/Ditmar/api-leetcode/issues/116)
+
 # [0.2.0-rc.2](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-12-07)
 
 
