@@ -123,7 +123,7 @@ describe('/api/contests', () => {
 
   describe('POST / (create)', () => {
     it('creates the contest (201)', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const res = await api()
         .post('/api/contests')
         .set('Authorization', bearer(user))
@@ -137,7 +137,7 @@ describe('/api/contests', () => {
     });
 
     it('answers 400 when the end is before the start', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const body = {
         ...newContest(),
         endTime: new Date(Date.now()).toISOString(),
@@ -160,7 +160,7 @@ describe('/api/contests', () => {
     it.fails(
       'KNOWN BUG API-008: an empty body answers 400 without database details',
       async () => {
-        const user = await createUser(prisma);
+        const user = await createUser(prisma, { role: 'ADMIN' });
         const res = await api()
           .post('/api/contests')
           .set('Authorization', bearer(user))

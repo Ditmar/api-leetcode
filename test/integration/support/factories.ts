@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { config } from '@config';
 
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient, Role } from '@prisma/client';
 
 /**
  * Factories: each test creates only the rows it needs (API-024 allows factories
@@ -17,13 +17,19 @@ export interface TestUser {
   email: string;
   name: string;
   password: string;
+  role: Role;
   /** Valid access token for `Authorization: Bearer <token>`. */
   token: string;
 }
 
 export async function createUser(
   prisma: PrismaClient,
-  overrides: Partial<{ email: string; name: string; password: string }> = {}
+  overrides: Partial<{
+    email: string;
+    name: string;
+    password: string;
+    role: Role;
+  }> = {}
 ): Promise<TestUser> {
   const password = overrides.password ?? DEFAULT_PASSWORD;
   const user = await prisma.user.create({
@@ -32,6 +38,7 @@ export async function createUser(
       name: overrides.name ?? 'Test User',
       // Low cost: the hash format is the same, the tests are faster.
       password: await bcrypt.hash(password, 4),
+      role: overrides.role ?? 'USER',
     },
   });
 
@@ -40,7 +47,8 @@ export async function createUser(
     email: user.email,
     name: user.name,
     password,
-    token: signAccessToken(user.id, user.email),
+    role: user.role,
+    token: signAccessToken(user.id, user.email, {}, user.role),
   };
 }
 
@@ -48,9 +56,10 @@ export async function createUser(
 export function signAccessToken(
   id: string,
   email: string,
-  options: jwt.SignOptions = {}
+  options: jwt.SignOptions = {},
+  role: Role = 'USER'
 ): string {
-  return jwt.sign({ id, email }, config.JWT.secret, {
+  return jwt.sign({ id, email, role }, config.JWT.secret, {
     algorithm: 'HS256',
     expiresIn: 3600,
     ...options,

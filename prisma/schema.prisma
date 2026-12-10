@@ -18,6 +18,7 @@ model User {
   email     String   @unique
   name      String
   password  String
+  role      Role     @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
@@ -565,4 +566,9 @@ model TopicProblemProgress {
   @@id([userId, topicId, problemId])
   @@index([topicId, problemId])
   @@map("topic_problem_progress")
+}
+
+enum Role {
+  USER
+  ADMIN
 }

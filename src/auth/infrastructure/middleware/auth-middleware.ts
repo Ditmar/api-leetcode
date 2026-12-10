@@ -2,11 +2,13 @@ import { config } from '@config';
 import logger from '@logger';
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import type { AuthUserRole } from '../../domain/auth-user';
 
 declare global {
   namespace Express {
     interface Request {
       userId?: string;
+      userRole?: AuthUserRole;
     }
   }
 }
@@ -14,6 +16,7 @@ declare global {
 export interface JWTPayload {
   id: string;
   email: string;
+  role?: AuthUserRole;
   iat?: number;
   exp?: number;
 }
@@ -53,6 +56,7 @@ export class AuthMiddleware {
       }) as JWTPayload;
 
       req.userId = decoded.id;
+      req.userRole = decoded.role === 'ADMIN' ? 'ADMIN' : 'USER';
 
       next();
     } catch (error) {
