@@ -90,15 +90,9 @@ export class ExpressCourseController {
 
   async getLessons(req: Request, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id } = req.params as { id: string };
       const userId = req.userId;
 
-      if (!id || !this.isValidUUID(id.toString())) {
-        res
-          .status(400)
-          .json({ success: false, error: 'Invalid course ID format' });
-        return;
-      }
       if (!userId) {
         res
           .status(401)
@@ -106,10 +100,7 @@ export class ExpressCourseController {
         return;
       }
 
-      const result = await this.getLessonsUseCase.execute(
-        userId,
-        id.toString()
-      );
+      const result = await this.getLessonsUseCase.execute(userId, id);
       res.status(200).json({
         success: true,
         data: result.lessons,
@@ -127,21 +118,9 @@ export class ExpressCourseController {
 
   async completeLesson(req: Request, res: Response): Promise<void> {
     try {
-      const { id, lessonId } = req.params;
+      const { id, lessonId } = req.params as { id: string; lessonId: string };
       const userId = req.userId;
 
-      if (
-        !id ||
-        !lessonId ||
-        !this.isValidUUID(id.toString()) ||
-        !this.isValidUUID(lessonId.toString())
-      ) {
-        res.status(400).json({
-          success: false,
-          error: 'Invalid course or lesson ID format',
-        });
-        return;
-      }
       if (!userId) {
         res
           .status(401)
@@ -151,8 +130,8 @@ export class ExpressCourseController {
 
       const result = await this.completeLessonUseCase.execute(
         userId,
-        id.toString(),
-        lessonId.toString()
+        id,
+        lessonId
       );
       res.status(200).json({ success: true, data: result });
     } catch (error) {
