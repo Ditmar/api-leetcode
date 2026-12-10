@@ -5,7 +5,8 @@ dotenv.config();
 import { config } from '@config';
 import logger from '@logger';
 import { prisma } from './share/infrastructure/prisma-client';
-import { createContainer } from './container';
+import { createContainer, createTestSubmissionUseCase } from './container';
+import { startTestExpiryFinalizer } from './tests/application/finalize-expired/FinalizeExpiredTests';
 import { createApp } from './app';
 import { PistonCodeRunner } from './infrastructure/code-runner/piston-code-runner';
 import { validatePistonAtStartup } from './startup/piston-startup';
@@ -25,6 +26,7 @@ const app = createApp({
 
 let server: ReturnType<typeof app.listen> | undefined;
 let isShuttingDown = false;
+let stopTestExpiry: () => void = () => undefined;
 
 const startServer = async (): Promise<void> => {
   const codeRunner = new PistonCodeRunner();
@@ -40,6 +42,14 @@ const startServer = async (): Promise<void> => {
   if (isShuttingDown) return;
 
   server = app.listen(config.app.port, () => {
+    stopTestExpiry = startTestExpiryFinalizer(
+      prisma,
+      createTestSubmissionUseCase(prisma, codeRunner),
+      () =>
+        logger.warn(
+          'Test expiry finalization failed; pending answers will be retried'
+        )
+    );
     logger.info(`Server is running on port ${config.app.port}`);
 
     if (config.app.nodeEnv !== 'production') {
@@ -61,6 +71,7 @@ const shutdown = (signal: string): void => {
   if (isShuttingDown) return;
 
   isShuttingDown = true;
+  stopTestExpiry();
   logger.info(`${signal} received. Starting graceful shutdown...`);
 
   // Maximum shutdown time: 8 seconds

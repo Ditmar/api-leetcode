@@ -55,16 +55,24 @@ export const testSchemas = {
   },
   SubmitTestRequest: {
     type: 'object',
-    required: ['answers'],
+    required: ['sessionId', 'answers'],
     properties: {
+      sessionId: { type: 'string', format: 'uuid' },
       answers: {
         type: 'array',
+        maxItems: 100,
         items: {
           type: 'object',
+          required: ['questionId'],
           properties: {
-            questionId: { type: 'string' },
-            selectedOption: { type: 'string' },
-            code: { type: 'string' },
+            questionId: { type: 'string', format: 'uuid' },
+            selectedOptions: {
+              type: 'array',
+              maxItems: 100,
+              items: { type: 'string', maxLength: 500 },
+            },
+            code: { type: 'string', maxLength: 50000 },
+            language: { type: 'string', maxLength: 50 },
           },
         },
       },

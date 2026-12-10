@@ -10,12 +10,8 @@ import type { TestUser } from './support/factories';
 
 const MISSING_ID = '00000000-0000-0000-0000-000000000000';
 
-/**
- * The /api/tests routes still use the fake `x-user-id` login (API-001, #55).
- * We send both headers, so these tests keep working when API-001 moves them to JWT.
- */
+/** Exercise authenticated routes through the real JWT middleware. */
 const authAs = (user: TestUser) => ({
-  'x-user-id': user.id,
   Authorization: `Bearer ${user.token}`,
 });
 
@@ -34,16 +30,9 @@ describe('/api/tests', () => {
     };
   }
 
-  const correctAnswers = (ids: {
-    mcq: { id: string };
-    programming: { id: string };
-  }) => [
-    { questionId: ids.mcq.id, selectedOption: 'B' },
-    {
-      questionId: ids.programming.id,
-      code: 'return a + b',
-      language: 'javascript',
-    },
+  // Programming execution has its own real Docker/PostgreSQL suite.
+  const correctAnswers = (ids: { mcq: { id: string } }) => [
+    { questionId: ids.mcq.id, selectedOptions: ['B'] },
   ];
 
   describe('GET /', () => {
@@ -201,7 +190,7 @@ describe('/api/tests', () => {
       expect(res.status).toBe(400);
     });
 
-    it("answers 403 for another user's session", async () => {
+    it("answers 404 for another user's session", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       const { test, sessionId } = await startSession(ana);
@@ -210,10 +199,10 @@ describe('/api/tests', () => {
         .get(`/api/tests/${test.id}/questions?sessionId=${sessionId}`)
         .set(authAs(bob));
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
-    it('answers 403 for an expired session', async () => {
+    it('returns expired questions for recovery with zero remaining time', async () => {
       const user = await createUser(prisma);
       const { test, sessionId } = await startSession(user);
       await prisma.testSession.update({
@@ -225,7 +214,8 @@ describe('/api/tests', () => {
         .get(`/api/tests/${test.id}/questions?sessionId=${sessionId}`)
         .set(authAs(user));
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
+      expect(res.body.data.remainingTime).toBe(0);
     });
   });
 
@@ -248,8 +238,8 @@ describe('/api/tests', () => {
         maxScore: 5,
         breakdown: { total: 2 },
       });
-      // The MCQ answer is right (2 points); programming is not run yet.
-      expect(res.body.data.score).toBeGreaterThanOrEqual(2);
+      // Unanswered programming earns zero; the correct MCQ earns two points.
+      expect(res.body.data.score).toBe(2);
       expect(
         await prisma.submission.count({ where: { userId: user.id } })
       ).toBe(1);
@@ -265,7 +255,7 @@ describe('/api/tests', () => {
       expect(res.status).toBe(400);
     });
 
-    it("answers 403 for another user's session and stores nothing", async () => {
+    it("answers 404 for another user's session and stores nothing", async () => {
       const ana = await createUser(prisma);
       const bob = await createUser(prisma);
       const started = await startSession(ana);
@@ -278,11 +268,11 @@ describe('/api/tests', () => {
           answers: correctAnswers(started),
         });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
       expect(await prisma.submission.count()).toBe(0);
     });
 
-    it('answers 403 for an expired session', async () => {
+    it('finalizes an expired session from saved answers only', async () => {
       const user = await createUser(prisma);
       const started = await startSession(user);
       await prisma.testSession.update({
@@ -298,36 +288,9 @@ describe('/api/tests', () => {
           answers: correctAnswers(started),
         });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(201);
+      expect(res.body.data.score).toBe(0);
     });
-
-    // Today the second submit fails on the answers unique key and returns 400 with the
-    // Prisma error text. API-014 (#68) makes submit one transaction and answers 409.
-    it.fails(
-      'KNOWN BUG API-014: submitting twice answers 409 without database details',
-      async () => {
-        const user = await createUser(prisma);
-        const started = await startSession(user);
-        const body = {
-          sessionId: started.sessionId,
-          answers: correctAnswers(started),
-        };
-        await api()
-          .post(`/api/tests/${started.test.id}/submit`)
-          .set(authAs(user))
-          .send(body);
-
-        const res = await api()
-          .post(`/api/tests/${started.test.id}/submit`)
-          .set(authAs(user))
-          .send(body);
-
-        expect(res.status).toBe(409);
-        expect(JSON.stringify(res.body)).not.toMatch(
-          /prisma|Unique constraint/i
-        );
-      }
-    );
 
     it('submitting twice never creates a second submission', async () => {
       const user = await createUser(prisma);
@@ -346,25 +309,20 @@ describe('/api/tests', () => {
         .set(authAs(user))
         .send(body);
 
-      expect(res.status).toBeGreaterThanOrEqual(400);
-      expect(res.status).toBeLessThan(500);
+      expect(res.status).toBe(201);
+      expect(res.body.data.submissionId).toBeTruthy();
       expect(
         await prisma.submission.count({ where: { userId: user.id } })
       ).toBe(1);
     });
   });
 
-  // API-001 (#55): anyone can act as any user by sending `x-user-id`. Remove `.fails`
-  // when the tests routes use the JWT middleware.
-  it.fails(
-    'KNOWN BUG API-001: the x-user-id header alone is not accepted as a login',
-    async () => {
-      const user = await createUser(prisma);
-      const { test } = await createTestWithQuestions(prisma);
-      const res = await api()
-        .post(`/api/tests/${test.id}/start`)
-        .set('x-user-id', user.id);
-      expect(res.status).toBe(401);
-    }
-  );
+  it('rejects x-user-id without a valid JWT', async () => {
+    const user = await createUser(prisma);
+    const { test } = await createTestWithQuestions(prisma);
+    const res = await api()
+      .post(`/api/tests/${test.id}/start`)
+      .set('x-user-id', user.id);
+    expect(res.status).toBe(401);
+  });
 });

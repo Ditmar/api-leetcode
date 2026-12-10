@@ -1,3 +1,4 @@
+import { TestSessionError } from '../../src/tests/domain/entities/TestSessionError';
 import { describe, it, expect } from 'vitest';
 import {
   AppError,
@@ -78,7 +79,7 @@ describe('domain errors extend the shared hierarchy', () => {
 });
 
 describe('status no longer depends on message text or case', () => {
-  it('"Session is not active" is a 400 regardless of casing', async () => {
+  it('closed exam sessions retain their typed 409 contract', async () => {
     const useCase = new GetQuestionsUseCase({
       getSessionById: async () => ({
         userId: 'u',
@@ -88,11 +89,12 @@ describe('status no longer depends on message text or case', () => {
       }),
     } as never);
     await expect(useCase.execute('t', 's', 'u')).rejects.toMatchObject({
-      statusCode: 400,
+      statusCode: 409,
+      code: 'CLOSED',
     });
   });
 
-  it('expired session is a 403', async () => {
+  it('expired sessions remain readable for recovery with zero time', async () => {
     const useCase = new GetQuestionsUseCase({
       getSessionById: async () => ({
         userId: 'u',
@@ -100,9 +102,32 @@ describe('status no longer depends on message text or case', () => {
         isActive: true,
         expiresAt: new Date(Date.now() - 1000),
       }),
+      getQuestionsByTestId: async () => [],
     } as never);
-    await expect(useCase.execute('t', 's', 'u')).rejects.toMatchObject({
-      statusCode: 403,
+    await expect(useCase.execute('t', 's', 'u')).resolves.toMatchObject({
+      remainingTime: 0,
+      questions: [],
     });
   });
+});
+
+describe('company exam errors share API-007 status handling', () => {
+  it.each([
+    ['NOT_FOUND', 404],
+    ['EXPIRED', 403],
+    ['CLOSED', 409],
+    ['UNAVAILABLE', 503],
+    ['INVALID_ANSWERS', 400],
+  ] as const)(
+    '%s keeps status %i independently of the message',
+    (code, status) => {
+      const error = new TestSessionError(
+        code,
+        'TEXT THAT DOES NOT NAME THE ERROR'
+      );
+      expect(isAppError(error)).toBe(true);
+      expect(error.statusCode).toBe(status);
+      expect(error.code).toBe(code);
+    }
+  );
 });

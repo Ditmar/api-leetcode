@@ -34,6 +34,7 @@ export class GetTestsUseCase {
 
     return {
       data: formattedData,
+      companies: result.companies,
       pagination: {
         total: result.total,
         page: result.page,

@@ -1,3 +1,7 @@
+import { GetTestSessionUseCase } from './tests/application/get-test-session/GetTestSessionUseCase';
+import { SaveTestAnswersUseCase } from './tests/application/save-test-answers/SaveTestAnswersUseCase';
+import { GetTestResultUseCase } from './tests/application/get-test-result/GetTestResultUseCase';
+import { GetTestHistoryUseCase } from './tests/application/get-test-history/GetTestHistoryUseCase';
 import type { PrismaClient } from '@prisma/client';
 
 import { AuthGetMe } from './auth/application/auth-get-me/auth-get-me';
@@ -51,6 +55,9 @@ import { StartTestUseCase } from './tests/application/start-test/StartTestUseCas
 import { SubmitTestUseCase } from './tests/application/submit-test/SubmitTestUseCase';
 import { TestController } from './tests/infraestructure/controller/TestController';
 import { TestPrismaRepository } from './tests/infraestructure/repository/TestPrismaRepository';
+import { CodeRunnerProgrammingGrader } from './tests/infraestructure/grading/CodeRunnerProgrammingGrader';
+import { PistonCodeRunner } from './infrastructure/code-runner/piston-code-runner';
+import type { CodeRunner } from './domain/code-runner/code-runner.interface';
 
 export interface Controllers {
   auth: ExpressAuthController;
@@ -61,11 +68,23 @@ export interface Controllers {
   submissions: QueuedSubmissionsController;
 }
 
+export const createTestSubmissionUseCase = (
+  prisma: PrismaClient,
+  runner: CodeRunner = new PistonCodeRunner({ maxRetries: 0 })
+) =>
+  new SubmitTestUseCase(
+    new TestPrismaRepository(prisma),
+    new CodeRunnerProgrammingGrader(runner)
+  );
+
 /**
  * Composition root: creates every repository, use case and controller once.
  * This is the only place that knows about Prisma.
  */
-export const createContainer = (prisma: PrismaClient): Controllers => {
+export const createContainer = (
+  prisma: PrismaClient,
+  options: { testRunner?: CodeRunner } = {}
+): Controllers => {
   const authRepository = new AuthPrismaRepository(prisma);
   const refreshTokenRepository = new RefreshTokenPrismaRepository(prisma);
   const testRepository = new TestPrismaRepository(prisma);
@@ -112,7 +131,11 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetTestByIdUseCase(testRepository),
       new StartTestUseCase(testRepository),
       new GetQuestionsUseCase(testRepository),
-      new SubmitTestUseCase(testRepository)
+      createTestSubmissionUseCase(prisma, options.testRunner),
+      new GetTestSessionUseCase(testRepository),
+      new SaveTestAnswersUseCase(testRepository),
+      new GetTestResultUseCase(testRepository),
+      new GetTestHistoryUseCase(testRepository)
     ),
     contests: new ContestsController(
       new GetContestsUseCase(contestRepository),
