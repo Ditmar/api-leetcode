@@ -1,5 +1,12 @@
 # Changelog
 
+# [0.2.0-rc.12](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.11...v0.2.0-rc.12) (2026-12-10)
+
+
+### Features
+
+* **API-035:** build the explore topics module ([#140](https://github.com/Ditmar/api-leetcode/issues/140)) ([7eb883c](https://github.com/Ditmar/api-leetcode/commit/7eb883c64686d32583e3e3c3e02f1dcd92b74258)), closes [#89](https://github.com/Ditmar/api-leetcode/issues/89)
+
 # [0.2.0-rc.11](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.10...v0.2.0-rc.11) (2026-12-10)
 
 
