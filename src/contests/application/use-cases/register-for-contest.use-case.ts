@@ -1,48 +1,28 @@
-import { NotFoundError } from '../../../share/domain/errors';
 import { ContestRepository } from '../../domain/repositories/contest.repository';
-import { PrismaClient } from '@prisma/client';
-
-class ContestNotFoundError extends NotFoundError {
-  constructor(message = 'Contest not found') {
-    super(message);
-    this.name = 'ContestNotFoundError';
-  }
-}
+import {
+  ContestNotFoundError,
+  ContestRegistrationClosedError,
+} from '../../domain/errors/contest-errors';
 
 export class RegisterForContestUseCase {
-  constructor(
-    private contestRepository: ContestRepository,
-    private prisma: PrismaClient
-  ) {}
+  constructor(private contestRepository: ContestRepository) {}
 
   async execute(
     contestId: string,
-    userId: string
+    userId: string,
+    now: Date = new Date()
   ): Promise<{ registered: boolean }> {
     const contest = await this.contestRepository.getById(contestId);
     if (!contest) {
-      throw new ContestNotFoundError('Contest not found');
+      throw new ContestNotFoundError();
     }
 
-    const existing = await this.prisma.contestRegistration.findUnique({
-      where: {
-        contestId_userId: {
-          contestId,
-          userId,
-        },
-      },
-    });
-
-    if (existing) {
-      return { registered: true };
+    // API-037: the server checks the status, never the client.
+    if (!contest.getStatus(now).isUpcoming()) {
+      throw new ContestRegistrationClosedError();
     }
 
-    await this.prisma.contestRegistration.create({
-      data: {
-        contestId,
-        userId,
-      },
-    });
+    await this.contestRepository.register(contestId, userId);
 
     return { registered: true };
   }
