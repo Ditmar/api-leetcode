@@ -354,17 +354,13 @@ describe('/api/tests', () => {
     });
   });
 
-  // API-001 (#55): anyone can act as any user by sending `x-user-id`. Remove `.fails`
-  // when the tests routes use the JWT middleware.
-  it.fails(
-    'KNOWN BUG API-001: the x-user-id header alone is not accepted as a login',
-    async () => {
-      const user = await createUser(prisma);
-      const { test } = await createTestWithQuestions(prisma);
-      const res = await api()
-        .post(`/api/tests/${test.id}/start`)
-        .set('x-user-id', user.id);
-      expect(res.status).toBe(401);
-    }
-  );
+  // API-001 (#55): JWT authentication rejects requests with only x-user-id.
+  it('API-001: the x-user-id header alone is not accepted as a login', async () => {
+    const user = await createUser(prisma);
+    const { test } = await createTestWithQuestions(prisma);
+    const res = await api()
+      .post(`/api/tests/${test.id}/start`)
+      .set('x-user-id', user.id);
+    expect(res.status).toBe(401);
+  });
 });
