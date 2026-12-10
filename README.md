@@ -256,7 +256,6 @@ Commit convention
 
 feat(auth): add Google login
 fix(api): fix timeout on submissions endpoint
-chore: release v0.1.0   # generated automatically by release-it, do not write by hand
 
 ## Docker (Local Production Test)
 
