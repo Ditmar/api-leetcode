@@ -60,14 +60,23 @@ La siguiente matriz documenta los vectores de abuso de seguridad evaluados contr
 
 | # | Vector de Abuso (`CD-018`) | Ejemplo de Payload | Mecanismo de Contención en Piston / Adaptador | Resultado Observado Real / Estado de la Verificación |
 | :- | :--- | :--- | :--- | :--- |
-| **1** | **Bucle infinito (`Infinite loop`)** | `while (true) {}` / `while True: pass` | Piston aplica `run_timeout` (default `5000 ms`) y `compile_timeout` (`10000 ms`) terminando el proceso. | **No ejecutado:** no hay Piston/Docker disponible en el entorno de revisión; no se registró status, señal ni tiempo real. |
-| **2** | **Salida masiva (`Huge output`)** | `print("A" * 10_000_000)` | Piston limita el buffer y `PistonCodeRunner` aplica `PISTON_MAX_OUTPUT_SIZE_BYTES` (`64 KB`) a stdout, stderr y output. | **No ejecutado:** no hay Piston/Docker disponible; no se registró longitud real ni estado. |
-| **3** | **Consumo masivo de memoria (`Big memory`)** | Reservar arreglos/buffers > `128 MB` | Piston aplica `run_memory_limit` y `compile_memory_limit` (`128 MB`) vía cgroups/RLIMIT. | **No ejecutado:** no hay Piston/Docker disponible; no se registró status, señal ni tiempo real. |
-| **4** | **Fork bomb** | `os.fork()` recursivo / `:(){ :\|:& };:` | Piston contiene procesos/hilos mediante límites del sandbox. | **No ejecutado:** no hay Piston/Docker disponible; no se verificó la salud del host/API. |
-| **5** | **Llamadas a red (`Network calls`)** | `fetch('https://example.com')` / `socket.connect(...)` | El sandbox de Piston debe aislar la red. | **No ejecutado:** no hay Piston/Docker disponible; no se verificó el resultado real ni la salud del API. |
-| **6** | **Lectura de archivos del sistema (`/etc/passwd`)** | `fs.readFileSync('/etc/passwd')` | La jaula chroot/mount namespace de Piston debe impedir acceso al filesystem del host. | **No ejecutado:** no hay Piston/Docker disponible; no se verificó el resultado real ni la salud del API. |
+| **1** | **Bucle infinito (`Infinite loop`)** | `while True: pass` | Piston aplicó `run_timeout=3000 ms` y terminó el proceso. | **PASS (local, 2026-12-09):** `time_limit_exceeded`, `SIGKILL`, `wallTimeMs=3174.74`, stdout `0` bytes. API antes/después: `200/200`; Piston siguió saludable. |
+| **2** | **Salida masiva (`Huge output`)** | `print("x" * 1000000)` | Piston configurado con `PISTON_OUTPUT_MAX_SIZE=16384`; el adaptador limita cada stream a `16384` bytes. | **FAIL/limitación observada:** `time_limit_exceeded`, `SIGKILL`, stdout `0` bytes y stderr `39` bytes (`Sandbox keeper received fatal signal 6`); no se pudo atribuir el corte exclusivamente al límite de salida. API antes/después: `200/200`. |
+| **3** | **Consumo masivo de memoria (`Big memory`)** | `bytearray(512 * 1024 * 1024)` | Piston aplicó `PISTON_RUN_MEMORY_LIMIT=268435456` bytes. | **PASS (local, 2026-12-09):** `runtime_error`, código `137`, `wallTimeMs=700.95`, stdout `0` bytes. API antes/después: `200/200`; Piston siguió saludable. |
+| **4** | **Creación excesiva de procesos** | 100 procesos hijos acotados | Piston configurado con `PISTON_MAX_PROCESS_COUNT=64`. | **PASS (local, 2026-12-09):** `runtime_error`, código `1`, `wallTimeMs=416.08`; el intento fue contenido sin afectar API/Piston. API antes/después: `200/200`. |
+| **5** | **Llamadas a red (`Network calls`)** | `socket.connect(("8.8.8.8", 53))` | Piston configurado con `PISTON_DISABLE_NETWORKING=true`. | **PASS (local, 2026-12-09):** ejecución controlada terminó sin conexión (`success`, código `0`, stdout `8` bytes, `wallTimeMs=132.03`). API antes/después: `200/200`. |
+| **6** | **Lectura de archivos del sistema** | Leer un archivo señuelo exclusivo del host | Piston ejecutó en su sandbox; el archivo señuelo no se montó en el contenedor. | **PASS (local, 2026-12-09):** `runtime_error`, código `1`, `wallTimeMs=150.99`, stdout `0` bytes; el contenido del señuelo no fue expuesto. API antes/después: `200/200`. |
 
 ### Condición de ejecución pendiente
 
-La verificación real requiere Piston accesible en `PISTON_URL` y Docker o el mecanismo de instalación equivalente disponible en el entorno. Esta revisión comprobó que `localhost:2000` rechaza la conexión y que el ejecutable `docker` no está disponible. Por tanto, los seis vectores permanecen pendientes y no deben presentarse como resultados medidos.
+La ejecución real se realizó el 2026-12-09 en un entorno local autorizado con Docker Desktop Linux, Piston en `http://127.0.0.1:2000` y la API en `http://127.0.0.1:3000`. Se utilizó `PistonCodeRunner` compilado desde este repositorio, no llamadas HTTP simuladas. La evidencia completa está en [`docs/evidence/piston-integration.local.json`](./evidence/piston-integration.local.json). El único resultado no satisfactorio fue la prueba de salida masiva: el proceso fue terminado por el sandbox antes de producir stdout, por lo que requiere una verificación adicional en CD-018 para demostrar específicamente el límite de salida.
+
+### Ejecuciones válidas y salud observada
+
+| Lenguaje | Runtime | Resultado | Código | `wallTimeMs` | stdout | Health API antes/después |
+| :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| JavaScript | `javascript@20.11.1` | `success` | `0` | `918.08` | `3` bytes (`hi\n`) | `200 / 200` |
+| Python | `python@3.12.0` | `success` | `0` | `342.81` | `3` bytes (`hi\n`) | `200 / 200` |
+
+La validación de runtimes devolvió `PASS` y Piston continuó saludable después de todas las ejecuciones. Los valores completos, incluyendo señales, stderr, límites efectivos y timestamps, están en el JSON de evidencia.
 
