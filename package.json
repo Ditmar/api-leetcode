@@ -89,7 +89,7 @@
     "jsonwebtoken": "9.0.2",
     "pino": "10.1.0",
     "pino-http": "11.0.0",
-    "pino-pretty": "13.1.2",
+    "pino-pretty": "13.2.0",
     "prisma": "6.19.0",
     "reflect-metadata": "0.2.2",
     "swagger-jsdoc": "^6.3.0",
