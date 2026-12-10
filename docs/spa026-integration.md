@@ -90,3 +90,28 @@ URL enable test/tests/support/company-local-server.ts with ts-node/register and
 tsconfig-paths/register. It binds 127.0.0.1:3211, prints synthetic login credentials
 and removes its fixture on shutdown. The SPA can use this local API with its start
 gate enabled only in that process. Never enable this fixture in deployment.
+
+## Review correction: grading outside the transaction (2026-12-09)
+
+Rebased on API next 3239250 without replaying the API-030 commits already merged
+through #166. Retains the queued submission worker, canonical problem schema,
+monitoring and course lessons from next.
+
+Submit captures an owner-authorized snapshot under a short session lock, releases
+the transaction, then calls the programming grader. A second short transaction
+rechecks that the session is still open and that questions/saved answers still
+match the snapshot before atomically saving grades and closing it. Concurrent
+autosave invalidates a stale grade with a retryable 503 instead of overwriting
+the newer answers. Concurrent completion returns the already persisted result.
+Deadline handling uses the initial snapshot: late submissions grade only saved
+answers; an on-time submission is not discarded merely because grading is slow.
+Writable-session transaction timeout is back to 5 seconds.
+
+Regression coverage includes grading with no transaction held, autosave changes,
+concurrent completion, expiry while grading, and a real PostgreSQL connection pool
+limited to one connection. CI now runs the company exam PostgreSQL and isolated
+JavaScript/Python suites as well as the existing queue/worker tests.
+
+API-033 #87 and API-015 #69 are included work. The maintainer still needs to
+confirm merge coordination with #144/#158/#176. No dependency approval, target
+Piston validation, deployment or execution-flag change is implied.

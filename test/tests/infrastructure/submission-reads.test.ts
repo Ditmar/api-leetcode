@@ -1,22 +1,31 @@
+import 'reflect-metadata';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../../../src/config/config';
-import { testRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
+import type { PrismaClient } from '@prisma/client';
+import { createContainer } from '../../../src/container';
+import { createTestRoutes } from '../../../src/tests/infraestructure/routes/test-routes';
 
-const submission = vi.hoisted(() => ({
+const submission = {
   findUnique: vi.fn(),
   findMany: vi.fn(),
   count: vi.fn(),
-}));
+};
 
-vi.mock('../../../src/share/infrastructure/prisma-client', () => ({
-  prisma: { submission, $transaction: Promise.all.bind(Promise) },
-}));
+const db = {
+  submission,
+  $transaction: vi.fn((operations: Promise<unknown>[]) =>
+    Promise.all(operations)
+  ),
+};
 
 const app = express();
-app.use('/api/tests', testRoutes);
+app.use(
+  '/api/tests',
+  createTestRoutes(createContainer(db as unknown as PrismaClient).tests)
+);
 
 const userId = 'owner';
 const otherUserId = 'other-user';
@@ -186,6 +195,10 @@ describe('GET /api/tests/me/history', () => {
     expect(submission.count).toHaveBeenCalledWith({
       where: { userId: otherUserId, session: { userId: otherUserId } },
     });
+    expect(db.$transaction).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.any(Promise), expect.any(Promise)]),
+      { isolationLevel: 'RepeatableRead' }
+    );
     expect(response.body).toEqual({
       success: true,
       data: [],

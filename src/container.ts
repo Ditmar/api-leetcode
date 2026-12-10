@@ -1,3 +1,7 @@
+import { GetTestSessionUseCase } from './tests/application/get-test-session/GetTestSessionUseCase';
+import { SaveTestAnswersUseCase } from './tests/application/save-test-answers/SaveTestAnswersUseCase';
+import { GetTestResultUseCase } from './tests/application/get-test-result/GetTestResultUseCase';
+import { GetTestHistoryUseCase } from './tests/application/get-test-history/GetTestHistoryUseCase';
 import type { PrismaClient } from '@prisma/client';
 
 import { AuthGetMe } from './auth/application/auth-get-me/auth-get-me';

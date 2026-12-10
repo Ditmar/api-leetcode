@@ -1,3 +1,7 @@
+import { PrismaClient } from '@prisma/client';
+import { SubmitTestUseCase } from '../../../src/tests/application/submit-test/SubmitTestUseCase';
+import { SaveTestAnswersUseCase } from '../../../src/tests/application/save-test-answers/SaveTestAnswersUseCase';
+import { TestPrismaRepository } from '../../../src/tests/infraestructure/repository/TestPrismaRepository';
 import { randomUUID } from 'node:crypto';
 import 'reflect-metadata';
 import express from 'express';
@@ -106,6 +110,76 @@ describe.skipIf(!enabled)('company exam real PostgreSQL', () => {
       await db.company.deleteMany({ where: { id: { in: ids } } });
     }
   });
+
+  it('releases the only pooled connection during grading and refuses stale autosave results', async () => {
+    const f = await createCompanyFixture(db, true);
+    const url = new URL(process.env.COMPANY_TEST_DATABASE_URL!);
+    url.searchParams.set('connection_limit', '1');
+    url.searchParams.set('pool_timeout', '2');
+    const single = new PrismaClient({ datasources: { db: { url: url.href } } });
+    const repository = new TestPrismaRepository(single);
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>(resolve => {
+      entered = resolve;
+    });
+    const waiting = new Promise<boolean>(resolve => {
+      release = () => resolve(true);
+    });
+    let pending: Promise<unknown> | undefined;
+    try {
+      const session = await db.testSession.create({
+        data: {
+          testId: f.testId,
+          userId: f.userId,
+          expiresAt: new Date(Date.now() + 60000),
+        },
+      });
+      const answer = {
+        questionId: f.programId,
+        selectedOptions: [],
+        code: 'old code',
+        language: 'javascript',
+      };
+      pending = new SubmitTestUseCase(repository, {
+        grade: async () => {
+          entered();
+          return waiting;
+        },
+      }).execute(f.testId, session.id, [answer], f.userId);
+      const outcome = pending.catch(error => error);
+      await started;
+      // With the former transaction-held grader both queries wait for its connection.
+      await single.$queryRaw`SELECT 1`;
+      await new SaveTestAnswersUseCase(repository).execute(
+        f.testId,
+        session.id,
+        f.userId,
+        [{ ...answer, code: 'new saved code' }]
+      );
+      release();
+      expect(await outcome).toMatchObject({ code: 'UNAVAILABLE' });
+      expect(
+        await db.submission.count({ where: { sessionId: session.id } })
+      ).toBe(0);
+      expect(
+        (
+          await db.answer.findFirstOrThrow({
+            where: { sessionId: session.id, questionId: f.programId },
+          })
+        ).code
+      ).toBe('new saved code');
+      expect(
+        (await db.testSession.findUniqueOrThrow({ where: { id: session.id } }))
+          .isActive
+      ).toBe(true);
+    } finally {
+      release();
+      await pending?.catch(() => undefined);
+      await single.$disconnect();
+      await f.cleanup();
+    }
+  }, 15000);
 
   it('starts once across concurrent requests, saves/restores arrays and submits idempotently with ownership checks', async () => {
     const f = await createCompanyFixture(db);

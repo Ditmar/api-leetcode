@@ -221,6 +221,7 @@ describe('Company test session flow', () => {
     await save(batch(['A'])).expect(200);
     expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: 'ReadCommitted',
+      timeout: 5000,
     });
     const liveQuestions = await request(app)
       .get(`${path}/questions`)

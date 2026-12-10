@@ -1,6 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+import { TestSessionError } from '../../../../src/tests/domain/entities/TestSessionError';
 import { SubmitTestUseCase } from '../../../../src/tests/application/submit-test/SubmitTestUseCase';
 import type {
   Question,
@@ -10,7 +11,10 @@ import {
   gradeSelection,
   InvalidSelectionError,
 } from '../../../../src/tests/domain/grade-selection';
-import type { TestRepository } from '../../../../src/tests/domain/repositories/TestRepository';
+import type {
+  TestRepository,
+  WritableSession,
+} from '../../../../src/tests/domain/repositories/TestRepository';
 import { TestController } from '../../../../src/tests/infraestructure/controller/TestController';
 
 const testId = '11111111-1111-4111-8111-111111111111';
@@ -228,5 +232,118 @@ describe('submitting selections', () => {
     ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     expect(repository.saveAnswer).not.toHaveBeenCalled();
     expect(repository.createSubmission).not.toHaveBeenCalled();
+  });
+});
+
+describe('grading transaction boundary', () => {
+  const programmingQuestion = {
+    ...question('SINGLE'),
+    type: 'PROGRAMMING' as const,
+    selectionMode: null,
+  };
+  const answer = {
+    questionId,
+    selectedOptions: [],
+    code: 'console.log(1)',
+    language: 'javascript',
+  };
+
+  it('grades only after the snapshot transaction releases its lock', async () => {
+    const { repository } = createTest([programmingQuestion]);
+    const original = repository.withWritableSession.getMockImplementation()!;
+    let locked = false;
+    repository.withWritableSession.mockImplementation(
+      async (key, operation) => {
+        locked = true;
+        try {
+          return await original(key, operation);
+        } finally {
+          locked = false;
+        }
+      }
+    );
+    const grade = vi.fn(async () => {
+      expect(locked).toBe(false);
+      return true;
+    });
+    const result = await new SubmitTestUseCase(
+      repository as unknown as TestRepository,
+      { grade }
+    ).execute(testId, sessionId, [answer], 'user');
+    expect(result.score).toBe(4);
+    expect(grade).toHaveBeenCalledTimes(1);
+    expect(repository.withWritableSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not finalize a stale snapshot if autosave changes while grading', async () => {
+    const { repository } = createTest([programmingQuestion]);
+    const original = repository.withWritableSession.getMockImplementation()!;
+    let changed = false;
+    repository.withWritableSession.mockImplementation(async (key, operation) =>
+      original(key, (session: WritableSession) =>
+        operation({
+          ...session,
+          getAnswers: async () =>
+            changed ? [{ ...answer, code: 'new code' }] : [],
+        })
+      )
+    );
+    const grade = vi.fn(async () => {
+      changed = true;
+      return true;
+    });
+    await expect(
+      new SubmitTestUseCase(repository as unknown as TestRepository, {
+        grade,
+      }).execute(testId, sessionId, [answer], 'user')
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(repository.createSubmission).not.toHaveBeenCalled();
+    expect(repository.saveAnswer).not.toHaveBeenCalled();
+  });
+
+  it('returns the committed result if another submit closes the session first', async () => {
+    const { repository } = createTest([programmingQuestion]);
+    const original = repository.withWritableSession.getMockImplementation()!;
+    repository.withWritableSession
+      .mockImplementationOnce(original)
+      .mockRejectedValueOnce(new TestSessionError('CLOSED', 'Closed'));
+    const completed = {
+      id: 'winner',
+      testId,
+      sessionId,
+      userId: 'user',
+      score: 0,
+      maxScore: 4,
+      breakdown: [],
+      submittedAt: new Date(),
+    };
+    repository.getCompletedSession.mockResolvedValue(completed);
+    const result = await new SubmitTestUseCase(
+      repository as unknown as TestRepository,
+      { grade: async () => true }
+    ).execute(testId, sessionId, [answer], 'user');
+    expect(result.submissionId).toBe('winner');
+    expect(repository.createSubmission).not.toHaveBeenCalled();
+  });
+
+  it('keeps an on-time submission if the deadline passes during grading', async () => {
+    const { repository } = createTest([programmingQuestion]);
+    const original = repository.withWritableSession.getMockImplementation()!;
+    let expired = false;
+    repository.withWritableSession.mockImplementation(async (key, operation) =>
+      original(key, (session: WritableSession) =>
+        operation({ ...session, expired })
+      )
+    );
+    const result = await new SubmitTestUseCase(
+      repository as unknown as TestRepository,
+      {
+        grade: async () => {
+          expired = true;
+          return true;
+        },
+      }
+    ).execute(testId, sessionId, [answer], 'user');
+    expect(result.score).toBe(4);
   });
 });
