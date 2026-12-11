@@ -390,7 +390,7 @@ describe('/api/problems (API-029)', () => {
 
   describe('POST / (create)', () => {
     it('creates the problem with tags, judge settings, test cases and starter code (201)', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
 
       const res = await api()
         .post('/api/problems')
@@ -426,7 +426,7 @@ describe('/api/problems (API-029)', () => {
     });
 
     it('stores canonical JSON null and the worker reads API-029 cases directly', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const res = await api()
         .post('/api/problems')
         .set('Authorization', bearer(user))
@@ -462,7 +462,7 @@ describe('/api/problems (API-029)', () => {
     });
 
     it('a draft (isPublished: false) is not shown to students', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const res = await api()
         .post('/api/problems')
         .set('Authorization', bearer(user))
@@ -476,7 +476,7 @@ describe('/api/problems (API-029)', () => {
     });
 
     it('answers 409 PROBLEM_SLUG_TAKEN for a slug that exists', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       await createProblem(prisma, { slug: 'add-two-numbers' });
 
       const res = await api()
@@ -504,7 +504,7 @@ describe('/api/problems (API-029)', () => {
     ])(
       'answers 400 VALIDATION_ERROR with details for %s',
       async (_label, patch, fields) => {
-        const user = await createUser(prisma);
+        const user = await createUser(prisma, { role: 'ADMIN' });
         const body = Object.keys(patch).length
           ? { ...newProblem(), ...patch }
           : {};
@@ -553,7 +553,7 @@ describe('/api/problems (API-029)', () => {
         },
       ],
     ])('answers 400 VALIDATION_ERROR for %s', async (_label, patch) => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const res = await api()
         .post('/api/problems')
         .set('Authorization', bearer(user))
@@ -571,7 +571,7 @@ describe('/api/problems (API-029)', () => {
 
   describe('PATCH /:id', () => {
     it('updates fields and replaces the tags (200)', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const problem = await createProblem(prisma, { tags: ['Array'] });
 
       const res = await api()
@@ -595,7 +595,7 @@ describe('/api/problems (API-029)', () => {
     });
 
     it('answers 400 for invalid fields, 404 for unknown or deleted, 401 without a token', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const problem = await createProblem(prisma);
       const deleted = await createProblem(prisma, { isActive: false });
       const auth = { Authorization: bearer(user) };
@@ -625,7 +625,7 @@ describe('/api/problems (API-029)', () => {
 
   describe('DELETE /:id', () => {
     it('soft-deletes (204): hidden from list and detail, kept in the database', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const problem = await createProblem(prisma);
 
       const res = await api()
@@ -642,7 +642,7 @@ describe('/api/problems (API-029)', () => {
     });
 
     it('answers 404 for an unknown or already deleted problem and 401 without a token', async () => {
-      const user = await createUser(prisma);
+      const user = await createUser(prisma, { role: 'ADMIN' });
       const problem = await createProblem(prisma);
       const auth = { Authorization: bearer(user) };
 
@@ -659,17 +659,14 @@ describe('/api/problems (API-029)', () => {
     });
   });
 
-  // API-026 (#80) adds roles. Today any logged-in user can create, change or delete
-  // problems. Remove `.fails` when the write routes require ADMIN.
-  it.fails(
-    'KNOWN BUG API-026: a normal user cannot create problems',
-    async () => {
-      const user = await createUser(prisma);
-      const res = await api()
-        .post('/api/problems')
-        .set('Authorization', bearer(user))
-        .send(newProblem());
-      expect(res.status).toBe(403);
-    }
-  );
+  it('answers 403 when a normal user tries to create a problem', async () => {
+    const user = await createUser(prisma);
+    const res = await api()
+      .post('/api/problems')
+      .set('Authorization', bearer(user))
+      .send(newProblem());
+
+    expect(res.status).toBe(403);
+    expect(await prisma.problem.count()).toBe(0);
+  });
 });

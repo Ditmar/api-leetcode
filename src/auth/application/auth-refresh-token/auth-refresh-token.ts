@@ -10,7 +10,7 @@ import {
   RefreshTokenExpiredError,
   RefreshTokenRevokedError,
 } from '../../domain/errors/refresh-token-errors';
-import { DEFAULT_USER_ROLE, getAccessTokenExpiresAt } from '../auth-session';
+import { getAccessTokenExpiresAt } from '../auth-session';
 
 export interface RefreshTokenResponse {
   accessToken: string;
@@ -19,7 +19,7 @@ export interface RefreshTokenResponse {
     id: string;
     username: string;
     email: string;
-    role: string;
+    role: 'user' | 'admin';
     createdAt: string;
   };
   refreshToken: string;
@@ -86,6 +86,7 @@ export class AuthRefreshToken {
       {
         id: user.id.getValue(),
         email: user.email.getValue(),
+        role: user.role,
       },
       config.JWT.secret,
       accessTokenOptions
@@ -98,7 +99,7 @@ export class AuthRefreshToken {
         id: user.id.getValue(),
         username: user.name.getValue(),
         email: user.email.getValue(),
-        role: DEFAULT_USER_ROLE,
+        role: user.role === 'ADMIN' ? 'admin' : 'user',
         createdAt: user.createdAt.getValue().toISOString(),
       },
       refreshToken: newRefreshTokenValue,

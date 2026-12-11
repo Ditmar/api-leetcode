@@ -29,6 +29,7 @@ model User {
   email     String   @unique
   name      String
   password  String
+  role      Role     @default(USER)
   createdAt DateTime @default(now()) @map("created_at")
 
   // Relations
@@ -526,6 +527,12 @@ model ExecutionResult {
   @@map("execution_results")
 }
 
+
+enum Role {
+  USER
+  ADMIN
+}
+
 // ============================================
 // Explore (API-035): topics that group problems, and per-user progress
 // ============================================
@@ -577,3 +584,4 @@ model TopicProblemProgress {
   @@index([topicId, problemId])
   @@map("topic_problem_progress")
 }
+

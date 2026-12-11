@@ -20,6 +20,7 @@ describe('AuthSignup', () => {
     expect(user.name.getValue()).toBe('Ana');
     expect(user.email.getValue()).toBe('ana@mail.com');
     expect(user.id.getValue()).toBeTruthy();
+    expect(user.role).toBe('USER');
   });
 
   it('guarda el password hasheado y no en texto plano', async () => {

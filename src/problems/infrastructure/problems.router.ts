@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthMiddleware } from '../../auth/infrastructure/middleware/auth-middleware';
 import { ProblemsController } from './controllers/problems.controller';
+import { requireRole } from '../../auth/infrastructure/middleware/require-role';
 
 /**
  * Problems module (API-029). Reads are public; with a valid `Authorization` header
@@ -169,11 +170,12 @@ export const createProblemsRouter = (
    *         description: VALIDATION_ERROR, with `details` per field
    *         content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
    *       401: { description: Not logged in }
+   *       403: { description: Not an administrator }
    *       409:
    *         description: PROBLEM_SLUG_TAKEN
    *         content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
    */
-  problemsRouter.post('/', requireAuth, (req, res) =>
+  problemsRouter.post('/', requireAuth, requireRole('ADMIN'), (req, res) =>
     controller.create(req, res)
   );
 
@@ -202,9 +204,10 @@ export const createProblemsRouter = (
    *                 data: { $ref: '#/components/schemas/ProblemAdmin' }
    *       400: { description: VALIDATION_ERROR }
    *       401: { description: Not logged in }
+   *       403: { description: Not an administrator }
    *       404: { description: PROBLEM_NOT_FOUND }
    */
-  problemsRouter.patch('/:id', requireAuth, (req, res) =>
+  problemsRouter.patch('/:id', requireAuth, requireRole('ADMIN'), (req, res) =>
     controller.update(req, res)
   );
 
@@ -220,9 +223,10 @@ export const createProblemsRouter = (
    *     responses:
    *       204: { description: Deleted }
    *       401: { description: Not logged in }
+   *       403: { description: Not an administrator }
    *       404: { description: PROBLEM_NOT_FOUND }
    */
-  problemsRouter.delete('/:id', requireAuth, (req, res) =>
+  problemsRouter.delete('/:id', requireAuth, requireRole('ADMIN'), (req, res) =>
     controller.remove(req, res)
   );
 

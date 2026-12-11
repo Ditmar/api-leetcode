@@ -9,6 +9,20 @@ import { ExpressAuthController } from './auth/infrastructure/controller/express-
 import { AuthPrismaRepository } from './auth/infrastructure/repository/auth-prisma-repository';
 import { RefreshTokenPrismaRepository } from './auth/infrastructure/repository/refresh-token-prisma-repository';
 
+import { ManageCompanies } from './admin/application/manage-companies';
+import { ManageCourses } from './admin/application/manage-courses';
+import { ManageQuestions } from './admin/application/manage-questions';
+import { ManageTags } from './admin/application/manage-tags';
+import { ManageTestCases } from './admin/application/manage-test-cases';
+import { ManageTests } from './admin/application/manage-tests';
+import { AdminController } from './admin/infrastructure/controllers/admin.controller';
+import { PrismaCompanyAdminRepository } from './admin/infrastructure/persistence/prisma-company-admin.repository';
+import { PrismaCourseAdminRepository } from './admin/infrastructure/persistence/prisma-course-admin.repository';
+import { PrismaQuestionAdminRepository } from './admin/infrastructure/persistence/prisma-question-admin.repository';
+import { PrismaTagAdminRepository } from './admin/infrastructure/persistence/prisma-tag-admin.repository';
+import { PrismaTestCaseAdminRepository } from './admin/infrastructure/persistence/prisma-test-case-admin.repository';
+import { PrismaTestAdminRepository } from './admin/infrastructure/persistence/prisma-test-admin.repository';
+
 import { CreateContestUseCase } from './contests/application/use-cases/create-contest.use-case';
 import { GetContestByIdUseCase } from './contests/application/use-cases/get-contest-by-id.use-case';
 import { GetContestStatsUseCase } from './contests/application/use-cases/get-contest-stats.use-case';
@@ -74,6 +88,7 @@ export interface Controllers {
   submissions: QueuedSubmissionsController;
 
   explore: ExploreController;
+  admin: AdminController;
   refreshTokenRepository: RefreshTokenRepository;
 }
 
@@ -95,6 +110,8 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
     config.execution.queueEnabled
   );
   const topicRepository = new PrismaTopicRepository(prisma);
+  const adminCompanyRepository = new PrismaCompanyAdminRepository(prisma);
+  const adminTestRepository = new PrismaTestAdminRepository(prisma);
 
   return {
     refreshTokenRepository,
@@ -164,5 +181,16 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
       new GetExploreMetadataUseCase(topicRepository),
       new UpdateTopicProgressUseCase(topicRepository)
     ),
+    admin: new AdminController({
+      tags: new ManageTags(new PrismaTagAdminRepository(prisma)),
+      companies: new ManageCompanies(adminCompanyRepository),
+      courses: new ManageCourses(new PrismaCourseAdminRepository(prisma)),
+      tests: new ManageTests(adminTestRepository, adminCompanyRepository),
+      questions: new ManageQuestions(
+        adminTestRepository,
+        new PrismaQuestionAdminRepository(prisma)
+      ),
+      testCases: new ManageTestCases(new PrismaTestCaseAdminRepository(prisma)),
+    }),
   };
 };

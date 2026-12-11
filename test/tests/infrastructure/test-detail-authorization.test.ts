@@ -96,6 +96,8 @@ const buildApp = () => {
     submissions: unused<Controllers['submissions']>(),
     course: unused<Controllers['course']>(),
     explore: unused<Controllers['explore']>(),
+    admin: unused<Controllers['admin']>(),
+    refreshTokenRepository: unused<Controllers['refreshTokenRepository']>(),
   };
 
   return createApp({
