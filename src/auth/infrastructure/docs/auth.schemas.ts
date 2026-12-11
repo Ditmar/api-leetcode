@@ -9,11 +9,16 @@ export const authSchemas = {
       },
       email: {
         type: 'string',
+        format: 'email',
+        description: 'Email is trimmed and normalized to lowercase.',
         example: 'juan@gmail.com',
       },
       password: {
         type: 'string',
-        example: '12345678',
+        format: 'password',
+        minLength: 8,
+        description: 'Minimum 8 characters and maximum 72 UTF-8 bytes.',
+        example: 'Password123!',
       },
     },
   },
@@ -24,11 +29,14 @@ export const authSchemas = {
     properties: {
       email: {
         type: 'string',
+        format: 'email',
+        description: 'Email is trimmed and normalized to lowercase.',
         example: 'juan@gmail.com',
       },
       password: {
         type: 'string',
-        example: '12345678',
+        format: 'password',
+        example: 'Password123!',
       },
     },
   },

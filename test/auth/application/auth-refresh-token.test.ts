@@ -21,12 +21,12 @@ describe('AuthRefreshToken', () => {
     await new AuthSignup(authRepository).execute(
       'Ana',
       'ana@mail.com',
-      'secret1'
+      'secret123'
     );
   });
 
   it('devuelve un access token nuevo con expiresAt, role y username', async () => {
-    const session = await login.execute('ana@mail.com', 'secret1');
+    const session = await login.execute('ana@mail.com', 'secret123');
 
     const result = await refresh.execute(session.refreshToken);
 

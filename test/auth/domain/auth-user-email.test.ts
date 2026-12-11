@@ -2,27 +2,45 @@ import { describe, it, expect } from 'vitest';
 import { AuthUserEmail } from '../../../src/auth/domain/auth-user-email';
 
 describe('AuthUserEmail', () => {
-  it('acepta un email válido y devuelve su valor', () => {
+  it('accepts a valid email', () => {
     const email = new AuthUserEmail('ana@mail.com');
 
     expect(email.getValue()).toBe('ana@mail.com');
   });
 
-  it('rechaza un email vacío', () => {
+  it('normalizes uppercase emails', () => {
+    const email = new AuthUserEmail('ANA@MAIL.COM');
+
+    expect(email.getValue()).toBe('ana@mail.com');
+  });
+
+  it('removes surrounding whitespace', () => {
+    const email = new AuthUserEmail('  ana@mail.com  ');
+
+    expect(email.getValue()).toBe('ana@mail.com');
+  });
+
+  it('normalizes uppercase emails with whitespace', () => {
+    const email = new AuthUserEmail('  ANA@MAIL.COM  ');
+
+    expect(email.getValue()).toBe('ana@mail.com');
+  });
+
+  it('rejects an empty email', () => {
     expect(() => new AuthUserEmail('')).toThrow('Email cannot be empty');
   });
 
-  it('rechaza un email con solo espacios', () => {
+  it('rejects an email containing only spaces', () => {
     expect(() => new AuthUserEmail('   ')).toThrow('Email cannot be empty');
   });
 
-  it('rechaza un email sin arroba', () => {
+  it('rejects an email without an at sign', () => {
     expect(() => new AuthUserEmail('anamail.com')).toThrow(
       'Invalid email format'
     );
   });
 
-  it('rechaza un email sin dominio', () => {
+  it('rejects an email without a domain', () => {
     expect(() => new AuthUserEmail('ana@')).toThrow('Invalid email format');
   });
 });

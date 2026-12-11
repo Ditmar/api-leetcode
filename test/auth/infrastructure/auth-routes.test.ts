@@ -48,7 +48,7 @@ const buildApp = (): Application => {
   return createApp({ controllers, checkDatabase: async () => {} });
 };
 
-const ANA = { name: 'Ana', email: 'ana@mail.com', password: 'secret1' };
+const ANA = { name: 'Ana', email: 'ana@mail.com', password: 'secret123' };
 
 describe('Rutas /api/auth', () => {
   let app: Application;
@@ -68,7 +68,7 @@ describe('Rutas /api/auth', () => {
       const response = await request(app).post('/api/auth/signup').send({
         name: 'Beto',
         email: 'beto@mail.com',
-        password: 'secret2',
+        password: 'secret456',
       });
 
       expect(response.status).toBe(201);
@@ -125,7 +125,7 @@ describe('Rutas /api/auth', () => {
     it('responde 401 si el usuario no existe', async () => {
       const response = await request(app)
         .post('/api/auth/login')
-        .send({ email: 'nadie@mail.com', password: 'secret1' });
+        .send({ email: 'nadie@mail.com', password: 'secret123' });
 
       expect(response.status).toBe(401);
     });
