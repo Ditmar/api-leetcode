@@ -1,4 +1,8 @@
 import { Request, Response } from 'express';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
 import { GetContestsUseCase } from '../../application/use-cases/get-contests.use-case';
 import { GetContestByIdUseCase } from '../../application/use-cases/get-contest-by-id.use-case';
 import { CreateContestUseCase } from '../../application/use-cases/create-contest.use-case';
@@ -25,7 +29,29 @@ export class ContestsController {
 
   async getContests(req: Request, res: Response): Promise<void> {
     try {
-      const { status, skip = 0, take = 10 } = req.query;
+      const {
+        status,
+        page,
+        pageSize,
+        limit,
+        skip = 0,
+        take = '10',
+      } = req.query;
+      let offset = Number(skip);
+      let size = Number(take);
+      if (page !== undefined || pageSize !== undefined || limit !== undefined) {
+        const pagination = parsePagination({
+          page,
+          pageSize,
+          limit: limit ?? take,
+        });
+        if (!pagination.success) {
+          res.status(400).json({ success: false, error: paginationError });
+          return;
+        }
+        offset = pagination.data.offset;
+        size = pagination.data.pageSize;
+      }
       const validStatus = ['upcoming', 'active', 'past'] as const;
       const statusValue =
         typeof status === 'string' &&
@@ -35,8 +61,8 @@ export class ContestsController {
 
       const contests = await this.getContestsUseCase.execute({
         status: statusValue,
-        skip: Number(skip),
-        take: Number(take),
+        skip: offset,
+        take: size,
       });
 
       const dto = contests.map(c => this.mapToResponseDTO(c));

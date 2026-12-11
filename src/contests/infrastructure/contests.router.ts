@@ -51,10 +51,10 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *     parameters:
    *       - in: query
    *         name: page
-   *         schema: { type: integer, default: 1 }
+   *         schema: { type: integer, minimum: 1, default: 1 }
    *       - in: query
-   *         name: limit
-   *         schema: { type: integer, default: 10 }
+   *         name: pageSize
+   *         schema: { type: integer, minimum: 1, default: 10 }
    *       - in: query
    *         name: status
    *         schema: { type: string, enum: [UPCOMING, ACTIVE, FINISHED] }
@@ -68,6 +68,8 @@ export const createContestRoutes = (controller: ContestsController): Router => {
    *               properties:
    *                 data: { type: array, items: { $ref: '#/components/schemas/ContestResponse' } }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
+   *       400:
+   *         description: Parámetros de paginación inválidos
    */
   router.get('/', (req, res) => controller.getContests(req, res));
 

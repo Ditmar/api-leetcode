@@ -1,6 +1,11 @@
 import { isAppError } from '../../../share/domain/errors';
 import logger from '@logger';
 import { Request, Response } from 'express';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
+import { sendPaginatedData } from '../../../share/infrastructure/http-response';
 import { GetTestsUseCase } from '../../application/get-tests/GetTestsUseCase';
 import { GetTestByIdUseCase } from '../../application/get-test-by-id/GetTestByIdUseCase';
 import { StartTestUseCase } from '../../application/start-test/StartTestUseCase';
@@ -207,14 +212,12 @@ export class TestController {
 
   async getTests(req: Request, res: Response): Promise<void> {
     try {
-      const {
-        page = 1,
-        limit = 10,
-        search,
-        companyId,
-        difficulty,
-        orderBy,
-      } = req.query;
+      const { search, companyId, difficulty, orderBy } = req.query;
+      const pagination = parsePagination(req.query);
+      if (!pagination.success) {
+        res.status(400).json({ success: false, error: paginationError });
+        return;
+      }
 
       if (companyId && !this.isValidUUID(companyId as string)) {
         res.status(400).json({
@@ -236,18 +239,15 @@ export class TestController {
       }
 
       const result = await this.getTestsUseCase.execute({
-        page: Number(page),
-        limit: Number(limit),
+        page: pagination.data.page,
+        limit: pagination.data.pageSize,
         search: search as string | undefined,
         companyId: companyId as string | undefined,
         difficulty: difficulty as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
         orderBy: orderBy as string | undefined,
       });
 
-      res.status(200).json({
-        success: true,
-        ...result,
-      });
+      sendPaginatedData(res, result.data, result.pagination);
     } catch (error: unknown) {
       (req.log ?? logger).error({ err: error }, 'Error in getTests');
       res.status(500).json({

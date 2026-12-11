@@ -123,7 +123,7 @@ export const createTestRoutes = (controller: TestController): Router => {
    *         name: page
    *         schema: { type: integer, default: 1 }
    *       - in: query
-   *         name: limit
+   *         name: pageSize
    *         schema: { type: integer, default: 10 }
    *       - in: query
    *         name: difficulty
@@ -140,6 +140,8 @@ export const createTestRoutes = (controller: TestController): Router => {
    *               type: object
    *               properties:
    *                 data: { type: array, items: { $ref: '#/components/schemas/TestResponse' } }
+   *                 meta: { $ref: '#/components/schemas/PageMetadata' }
+   *                 success: { type: boolean, deprecated: true }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
   router.get('/', (req, res) => controller.getTests(req, res));

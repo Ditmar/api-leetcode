@@ -1,3 +1,4 @@
+import { parsePagination } from '../../share/infrastructure/middleware/pagination.schema';
 import { z } from 'zod';
 import { SubmissionRequestError } from './queue-submission';
 
@@ -46,14 +47,11 @@ export interface SubmissionReadStore {
     filters: SubmissionFilters
   ): Promise<{ items: SubmissionView[]; total: number }>;
 }
-const positive = z
-  .string()
-  .regex(/^[1-9]\d*$/)
-  .transform(Number);
 const filtersSchema = z
   .object({
-    page: positive.pipe(z.number().max(100000)).default(1),
-    limit: positive.pipe(z.number().max(100)).default(20),
+    page: z.unknown().optional(),
+    pageSize: z.unknown().optional(),
+    limit: z.unknown().optional(),
     problemId: z.string().uuid().optional(),
     language: z.enum(['javascript', 'python', 'java', 'cpp']).optional(),
     status: z.enum(submissionStatuses).optional(),
@@ -62,13 +60,23 @@ const filtersSchema = z
 
 export function parseSubmissionFilters(query: unknown): SubmissionFilters {
   const result = filtersSchema.safeParse(query);
-  if (!result.success)
+  const pagination = result.success
+    ? parsePagination(result.data, 20)
+    : undefined;
+  if (!result.success || !pagination?.success || pagination.data.page > 100000)
     throw new SubmissionRequestError(
       400,
       'VALIDATION_ERROR',
       'Invalid submission filters'
     );
-  return result.data;
+  const { problemId, language, status } = result.data;
+  return {
+    page: pagination.data.page,
+    limit: pagination.data.pageSize,
+    problemId,
+    language,
+    status,
+  };
 }
 
 export function isSubmissionId(id: unknown): id is string {

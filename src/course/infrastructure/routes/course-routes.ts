@@ -18,7 +18,7 @@ export const createCourseRoutes = (
    *         name: page
    *         schema: { type: integer, default: 1 }
    *       - in: query
-   *         name: limit
+   *         name: pageSize
    *         schema: { type: integer, default: 10 }
    *       - in: query
    *         name: search
@@ -35,6 +35,8 @@ export const createCourseRoutes = (
    *               type: object
    *               properties:
    *                 data: { type: array, items: { $ref: '#/components/schemas/CourseResponse' } }
+   *                 meta: { $ref: '#/components/schemas/PageMetadata' }
+   *                 success: { type: boolean, deprecated: true }
    *                 pagination: { $ref: '#/components/schemas/PaginationMeta' }
    */
   router.get('/', (req, res) => controller.getCourses(req, res));

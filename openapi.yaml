@@ -16,6 +16,14 @@ components:
       in: header
       name: x-user-id
   schemas:
+    PageMetadata:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
     PaginationMeta:
       type: object
       required: [ total, page, limit, totalPages ]
@@ -995,7 +1003,7 @@ paths:
             type: integer
             default: 1
         - in: query
-          name: limit
+          name: pageSize
           schema:
             type: integer
             default: 10
@@ -1023,6 +1031,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/TestResponse"
+                  meta:
+                    $ref: "#/components/schemas/PageMetadata"
                   pagination:
                     $ref: "#/components/schemas/PaginationMeta"
   /api/tests/{id}:
@@ -1633,7 +1643,7 @@ paths:
             type: integer
             default: 1
         - in: query
-          name: limit
+          name: pageSize
           schema:
             type: integer
             default: 10
@@ -1657,6 +1667,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/CourseResponse"
+                  meta:
+                    $ref: "#/components/schemas/PageMetadata"
                   pagination:
                     $ref: "#/components/schemas/PaginationMeta"
   /api/courses/{id}:
@@ -1763,7 +1775,7 @@ paths:
             type: integer
             default: 1
         - in: query
-          name: limit
+          name: pageSize
           schema:
             type: integer
             default: 10
@@ -2186,7 +2198,7 @@ paths:
             maximum: 100000
             default: 1
         - in: query
-          name: limit
+          name: pageSize
           schema:
             type: integer
             minimum: 1
@@ -2306,7 +2318,7 @@ paths:
             maximum: 100000
             default: 1
         - in: query
-          name: limit
+          name: pageSize
           schema:
             type: integer
             minimum: 1

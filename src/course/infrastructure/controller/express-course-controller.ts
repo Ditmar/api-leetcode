@@ -1,4 +1,9 @@
 import { Request, Response } from 'express';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
+import { sendPaginatedData } from '../../../share/infrastructure/http-response';
 import { AlreadyEnrolledError, CourseNotFoundError } from '../../domain/errors';
 import logger from '@logger';
 import { CourseGetAll } from '../../application/course-get-all/course-get-all';
@@ -30,7 +35,12 @@ export class ExpressCourseController {
 
   async getCourses(req: Request, res: Response): Promise<void> {
     try {
-      const { page = 1, limit = 10, search, isActive, orderBy } = req.query;
+      const { search, isActive, orderBy } = req.query;
+      const pagination = parsePagination(req.query);
+      if (!pagination.success) {
+        res.status(400).json({ success: false, error: paginationError });
+        return;
+      }
 
       // Validaciones...
       if (
@@ -46,8 +56,8 @@ export class ExpressCourseController {
       }
 
       const parsedParams = {
-        page: Number(page),
-        limit: Number(limit),
+        page: pagination.data.page,
+        limit: pagination.data.pageSize,
         search: search as string | undefined,
         isActive:
           isActive === 'true' ? true : isActive === 'false' ? false : undefined,
@@ -59,7 +69,7 @@ export class ExpressCourseController {
       };
 
       const result = await this.getAllUseCase.execute(parsedParams);
-      res.status(200).json({ success: true, ...result });
+      sendPaginatedData(res, result.data, result.pagination);
     } catch (_error: unknown) {
       logger.error({ err: _error }, 'Error in getCourses');
       res.status(500).json({

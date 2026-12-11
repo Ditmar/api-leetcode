@@ -3,7 +3,10 @@ import {
   PROBLEM_STATUSES,
   isProblemStatus,
 } from '../../domain/value-objects/problem-status.vo';
-import { MAX_PAGE_SIZE } from '../../application/dtos/get-problems.dto';
+import {
+  parsePagination,
+  paginationError,
+} from '../../../share/infrastructure/middleware/pagination.schema';
 import {
   CreateProblemDto,
   UpdateProblemDto,
@@ -134,18 +137,10 @@ function parseListQuery(query: Request['query'], viewerId?: string): ListQuery {
   const error: Record<string, string> = {};
   const text = (name: string) =>
     typeof query[name] === 'string' ? (query[name] as string) : undefined;
-  const positiveInt = (name: string, max?: number) => {
-    const raw = text(name);
-    if (raw === undefined) return undefined;
-    const value = Number(raw);
-    if (!Number.isInteger(value) || value < 1 || (max && value > max)) {
-      error[name] = max
-        ? `${name} must be an integer between 1 and ${max}`
-        : `${name} must be a positive integer`;
-      return undefined;
-    }
-    return value;
-  };
+  const pagination = parsePagination(query, 20);
+  if (!pagination.success) {
+    for (const field of pagination.fields) error[field] = paginationError;
+  }
 
   const difficultyRaw = text('difficulty');
   const difficulty = difficultyRaw
@@ -165,8 +160,8 @@ function parseListQuery(query: Request['query'], viewerId?: string): ListQuery {
     tag: text('tag'),
     difficulty: difficulty ?? undefined,
     status: isProblemStatus(statusRaw) ? statusRaw : undefined,
-    page: positiveInt('page'),
-    pageSize: positiveInt('pageSize', MAX_PAGE_SIZE),
+    page: pagination.success ? pagination.data.page : undefined,
+    pageSize: pagination.success ? pagination.data.pageSize : undefined,
     viewerId,
   };
 
