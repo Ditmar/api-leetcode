@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { config } from '@config';
 import { AuthSignup } from '../../../src/auth/application/auth-signup/auth-signup';
@@ -22,12 +23,12 @@ describe('AuthLogin', () => {
     await new AuthSignup(authRepository).execute(
       'Ana',
       'ana@mail.com',
-      'secret1'
+      'secret123'
     );
   });
 
   it('devuelve access token, refresh token y datos del usuario', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     expect(result.accessToken).toBeTruthy();
     expect(result.refreshToken).toBeTruthy();
@@ -36,7 +37,7 @@ describe('AuthLogin', () => {
   });
 
   it('firma el access token con el id y email del usuario', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     const payload = jwt.verify(result.accessToken, config.JWT.secret) as {
       id: string;
@@ -45,9 +46,9 @@ describe('AuthLogin', () => {
     expect(payload.id).toBe(result.user.id);
     expect(payload.email).toBe('ana@mail.com');
   });
-  
+
   it('devuelve role y expiresAt en milisegundos que coincide con el token', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     const payload = jwt.verify(result.accessToken, config.JWT.secret) as {
       exp: number;
@@ -58,7 +59,7 @@ describe('AuthLogin', () => {
   });
 
   it('guarda el refresh token en el repositorio', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     expect(refreshRepository.tokens).toHaveLength(1);
     expect(refreshRepository.tokens[0]?.token.getValue()).toBe(
@@ -74,7 +75,7 @@ describe('AuthLogin', () => {
 
   it('rechaza un usuario que no existe', async () => {
     await expect(
-      login.execute('nadie@mail.com', 'secret1')
+      login.execute('nadie@mail.com', 'secret123')
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 
@@ -85,7 +86,7 @@ describe('AuthLogin', () => {
   });
 
   it('genera un access token con una duración de 900 segundos', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     const payload = jwt.verify(result.accessToken, config.JWT.secret);
 
@@ -101,7 +102,7 @@ describe('AuthLogin', () => {
   it('genera un refresh token con una duración de 7 días', async () => {
     const before = Date.now();
 
-    await login.execute('ana@mail.com', 'secret1');
+    await login.execute('ana@mail.com', 'secret123');
 
     const after = Date.now();
     const expiresAt =
@@ -112,7 +113,7 @@ describe('AuthLogin', () => {
   });
 
   it('renueva el access token con una duración de 900 segundos', async () => {
-    const result = await login.execute('ana@mail.com', 'secret1');
+    const result = await login.execute('ana@mail.com', 'secret123');
 
     const renewed = await refresh.execute(result.refreshToken);
 
@@ -125,5 +126,33 @@ describe('AuthLogin', () => {
     expect(payload.exp).toBeDefined();
     expect(payload.iat).toBeDefined();
     expect(payload.exp! - payload.iat!).toBe(900);
+  });
+
+  it('allows login with an uppercase email', async () => {
+    const result = await login.execute('ANA@MAIL.COM', 'secret123');
+
+    expect(result.user.email).toBe('ana@mail.com');
+    expect(result.accessToken).toBeTruthy();
+  });
+
+  it('allows login with surrounding email whitespace', async () => {
+    const result = await login.execute('  ana@mail.com  ', 'secret123');
+
+    expect(result.user.email).toBe('ana@mail.com');
+  });
+
+  it('performs bcrypt comparison for an unknown user', async () => {
+    const compareSpy = vi.spyOn(bcrypt, 'compare');
+
+    try {
+      await expect(
+        login.execute('nadie@mail.com', 'secret123')
+      ).rejects.toBeInstanceOf(InvalidCredentialsError);
+
+      expect(compareSpy).toHaveBeenCalledTimes(1);
+      expect(refreshRepository.tokens).toHaveLength(0);
+    } finally {
+      compareSpy.mockRestore();
+    }
   });
 });

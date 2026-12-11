@@ -66,6 +66,75 @@ describe('/api/auth', () => {
       expect(res.status).toBe(400);
       expect(res.body.error).toBe(error);
     });
+
+    it('rejects passwords longer than 72 UTF-8 bytes', async () => {
+      const res = await api()
+        .post('/api/auth/signup')
+        .send({
+          username: 'Bob',
+          email: 'bob@test.dev',
+          password: 'a'.repeat(100),
+        });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('normalizes email before storing the user', async () => {
+      const res = await api().post('/api/auth/signup').send({
+        name: 'Bob',
+        email: '  BOB@TEST.DEV  ',
+        password: 'Password123!',
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.user.email).toBe('bob@test.dev');
+
+      const stored = await prisma.user.findUniqueOrThrow({
+        where: { email: 'bob@test.dev' },
+      });
+
+      expect(stored.email).toBe('bob@test.dev');
+    });
+
+    it('rejects duplicate emails regardless of case', async () => {
+      await createUser(prisma, {
+        email: 'bob@test.dev',
+      });
+
+      const res = await api().post('/api/auth/signup').send({
+        name: 'Bob',
+        email: 'BOB@TEST.DEV',
+        password: 'Password123!',
+      });
+
+      expect(res.status).toBe(409);
+    });
+
+    it('allows only one concurrent signup for the same email', async () => {
+      const signup = (email: string) =>
+        api().post('/api/auth/signup').send({
+          name: 'Bob',
+          email,
+          password: 'Password123!',
+        });
+
+      const results = await Promise.all([
+        signup('bob@test.dev'),
+        signup('BOB@TEST.DEV'),
+      ]);
+
+      const statuses = results
+        .map(result => result.status)
+        .sort((a, b) => a - b);
+
+      expect(statuses).toEqual([201, 409]);
+
+      const count = await prisma.user.count({
+        where: { email: 'bob@test.dev' },
+      });
+
+      expect(count).toBe(1);
+    });
   });
 
   describe('POST /login', () => {

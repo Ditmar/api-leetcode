@@ -23,30 +23,43 @@ export interface LoginResponse {
 }
 
 export class AuthLogin {
+  private dummyPasswordHash?: Promise<string>;
+
   constructor(
     private authRepository: AuthRepository,
     private refreshTokenRepository: RefreshTokenRepository
   ) {}
 
+  private getDummyPasswordHash(): Promise<string> {
+    if (!this.dummyPasswordHash) {
+      this.dummyPasswordHash = bcrypt.hash(
+        'dummy-password-for-authentication',
+        config.JWT.saltRounds
+      );
+    }
+
+    return this.dummyPasswordHash;
+  }
+
   async execute(email: string, password: string): Promise<LoginResponse> {
-    const user = await this.authRepository.findByEmail(
-      new AuthUserEmail(email)
-    );
+    const normalizedEmail = new AuthUserEmail(email);
 
-    if (!user) {
+    if (typeof password !== 'string') {
       throw new InvalidCredentialsError();
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.password.getValue()
-    );
+    const dummyHash = await this.getDummyPasswordHash();
 
-    if (!isPasswordValid) {
+    const user = await this.authRepository.findByEmail(normalizedEmail);
+
+    const passwordHash = user ? user.password.getValue() : dummyHash;
+
+    const isPasswordValid = await bcrypt.compare(password, passwordHash);
+
+    if (!user || !isPasswordValid) {
       throw new InvalidCredentialsError();
     }
 
-    //  Generate access token
     const accessTokenOptions: SignOptions = {
       expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
@@ -61,8 +74,8 @@ export class AuthLogin {
       accessTokenOptions
     );
 
-    //  Generate refresh token
     const refreshTokenValue = uuidv4();
+
     const refreshTokenExpiresAt = new Date(
       Date.now() + config.JWT.refreshTtlSeconds * 1000
     );

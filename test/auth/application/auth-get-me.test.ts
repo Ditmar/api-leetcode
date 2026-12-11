@@ -11,7 +11,7 @@ describe('AuthGetMe', () => {
     const user = await new AuthSignup(repository).execute(
       'Ana',
       'ana@mail.com',
-      'secret1'
+      'secret123'
     );
 
     const result = await new AuthGetMe(repository).execute(user.id.getValue());
