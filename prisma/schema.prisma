@@ -516,6 +516,12 @@ model ExecutionResult {
   @@map("execution_results")
 }
 
+
+enum Role {
+  USER
+  ADMIN
+}
+
 // ============================================
 // Explore (API-035): topics that group problems, and per-user progress
 // ============================================
@@ -568,7 +574,3 @@ model TopicProblemProgress {
   @@map("topic_problem_progress")
 }
 
-enum Role {
-  USER
-  ADMIN
-}

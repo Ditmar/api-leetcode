@@ -47,7 +47,7 @@ describe('AuthLogin', () => {
     expect(payload.email).toBe('ana@mail.com');
     expect(payload.role).toBe('USER');
   });
-  
+
   it('devuelve role y expiresAt en milisegundos que coincide con el token', async () => {
     const result = await login.execute('ana@mail.com', 'secret1');
 
