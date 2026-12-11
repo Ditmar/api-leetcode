@@ -43,6 +43,7 @@ const buildApp = (): Application => {
     problems: unused<Controllers['problems']>(),
     submissions: unused<Controllers['submissions']>(),
     explore: unused<Controllers['explore']>(),
+    refreshTokenRepository,
   };
 
   return createApp({ controllers, checkDatabase: async () => {} });
@@ -173,12 +174,12 @@ describe('Rutas /api/auth', () => {
       expect(response.body.data.accessToken).toBeTruthy();
     });
 
-    it('responde 404 con un refresh token que no existe', async () => {
+    it('responde 401 con un refresh token que no existe', async () => {
       const response = await request(app)
         .post('/api/auth/refresh')
         .send({ refreshToken: 'no-existe' });
 
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(401);
     });
   });
 

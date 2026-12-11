@@ -16,13 +16,28 @@ import {
 
 initSentry();
 
+const controllers = createContainer(prisma);
+
 const app = createApp({
-  controllers: createContainer(prisma),
+  controllers,
   checkDatabase: async () => {
     await prisma.$queryRaw`SELECT 1`;
   },
 });
 
+const cleanupExpiredRefreshTokens = async (): Promise<void> => {
+  try {
+    await controllers.refreshTokenRepository.deleteExpired();
+    logger.info('Expired refresh tokens cleaned up successfully');
+  } catch (error) {
+    logger.error({
+      message: 'Failed to clean up expired refresh tokens',
+      error,
+    });
+  }
+};
+
+let refreshTokenCleanupInterval: ReturnType<typeof setInterval> | undefined;
 let server: ReturnType<typeof app.listen> | undefined;
 let isShuttingDown = false;
 
@@ -35,9 +50,7 @@ const startServer = async (): Promise<void> => {
     logger,
   });
 
-  if (!pistonReady) return;
-
-  if (isShuttingDown) return;
+  if (!pistonReady || isShuttingDown) return;
 
   server = app.listen(config.app.port, () => {
     logger.info(`Server is running on port ${config.app.port}`);
@@ -47,6 +60,15 @@ const startServer = async (): Promise<void> => {
     }
 
     logger.info(`Environment: ${config.app.nodeEnv}`);
+
+    void cleanupExpiredRefreshTokens();
+
+    refreshTokenCleanupInterval = setInterval(
+      () => {
+        void cleanupExpiredRefreshTokens();
+      },
+      60 * 60 * 1000
+    );
   });
 
   server.on('error', (err: Error) => {
@@ -62,6 +84,10 @@ const shutdown = (signal: string): void => {
 
   isShuttingDown = true;
   logger.info(`${signal} received. Starting graceful shutdown...`);
+
+  if (refreshTokenCleanupInterval) {
+    clearInterval(refreshTokenCleanupInterval);
+  }
 
   // Maximum shutdown time: 8 seconds
   const activeServer = server;

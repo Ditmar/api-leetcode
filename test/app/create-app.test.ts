@@ -18,6 +18,7 @@ import { CourseGetAll } from '../../src/course/application/course-get-all/course
 import { CourseGetById } from '../../src/course/application/course-get-by-id/course-get-by-id';
 import { CourseGetByUser } from '../../src/course/application/course-get-by-user/course-get-by-user';
 import { ExpressCourseController } from '../../src/course/infrastructure/controller/express-course-controller';
+import { InMemoryRefreshTokenRepository } from '../auth/helpers/in-memory-refresh-token-repository';
 
 class InMemoryCourseRepository implements CourseRepository {
   constructor(private readonly courses: Course[]) {}
@@ -84,6 +85,7 @@ const buildDependencies = (
         lessonRepository
       )
     ),
+    refreshTokenRepository: new InMemoryRefreshTokenRepository(),
   };
 
   return { controllers, checkDatabase };

@@ -1,8 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshToken } from '../../domain/refresh-token';
 import { RefreshTokenToken } from '../../domain/refresh-token-token';
 import { AuthUserId } from '../../domain/auth-user-id';
+import { hashRefreshToken } from '../../domain/refresh-token-hash';
 
 export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
   private prisma: PrismaClient;
@@ -11,32 +12,42 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
     this.prisma = prisma;
   }
 
+  /**
+   * Serializes every refresh-token mutation for the same user.
+   * The lock is held until the surrounding transaction commits.
+   */
+  private async lockUser(
+    tx: Prisma.TransactionClient,
+    userId: string
+  ): Promise<void> {
+    await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM users WHERE id = ${userId} FOR UPDATE
+    `;
+  }
+
   async create(refreshToken: RefreshToken): Promise<RefreshToken> {
-    const created = await this.prisma.refreshToken.create({
-      data: {
-        id: refreshToken.id.getValue(),
-        token: refreshToken.token.getValue(),
-        userId: refreshToken.userId.getValue(),
-        expiresAt: refreshToken.expiresAt.getValue(),
-        createdAt: refreshToken.createdAt.getValue(),
-        isRevoked: refreshToken.isRevoked.getValue(),
-      },
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, refreshToken.userId.getValue());
+
+      await tx.refreshToken.create({
+        data: {
+          id: refreshToken.id.getValue(),
+          token: hashRefreshToken(refreshToken.token.getValue()),
+          userId: refreshToken.userId.getValue(),
+          expiresAt: refreshToken.expiresAt.getValue(),
+          createdAt: refreshToken.createdAt.getValue(),
+          isRevoked: refreshToken.isRevoked.getValue(),
+        },
+      });
     });
 
-    return new RefreshToken(
-      created.id,
-      created.token,
-      created.userId,
-      created.expiresAt,
-      created.createdAt,
-      created.isRevoked
-    );
+    return refreshToken;
   }
 
   async findByToken(token: RefreshTokenToken): Promise<RefreshToken | null> {
     const refreshToken = await this.prisma.refreshToken.findUnique({
       where: {
-        token: token.getValue(),
+        token: hashRefreshToken(token.getValue()),
       },
     });
 
@@ -63,14 +74,7 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
     });
 
     return tokens.map(
-      (token: {
-        id: string;
-        token: string;
-        userId: string;
-        expiresAt: Date;
-        createdAt: Date;
-        isRevoked: boolean;
-      }) =>
+      token =>
         new RefreshToken(
           token.id,
           token.token,
@@ -83,25 +87,148 @@ export class RefreshTokenPrismaRepository implements RefreshTokenRepository {
   }
 
   async revoke(token: RefreshTokenToken): Promise<void> {
-    await this.prisma.refreshToken.update({
+    const existing = await this.prisma.refreshToken.findUnique({
       where: {
-        token: token.getValue(),
+        token: hashRefreshToken(token.getValue()),
       },
-      data: {
-        isRevoked: true,
+      select: {
+        userId: true,
       },
+    });
+
+    if (!existing) {
+      throw new Error('Refresh token not found');
+    }
+
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, existing.userId);
+
+      await tx.refreshToken.update({
+        where: {
+          token: hashRefreshToken(token.getValue()),
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
     });
   }
 
-  async revokeAllByUserId(userId: AuthUserId): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
+  async revokeIfActive(token: RefreshTokenToken): Promise<boolean> {
+    const existing = await this.prisma.refreshToken.findUnique({
       where: {
-        userId: userId.getValue(),
-        isRevoked: false,
+        token: hashRefreshToken(token.getValue()),
       },
-      data: {
-        isRevoked: true,
+      select: {
+        userId: true,
       },
+    });
+
+    if (!existing) {
+      return false;
+    }
+
+    return this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, existing.userId);
+
+      const result = await tx.refreshToken.updateMany({
+        where: {
+          token: hashRefreshToken(token.getValue()),
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
+
+      return result.count === 1;
+    });
+  }
+
+  async rotate(
+    oldToken: RefreshTokenToken,
+    newRefreshToken: RefreshToken
+  ): Promise<boolean> {
+    const maxRetries = 3;
+    const userId = newRefreshToken.userId.getValue();
+
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async tx => {
+            await this.lockUser(tx, userId);
+
+            const result = await tx.refreshToken.updateMany({
+              where: {
+                token: hashRefreshToken(oldToken.getValue()),
+                userId,
+                isRevoked: false,
+              },
+              data: {
+                isRevoked: true,
+              },
+            });
+
+            if (result.count !== 1) {
+              await tx.refreshToken.updateMany({
+                where: {
+                  userId,
+                  isRevoked: false,
+                },
+                data: {
+                  isRevoked: true,
+                },
+              });
+
+              return false;
+            }
+
+            await tx.refreshToken.create({
+              data: {
+                id: newRefreshToken.id.getValue(),
+                token: hashRefreshToken(newRefreshToken.token.getValue()),
+                userId,
+                expiresAt: newRefreshToken.expiresAt.getValue(),
+                createdAt: newRefreshToken.createdAt.getValue(),
+                isRevoked: newRefreshToken.isRevoked.getValue(),
+              },
+            });
+
+            return true;
+          },
+          {
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          }
+        );
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2034' &&
+          attempt < maxRetries - 1
+        ) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    throw new Error('Refresh token rotation failed after retries');
+  }
+
+  async revokeAllByUserId(userId: AuthUserId): Promise<void> {
+    await this.prisma.$transaction(async tx => {
+      await this.lockUser(tx, userId.getValue());
+
+      await tx.refreshToken.updateMany({
+        where: {
+          userId: userId.getValue(),
+          isRevoked: false,
+        },
+        data: {
+          isRevoked: true,
+        },
+      });
     });
   }
 
