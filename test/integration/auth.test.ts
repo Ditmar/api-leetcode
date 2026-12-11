@@ -214,6 +214,31 @@ describe('/api/auth', () => {
     });
   });
 
+  describe('POST /logout-all', () => {
+    it('answers 401 without an access token', async () => {
+      const res = await api().post('/api/auth/logout-all');
+
+      expect(res.status).toBe(401);
+    });
+
+    it('revokes all refresh tokens and rejects the previous token', async () => {
+      const user = await createUser(prisma);
+      const { body } = await login(user.email);
+
+      const logoutAll = await api()
+        .post('/api/auth/logout-all')
+        .set('Authorization', `Bearer ${body.data.accessToken}`);
+
+      expect(logoutAll.status).toBe(204);
+
+      const refresh = await api()
+        .post('/api/auth/refresh')
+        .send({ refreshToken: body.data.refreshToken });
+
+      expect(refresh.status).toBe(401);
+    });
+  });
+
   describe('POST /logout', () => {
     it('revokes the refresh token (204)', async () => {
       const user = await createUser(prisma);
