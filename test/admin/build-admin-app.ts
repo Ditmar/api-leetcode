@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { config } from '@config';
-import type { AppDependencies } from '../../src/app';
+import { createApp, type AppDependencies } from '../../src/app';
 import type { Controllers } from '../../src/container';
 import { ManageCompanies } from '../../src/admin/application/manage-companies';
 import { ManageCourses } from '../../src/admin/application/manage-courses';
@@ -53,6 +53,7 @@ export async function buildAdminApp() {
     problems: unused<Controllers['problems']>(),
     submissions: unused<Controllers['submissions']>(),
     explore: unused<Controllers['explore']>(),
+    refreshTokenRepository: unused<Controllers['refreshTokenRepository']>(),
     admin: new AdminController({
       tags: new ManageTags(repos.tags),
       companies: new ManageCompanies(repos.companies),
@@ -63,7 +64,6 @@ export async function buildAdminApp() {
     }),
   };
   const deps: AppDependencies = { controllers, checkDatabase: async () => {} };
-  const { createApp } = await import('../../src/app');
   const app = createApp(deps);
 
   return { repos, api: () => request(app) };

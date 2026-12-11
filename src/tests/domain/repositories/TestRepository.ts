@@ -12,8 +12,16 @@ export interface GetTestsParams {
   orderBy?: string;
 }
 
+export interface TestListItem extends Omit<Test, 'questions'> {
+  totalQuestions: number;
+  questionsByType: {
+    mcq: number;
+    programming: number;
+  };
+}
+
 export interface GetTestsResult {
-  data: Test[];
+  data: TestListItem[];
   total: number;
   page: number;
   limit: number;
@@ -38,14 +46,11 @@ export interface WritableSession {
   ): Promise<Submission>;
 }
 
-export interface SessionWithRelations extends TestSession {
-  test?: Test;
-  user?: {
-    id: string;
-    email: string;
-    name: string;
-  };
-}
+export interface SessionWithRelations
+  extends Pick<
+    TestSession,
+    'id' | 'userId' | 'testId' | 'isActive' | 'expiresAt'
+  > {}
 
 export interface TestHistoryEntry {
   id: string;
@@ -87,6 +92,7 @@ export interface TestRepository {
   ): Promise<TestSession>;
 
   getQuestionsByTestId(testId: string): Promise<Question[]>;
+
   getSessionById(sessionId: string): Promise<SessionWithRelations | null>;
 
   getActiveSession(
@@ -96,7 +102,11 @@ export interface TestRepository {
   ): Promise<(TestSession & { answers: AnswerInput[] }) | null>;
 
   withWritableSession<T>(
-    key: { testId: string; sessionId: string; userId: string },
+    key: {
+      testId: string;
+      sessionId: string;
+      userId: string;
+    },
     operation: (session: WritableSession) => Promise<T>
   ): Promise<T>;
 
@@ -109,5 +119,8 @@ export interface TestRepository {
     userId: string,
     page: number,
     limit: number
-  ): Promise<{ entries: TestHistoryEntry[]; total: number }>;
+  ): Promise<{
+    entries: TestHistoryEntry[];
+    total: number;
+  }>;
 }

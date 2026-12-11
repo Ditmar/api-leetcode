@@ -77,6 +77,7 @@ import { StartTestUseCase } from './tests/application/start-test/StartTestUseCas
 import { SubmitTestUseCase } from './tests/application/submit-test/SubmitTestUseCase';
 import { TestController } from './tests/infraestructure/controller/TestController';
 import { TestPrismaRepository } from './tests/infraestructure/repository/TestPrismaRepository';
+import type { RefreshTokenRepository } from './auth/domain/repository/refresh-token-repository';
 
 export interface Controllers {
   auth: ExpressAuthController;
@@ -85,8 +86,10 @@ export interface Controllers {
   contests: ContestsController;
   problems: ProblemsController;
   submissions: QueuedSubmissionsController;
+
   explore: ExploreController;
   admin: AdminController;
+  refreshTokenRepository: RefreshTokenRepository;
 }
 
 /**
@@ -111,6 +114,7 @@ export const createContainer = (prisma: PrismaClient): Controllers => {
   const adminTestRepository = new PrismaTestAdminRepository(prisma);
 
   return {
+    refreshTokenRepository,
     auth: new ExpressAuthController(
       new AuthSignup(authRepository),
       new AuthLogin(authRepository, refreshTokenRepository),

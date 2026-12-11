@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1-rc.0](https://github.com/Ditmar/api-leetcode/compare/v0.2.0...v0.2.1-rc.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **API-017:** enforce test visibility and response consistency ([#168](https://github.com/Ditmar/api-leetcode/issues/168)) ([9ca3d7d](https://github.com/Ditmar/api-leetcode/commit/9ca3d7dcd28f55c56238dc705ee0fa0ddc26aa38))
+
 # [0.2.0](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.15...v0.2.0) (2026-12-10)
 
 # [0.2.0-rc.15](https://github.com/Ditmar/api-leetcode/compare/v0.2.0-rc.14...v0.2.0-rc.15) (2026-12-10)

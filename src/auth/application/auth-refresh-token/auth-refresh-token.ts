@@ -1,8 +1,10 @@
 import { config } from '@config';
 import jwt, { SignOptions } from 'jsonwebtoken';
+import { v4 as uuidv4 } from 'uuid';
 import { AuthRepository } from '../../domain/repository/auth-repository';
 import { RefreshTokenRepository } from '../../domain/repository/refresh-token-repository';
 import { RefreshTokenToken } from '../../domain/refresh-token-token';
+import { RefreshToken } from '../../domain/refresh-token';
 import {
   RefreshTokenNotFoundError,
   RefreshTokenExpiredError,
@@ -20,6 +22,7 @@ export interface RefreshTokenResponse {
     role: 'user' | 'admin';
     createdAt: string;
   };
+  refreshToken: string;
 }
 
 export class AuthRefreshToken {
@@ -38,6 +41,7 @@ export class AuthRefreshToken {
     }
 
     if (refreshToken.isRevoked.getValue()) {
+      await this.refreshTokenRepository.revokeAllByUserId(refreshToken.userId);
       throw new RefreshTokenRevokedError();
     }
 
@@ -45,14 +49,34 @@ export class AuthRefreshToken {
       throw new RefreshTokenExpiredError();
     }
 
-    // Verify user still exists
     const user = await this.authRepository.findById(refreshToken.userId);
 
     if (!user) {
       throw new RefreshTokenNotFoundError('User not found');
     }
 
-    // Generate new access token
+    const newRefreshTokenValue = uuidv4();
+
+    const newRefreshTokenExpiresAt = new Date(
+      Date.now() + config.JWT.refreshTtlSeconds * 1000
+    );
+
+    const newRefreshToken = new RefreshToken(
+      uuidv4(),
+      newRefreshTokenValue,
+      user.id.getValue(),
+      newRefreshTokenExpiresAt
+    );
+
+    const rotated = await this.refreshTokenRepository.rotate(
+      new RefreshTokenToken(refreshTokenValue),
+      newRefreshToken
+    );
+
+    if (!rotated) {
+      throw new RefreshTokenRevokedError();
+    }
+
     const accessTokenOptions: SignOptions = {
       expiresIn: config.JWT.accessTtlSeconds,
       algorithm: 'HS256',
@@ -78,6 +102,7 @@ export class AuthRefreshToken {
         role: user.role === 'ADMIN' ? 'admin' : 'user',
         createdAt: user.createdAt.getValue().toISOString(),
       },
+      refreshToken: newRefreshTokenValue,
     };
   }
 }
