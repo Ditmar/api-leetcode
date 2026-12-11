@@ -80,3 +80,60 @@ La ejecución real se realizó el 2026-12-09 en un entorno local autorizado con 
 
 La validación de runtimes devolvió `PASS` y Piston continuó saludable después de todas las ejecuciones. Los valores completos, incluyendo señales, stderr, límites efectivos y timestamps, están en el JSON de evidencia.
 
+# Sandboxed Docker Code Runner (`API-045`)
+
+## Architecture Overview
+
+`DockerCodeRunner` (`src/worker/executor/docker-code-runner.ts`) implements the `CodeRunner` interface to execute untrusted user submissions inside ephemeral, isolated Docker containers without relying on external execution services.
+
+```text
+Submission Request (language, code, testCases, limits)
+        │
+        ▼
+┌───────────────────┐
+│ DockerCodeRunner  │  (Routes by language: Python, JavaScript, C++)
+└─────────┬─────────┘
+          │
+          ├──► PythonExecutor     (executor-python:latest)
+          ├──► JavaScriptExecutor (executor-javascript:latest)
+          └──► CppExecutor        (executor-cpp:latest)
+                    │
+                    ▼
+          ┌───────────────────┐
+          │   DockerRunner    │  (Spawns isolated container + guaranteed cleanup)
+          └───────────────────┘
+```
+
+## Supported Language Images
+
+| Language | Runner Image | Execution Command |
+| :--- | :--- | :--- |
+| **Python** (`python`, `py`) | `executor-python:latest` | `python3 /workspace/solution.py` |
+| **JavaScript** (`javascript`, `js`, `node`) | `executor-javascript:latest` | `node /workspace/solution.js` |
+| **C++** (`cpp`, `c++`) | `executor-cpp:latest` | `g++ -O2 -std=c++20 /workspace/solution.cpp -o /tmp/solution && /tmp/solution` |
+
+### Building Runner Images Locally
+
+```bash
+docker build -t executor-python:latest ./docker/executor.python
+docker build -t executor-javascript:latest ./docker/executor-javascript
+docker build -t executor-cpp:latest ./docker/executor-cpp
+```
+
+## Security & Resource Isolation Controls
+
+Every container spawned by `DockerRunner` enforces strict defense-in-depth flags:
+
+* **No Network Access (`--network none`):** Blocks all outbound and inbound socket connections.
+* **Read-Only Root Filesystem (`--read-only` + `-v <tmpDir>:/workspace:ro`):** Prevents modifying system binaries or source files. Only an ephemeral in-memory `/tmp` (`--tmpfs /tmp:rw,noexec,nosuid,size=64m`) is writable (used for C++ compilation output).
+* **CPU & Memory Ceilings (`--memory`, `--memory-swap`, `--cpus`):** Prevents memory exhaustion and swap thrashing.
+* **Process Limit (`--pids-limit`):** Mitigates fork bombs by capping the maximum number of processes/threads inside the container.
+* **Dropped Capabilities & Non-Root User (`--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--user`):** Runs unprivileged (`node` / `sandbox`) with zero Linux capabilities.
+* **Guaranteed Container & Tempfile Cleanup:** Assigns a unique container name (`leetcode-sandbox-<uuid>`), triggers `docker rm -f <name>` immediately on timeout or process error, and removes host temporary directories inside a `finally` block.
+
+## Known Limitations & Threat Model
+
+* **Shared Host Kernel:** Standard Docker containers share the host Linux kernel (`runc`). While capabilities, network, filesystem, and cgroups are restricted, kernel-level exploits remain theoretically possible compared to microVM isolation (such as Firecracker or gVisor).
+* **Docker Daemon Access:** The worker service requires access to the Docker socket/daemon to launch sibling containers; in production, the worker pool should run on dedicated, isolated runner nodes separate from the primary database and API servers.
+* **Cold-Start Overhead:** Spawning a fresh container per test case adds ~50–150 ms of container startup latency.
+*
