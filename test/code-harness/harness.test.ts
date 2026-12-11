@@ -5,7 +5,7 @@ import { GradeSolution } from '../../src/code-harness/application/grade-solution
 import { compareOutput } from '../../src/code-harness/domain/compare';
 import { CodeRunnerHarnessAdapter } from '../../src/code-harness/infrastructure/code-runner-harness.adapter';
 import { DockerCodeRunner } from './support/docker-code-runner';
-import type { HarnessRunner } from '../../src/code-harness/domain/types';
+import type { HarnessRunner, Json } from '../../src/code-harness/domain/types';
 
 // Only fixed, trusted fixtures run locally. Student submissions must use Piston.
 const localFixtures: HarnessRunner = {
@@ -171,6 +171,45 @@ describe('function harness', () => {
       expect(result.status).not.toBe('accepted');
     }
   });
+  it.each<[string, Json]>([
+    ['NaN', null],
+    ['Infinity', null],
+    ['-Infinity', null],
+    ['[NaN]', [null]],
+    ['{ value: Infinity }', { value: null }],
+    ['[undefined]', [null]],
+    ['{ value: undefined }', {}],
+  ])(
+    'rejects non-JSON JavaScript result %s instead of accepting coerced JSON',
+    async (expression, expectedOutput) => {
+      const result = await grader.execute({
+        language: 'javascript',
+        code: 'function answer() { return ' + expression + '; }',
+        functionName: 'answer',
+        cases: [{ input: [], expectedOutput, hidden: false }],
+      });
+      expect(result.status).toBe('runtime_error');
+      expect(result.results[0]?.passed).toBe(false);
+    }
+  );
+  it.each<[string, Json]>([
+    ['null', null],
+    ['[null]', [null]],
+    ['{ value: null }', { value: null }],
+    ['0', 0],
+    ['1.5', 1.5],
+  ])(
+    'continues to accept valid JSON JavaScript result %s',
+    async (expression, expectedOutput) => {
+      const result = await grader.execute({
+        language: 'javascript',
+        code: 'function answer() { return ' + expression + '; }',
+        functionName: 'answer',
+        cases: [{ input: [], expectedOutput, hidden: false }],
+      });
+      expect(result.status).toBe('accepted');
+    }
+  );
   it('keeps expected output out of source and stdin and randomizes framing', () => {
     const a = buildProgram(
       'javascript',

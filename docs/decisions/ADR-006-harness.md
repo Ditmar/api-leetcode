@@ -130,3 +130,13 @@ is omitted. Verdicts remain based on execution and external comparison, never
 on diagnostic text. Hidden cases still return only pass/fail. Real isolated
 JavaScript/Python regressions cover printing before an exception; additional
 checks cover timeout/output failure, size bounds, valid UTF-8 and private redaction.
+
+## Non-JSON return values
+
+JavaScript wrappers reject non-finite numbers (`NaN`, `Infinity`, `-Infinity`)
+and undefined/function/symbol values, including nested array and object values.
+They are execution errors, not JSON null or omitted object properties. This
+prevents JSON.stringify coercion from accepting an invalid solution and matches
+Python's rejection of non-finite values with allow_nan=False. Actual JSON null,
+finite numbers and nested valid JSON remain supported. Comparison still runs
+outside the sandbox; no expected answer is passed to the wrapper.
